@@ -13,13 +13,14 @@ from PySide6.QtWidgets import (
 from . import ASSETS_DIR
 from .cache_files import cache_entry_exists, cache_paths, copy_cache_files
 from .cache_panel import CachePanel
-from .hotkey import HOTKEY_LABEL, shortcut_codes
+from .hotkey import HOTKEY_LABEL, OVERLAY_HOTKEY_LABEL, shortcut_codes
 from .library import MAP_LABEL_LANGUAGES
 from .translation_editor import TranslationPanel
 
 
 class SettingsPage(QWidget):
     shortcut_requested = Signal(str)
+    overlay_shortcut_requested = Signal(str)
 
     def __init__(self, preferences, cache, cards, images=None, maps=None):
         super().__init__()
@@ -67,28 +68,16 @@ class SettingsPage(QWidget):
             general.addWidget(logo, alignment=Qt.AlignmentFlag.AlignRight)
 
         keys = self.page("快捷键")
-        keys.addWidget(QLabel("显示或隐藏速查窗"))
-        self.editor = QKeySequenceEdit(QKeySequence(preferences.options["hotkey"]))
-        self.editor.setAccessibleName("显示或隐藏速查窗的全局快捷键")
-        self.editor.setMaximumSequenceLength(1)
-        row = QHBoxLayout()
-        row.addWidget(self.editor, 1)
-        reset = QPushButton("恢复默认")
-        reset.clicked.connect(self.reset)
-        row.addWidget(reset)
-        apply = QPushButton("应用")
-        apply.setObjectName("toggle")
-        apply.clicked.connect(self.apply)
-        row.addWidget(apply)
-        keys.addLayout(row)
+        self.shortcut_editors = {}
+        self.shortcut_feedback = {}
+        self.add_shortcut_editor(keys, "hotkey", "显示或隐藏速查窗")
+        self.add_shortcut_editor(keys, "overlay_hotkey", "显示或隐藏悬浮图层")
+        self.editor = self.shortcut_editors["hotkey"]
+        self.feedback = self.shortcut_feedback["hotkey"]
         hint = QLabel("点击输入框，按下新组合后点「应用」。\n支持 F1–F11，或 Ctrl / Alt 加字母、数字。可搭配 Shift。")
         hint.setWordWrap(True)
         hint.setObjectName("subtitle")
         keys.addWidget(hint)
-        self.feedback = QLabel()
-        self.feedback.setWordWrap(True)
-        self.feedback.setObjectName("status")
-        keys.addWidget(self.feedback)
         keys.addStretch()
         if cache:
             offline = self.page("离线资料")
@@ -165,18 +154,46 @@ class SettingsPage(QWidget):
 
         box.toggled.connect(save)
 
-    def reset(self):
-        self.editor.setKeySequence(QKeySequence(HOTKEY_LABEL))
-        self.apply()
+    def add_shortcut_editor(self, layout, key: str, title: str) -> None:
+        layout.addWidget(QLabel(title))
+        editor = QKeySequenceEdit(QKeySequence(self.preferences.options[key]))
+        editor.setAccessibleName(f"{title}的全局快捷键")
+        editor.setMaximumSequenceLength(1)
+        self.shortcut_editors[key] = editor
+        row = QHBoxLayout()
+        row.addWidget(editor, 1)
+        reset = QPushButton("恢复默认")
+        reset.clicked.connect(lambda: self.reset(key))
+        row.addWidget(reset)
+        apply = QPushButton("应用")
+        apply.setObjectName("toggle")
+        apply.clicked.connect(lambda: self.apply(key))
+        row.addWidget(apply)
+        layout.addLayout(row)
+        feedback = QLabel()
+        feedback.setWordWrap(True)
+        feedback.setObjectName("status")
+        self.shortcut_feedback[key] = feedback
+        layout.addWidget(feedback)
 
-    def apply(self):
-        label = self.editor.keySequence().toString(QKeySequence.SequenceFormat.PortableText)
+    def reset(self, key: str = "hotkey") -> None:
+        default = OVERLAY_HOTKEY_LABEL if key == "overlay_hotkey" else HOTKEY_LABEL
+        self.shortcut_editors[key].setKeySequence(QKeySequence(default))
+        self.apply(key)
+
+    def apply(self, key: str = "hotkey") -> None:
+        label = self.shortcut_editors[key].keySequence().toString(QKeySequence.SequenceFormat.PortableText)
         try:
-            shortcut_codes(label)
+            codes = shortcut_codes(label)
         except ValueError:
-            self.feedback.setText("组合无效，请按上方说明重新录入。")
+            self.shortcut_feedback[key].setText("组合无效，请按说明重新录入。")
             return
-        self.shortcut_requested.emit(label)
+        other = "hotkey" if key == "overlay_hotkey" else "overlay_hotkey"
+        if codes == shortcut_codes(self.preferences.options[other]):
+            self.shortcut_feedback[key].setText("与渡鸦的另一个快捷键重复，请换一个组合。")
+            return
+        signal = self.overlay_shortcut_requested if key == "overlay_hotkey" else self.shortcut_requested
+        signal.emit(label)
 
     def caches_busy(self) -> bool:
         return bool(

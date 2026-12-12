@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from PySide6.QtCore import QByteArray, QFileDevice, QIODevice, QObject, QSaveFile, Signal
 
-from .hotkey import HOTKEY_LABEL, shortcut_codes
+from .hotkey import HOTKEY_LABEL, OVERLAY_HOTKEY_LABEL, shortcut_codes
 
 logger = logging.getLogger(__name__)
 DEFAULT_MAP_ID = "stillwater"
@@ -143,7 +143,7 @@ class Preferences(QObject):
         super().__init__()
         self.path = path
         self.options = dict(topmost=True, show_on_start=False,
-                            auto_cache=True, hotkey=HOTKEY_LABEL, map_id=DEFAULT_MAP_ID,
+                            auto_cache=True, hotkey=HOTKEY_LABEL, overlay_hotkey=OVERLAY_HOTKEY_LABEL, map_id=DEFAULT_MAP_ID,
                             cache_dir="", map_layers=["Compounds"], map_label_language="zh")
         self.favorites: set[str] = set()
         self.windows: dict[str, str] = {}
@@ -166,7 +166,7 @@ class Preferences(QObject):
                 if type(value) is type(default):
                     if key == "map_label_language" and value not in MAP_LABEL_LANGUAGES:
                         continue
-                    if key == "hotkey":
+                    if key in ("hotkey", "overlay_hotkey"):
                         try:
                             shortcut_codes(value)
                         except ValueError:

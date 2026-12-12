@@ -8,9 +8,9 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
-from PySide6.QtCore import QBuffer, QIODevice, Qt, QUrl
-from PySide6.QtGui import QImage, QKeySequence
+from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsEllipseItem, QMessageBox
+from PySide6.QtCore import QBuffer, QIODevice, QPointF, QRectF, Qt, QUrl
+from PySide6.QtGui import QImage, QKeySequence, QPixmap
 from PySide6.QtNetwork import QNetworkReply
 from PySide6.QtTest import QTest
 
@@ -19,6 +19,8 @@ from raven.hotkey import HOTKEY_LABEL, shortcut_codes
 from raven.images import ImageCache, image_info_url, image_url
 from raven.library import CATEGORY_TREE, Preferences, load_cards
 from raven.map_page import MAP_BOUNDS, MapPage
+from raven.map_overlay import MapOverlay
+from raven.map_preview import MapPreview, calibration_transform
 from raven.wiki import WikiCache, extract, introduction, validate
 from raven.wiki_map import (
     WIKI_BOUNDS,
@@ -282,10 +284,25 @@ class LibraryTests(unittest.TestCase):
         page.apply()
         page.reset()
         self.assertEqual(requested, ["Ctrl+Shift+K", HOTKEY_LABEL])
+        overlay_requested = []
+        page.overlay_shortcut_requested.connect(overlay_requested.append)
+        overlay_editor = page.shortcut_editors["overlay_hotkey"]
+        self.assertEqual(overlay_editor.keySequence().toString(), "Ctrl+Alt+F10")
+        overlay_editor.setKeySequence(QKeySequence(HOTKEY_LABEL))
+        page.apply("overlay_hotkey")
+        self.assertIn("重复", page.shortcut_feedback["overlay_hotkey"].text())
+        self.assertEqual(overlay_requested, [])
+        overlay_editor.setKeySequence(QKeySequence("Ctrl+Shift+L"))
+        page.apply("overlay_hotkey")
+        self.assertEqual(overlay_requested, ["Ctrl+Shift+L"])
+        page.reset("overlay_hotkey")
+        self.assertEqual(overlay_requested[-1], "Ctrl+Alt+F10")
+        self.assertTrue(prefs.set_option("overlay_hotkey", overlay_requested[0]))
         prefs.set_option("hotkey", requested[0])
         restored = Preferences(path)
         self.assertFalse(restored.options["auto_cache"])
         self.assertEqual(restored.options["hotkey"], "Ctrl+Shift+K")
+        self.assertEqual(restored.options["overlay_hotkey"], "Ctrl+Shift+L")
         self.assertEqual(restored.favorites, {"butcher"})
         main.close()
         mini.close()
@@ -1000,6 +1017,76 @@ Additional information.
         self.assertFalse(failed_cache.loaded)
         self.assertEqual(failed_cache.error, "offline")
         self.assertEqual(failed, ["offline"])
+
+    def test_direct_map_overlay_uses_current_layers_without_a_screenshot(self):
+        folder = self.folder / "direct-overlay-maps"
+        folder.mkdir()
+        cache = WikiMapCache(folder)
+        cache.image_path().write_bytes(make_png())
+        cache.data_path().write_text(json.dumps({
+            "schema": 1, "revision": 1, "markers": {"Compounds": [[450, 350, {"label": "Alice Farm"}]]},
+        }), encoding="utf-8")
+        self.assertTrue(cache.load())
+        prefs = Preferences(self.folder / "direct-overlay-preferences.json")
+        page = MapPage(prefs, False, maps=cache)
+        self.addCleanup(page.close)
+        with patch.object(MapOverlay, "start_alignment") as start:
+            self.assertTrue(page.toggle_map_overlay())
+        start.assert_called_once()
+        overlay = page.overlay
+        self.addCleanup(overlay.close)
+        with patch.object(overlay, "toggle_visibility") as toggle:
+            self.assertTrue(page.toggle_map_overlay())
+            toggle.assert_called_once()
+        self.assertTrue(overlay.layer.isNull())
+        self.assertEqual(overlay.map_bounds, WIKI_BOUNDS)
+        self.assertEqual(len(overlay.marker_scene.items()), 1)
+        overlay.zoom_factor = 2.0
+        prefs.set_option("map_layers", ["Compounds", "Hellborn_Spawns"])
+        self.assertEqual(len(overlay.marker_scene.items()), 6)
+        self.assertEqual(overlay.zoom_factor, 2.0)
+        page.selector.setCurrentIndex(page.selector.findData("lawson"))
+        self.assertFalse(overlay.has_layer())
+        self.assertFalse(page.toggle_map_overlay())
+
+    def test_screenshot_preview_clips_and_toggles_projected_markers(self):
+        path = self.folder / "map-preview.png"
+        path.write_bytes(make_png(400, 320))
+        inside = QGraphicsEllipseItem(-3, -3, 6, 6)
+        inside.setBrush(Qt.GlobalColor.red)
+        inside.setPos(120, 130)
+        outside = QGraphicsEllipseItem(-3, -3, 6, 6)
+        outside.setPos(5, 5)
+        preview = MapPreview("测试地图", QPixmap(str(path)), QRectF(0, 0, 400, 320), [inside, outside], [])
+        self.addCleanup(preview.close)
+        self.assertTrue(preview.load_screenshot(str(path)))
+        preview.pick_screenshot(QPointF(100, 100))
+        preview.pick_screenshot(QPointF(300, 280))
+        source = [QPointF(50, 50), QPointF(150, 50), QPointF(50, 150)]
+        target = [QPointF(100, 100), QPointF(200, 110), QPointF(110, 200)]
+        for first, second in zip(source, target):
+            preview.pick_reference(first)
+            preview.pick_screenshot(second)
+        self.assertEqual(inside.pos(), QPointF(178, 187))
+        self.assertIs(inside.parentItem(), preview.clip)
+        self.assertIsNone(outside.scene())
+        self.assertIn("1 个图注", preview.status.text())
+        preview.show_markers.click()
+        self.assertFalse(inside.isVisible())
+        preview.show_markers.click()
+        self.assertTrue(inside.isVisible())
+        preview.overlay_button.click()
+        layer, area = preview.overlay_layer
+        self.assertFalse(layer.isNull())
+        self.assertGreater(area.width(), 0)
+        pixels = layer.toImage()
+        self.assertEqual(pixels.pixelColor(5, 5).alpha(), 0)
+        self.assertGreater(pixels.pixelColor(78, 87).alpha(), 0)
+        preview.reset_calibration()
+        self.assertIsNone(inside.scene())
+        self.assertIsNone(preview.clip)
+        with self.assertRaises(ValueError):
+            calibration_transform(source, [QPointF(1, 1), QPointF(2, 2), QPointF(3, 3)])
 
     def test_additional_maps_cache_and_restore_independently(self):
         prefs = Preferences(self.folder / "multi-map-preferences.json")

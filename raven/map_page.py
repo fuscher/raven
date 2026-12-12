@@ -1,7 +1,7 @@
 from collections import Counter
 from urllib.parse import quote
 
-from PySide6.QtCore import QModelIndex, QPoint, QPointF, QRectF, QSignalBlocker, QSize, Qt, Signal
+from PySide6.QtCore import QModelIndex, QPoint, QPointF, QRect, QRectF, QSignalBlocker, QSize, Qt, Signal
 from PySide6.QtGui import (
     QBrush,
     QColor,
@@ -44,7 +44,9 @@ from PySide6.QtWidgets import (
 )
 
 from .library import DEFAULT_MAP_ID, MapPin, Preferences, search_key
+from .map_overlay import MapOverlay
 from .map_places import COMPOUND_TRANSLATIONS, STILLWATER
+from .map_preview import MapPreview
 from .wiki_map import GROUP_STYLES, MAP_DEFINITIONS, REFERENCE_LAYERS, WIKI_BOUNDS, WikiMapCache, group_style, reference_map_url
 
 MAPS = {
@@ -360,11 +362,23 @@ class MapPage(QWidget):
             self.selector.addItem(name, map_id)
         toolbar.addWidget(self.selector)
         self.cache_button: QPushButton | None = None
+        self.preview_button: QPushButton | None = None
+        self.overlay_button: QPushButton | None = None
+        self.overlay: MapOverlay | None = None
+        self.overlay_shortcut = ""
         if not compact and maps is not None:
             self.cache_button = QPushButton("缓存 Wiki 地图")
             self.cache_button.setToolTip("从 Hunt: Showdown Wiki 缓存当前地图，供离线查看。")
             self.cache_button.clicked.connect(self.request_cache)
             toolbar.addWidget(self.cache_button)
+            self.preview_button = QPushButton("截图预览…")
+            self.preview_button.setToolTip("把当前图层的图注投影到一张本地截图上。")
+            self.preview_button.clicked.connect(self.open_map_preview)
+            toolbar.addWidget(self.preview_button)
+            self.overlay_button = QPushButton("悬浮图层…")
+            self.overlay_button.setToolTip("直接在桌面上显示当前地图的图注。")
+            self.overlay_button.clicked.connect(self.open_map_overlay)
+            toolbar.addWidget(self.overlay_button)
         toolbar.addStretch()
         for label, description, factor in (("−", "缩小地图", 1 / 1.2), ("+", "放大地图", 1.2)):
             button = QPushButton(label)
@@ -532,6 +546,8 @@ class MapPage(QWidget):
             self.selector.setCurrentIndex(self.selector.findData(map_id))
         if self.map_id == map_id:
             return
+        if self.overlay is not None:
+            self.overlay.clear_layer()
         if self.maps is not None:
             self.maps.changed.disconnect(self.cache_changed)
             self.maps.failed.disconnect(self.cache_failed)
@@ -561,6 +577,9 @@ class MapPage(QWidget):
         self.markers.clear()
         self.meta.clear()
         self.wiki = self.maps is not None and self.maps.loaded
+        if self.preview_button is not None:
+            self.preview_button.setEnabled(self.wiki)
+            self.overlay_button.setEnabled(self.wiki)
         self.view.set_map_background(self.maps.pixmap if self.wiki else None)
         if self.wiki:
             self.view.set_bounds(WIKI_BOUNDS)
@@ -847,6 +866,76 @@ class MapPage(QWidget):
         if self.maps is not None:
             self.maps.request()
 
+    def open_map_preview(self) -> None:
+        if not self.wiki or self.maps is None or self.maps.pixmap is None:
+            return
+        if self.overlay is not None:
+            self.overlay.hide()
+        markers, landmarks = [], []
+        for key, (item, color) in self.markers.items():
+            if item.isVisible():
+                markers.append(self.copy_map_marker(key, item, color))
+            if self.meta[key]["group"] == "Compounds":
+                landmarks.append(self.copy_map_marker(key, item, color))
+        dialog = MapPreview(MAPS[self.map_id][0], self.maps.pixmap, WIKI_BOUNDS, markers, landmarks, self)
+        dialog.exec()
+        if dialog.overlay_layer is not None:
+            self.get_overlay().set_layer(*dialog.overlay_layer)
+        dialog.deleteLater()
+
+    def copy_map_marker(self, key, item, color) -> MarkerItem:
+        if isinstance(item, MarkerItem):
+            shape, size, label, z = item.shape_name, item.size, item.label, item.base_z
+        else:
+            shape, size, label, z = "circle", 10, self.meta[key]["name"], 5
+        marker = MarkerItem(color.name(), shape, size, label, z)
+        marker.setPos(item.pos())
+        return marker
+
+    def refresh_overlay(self) -> None:
+        if self.overlay is None:
+            return
+        if not self.wiki:
+            self.overlay.clear_layer()
+            return
+        markers = (self.copy_map_marker(key, item, color)
+                   for key, (item, color) in self.markers.items() if item.isVisible())
+        self.overlay.set_live_markers(markers, WIKI_BOUNDS)
+
+    def open_map_overlay(self) -> None:
+        if not self.wiki:
+            return
+        overlay = self.get_overlay()
+        if overlay.map_bounds is not None:
+            overlay.edit()
+            return
+        self.refresh_overlay()
+        screen = self.screen().geometry()
+        side = round(min(screen.width(), screen.height()) * 0.68)
+        geometry = QRect(0, 0, side, side)
+        geometry.moveCenter(screen.center())
+        overlay.start_alignment(geometry)
+
+    def get_overlay(self) -> MapOverlay:
+        if self.overlay is None:
+            self.overlay = MapOverlay()
+            self.overlay.set_shortcut_label(self.overlay_shortcut)
+        return self.overlay
+
+    def set_overlay_shortcut(self, label: str) -> None:
+        self.overlay_shortcut = label
+        if self.overlay is not None:
+            self.overlay.set_shortcut_label(label)
+
+    def toggle_map_overlay(self) -> bool:
+        if not self.wiki:
+            return False
+        if self.overlay is not None and self.overlay.has_layer():
+            self.overlay.toggle_visibility()
+        else:
+            self.open_map_overlay()
+        return True
+
     def cache_changed(self) -> None:
         self.cache_message = ""
         self.rebuild()
@@ -944,6 +1033,8 @@ class MapPage(QWidget):
             self.refresh_suggestions()
         self.update_selection()
         self.update_hint()
+        if self.overlay is not None and self.overlay.map_bounds is not None:
+            self.refresh_overlay()
 
     def refresh_pin_results(self) -> None:
         with QSignalBlocker(self.results):

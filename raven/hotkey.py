@@ -9,6 +9,7 @@ from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QWidget
 
 HOTKEY_LABEL = "Ctrl+Alt+F9"
+OVERLAY_HOTKEY_LABEL = "Ctrl+Alt+F10"
 logger = logging.getLogger(__name__)
 
 

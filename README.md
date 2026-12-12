@@ -23,6 +23,8 @@ python -m venv .venv
 - 静水河湾补充了 85 个收银机候选刷新点、32 个工作台和 22 个候选补给点。金银收银机共用「收银机」图层。「腐鳄」和「地狱火」分别显示 20 个和 5 个野外首领候选刷新点，可独立开关。补充坐标来自 2.9.1.39 版参考数据，随程序离线读取。 [Before The Hunt 静水河湾地图](https://beforethehunt.com/en/map/stillwater-bayou)
 - 地图选择器还提供劳森三角洲、德萨勒和玛门峡谷。分别点击「缓存 Wiki 地图」即可下载对应底图，之后可离线切换。三张地图的据点、首领巢穴、出生点、撤离点、塔楼、甲虫巢穴、工作台、收银机、补给点和野外首领图层采用 Before The Hunt 的 2.10.0.65 版参考坐标。腐鳄、地狱火分别显示候选刷新点。 [Hunt Wiki 地图目录](https://huntshowdown.wiki.gg/wiki/Maps) · [Before The Hunt 地图目录](https://beforethehunt.com/en/map)
 - 据点名称默认显示中文。可在「设置 → 常规 → 地图据点名称」选用中文、中英双语或英文。三种显示方式均支持用中英文搜索据点。
+- 缓存底图后可打开「截图预览…」。导入本地截图，在右侧圈定地图内容区，再依次在两边点选三个对应地标。预览会投影当前已勾选的图注，`Ctrl+L` 可在预览窗口内切换显示。
+- 缓存地图后，点击地图工具栏的「悬浮图层…」或按 `Ctrl+Alt+F10`，即可显示当前勾选的图注。可在「设置 → 快捷键」修改悬浮图层的组合键。左键拖动窗口，右下角调整覆盖范围，右键拖动图注，滚轮缩放图注。点「锁定悬浮层」后鼠标可穿透，再按快捷键可切换显示。目标地图缩放或移动后需重新对齐。
 - 静水河湾据点资料根据 [Hunt Wiki 第 9797 版](https://huntshowdown.wiki.gg/wiki/Maps/Stillwater_Bayou?oldid=9797#Compounds) 整理。Wiki 底图与标记数据来自 [Map:Stillwater_Bayou](https://huntshowdown.wiki.gg/wiki/Map:Stillwater_Bayou)。底图与标记不随程序分发，仅在你点击缓存后写入缓存目录下的 `maps/`（默认 `RAVEN/wiki/maps/`）；图注、标记图形和原创示意图均为 RAVEN 自制。
 - 拖动或调整窗口大小后正常退出。下次启动时打开小窗即可查看恢复的位置和大小。
 - 收藏、个人标记和窗口位置保存在 Windows 用户配置目录下的 `RAVEN/preferences.json`。
