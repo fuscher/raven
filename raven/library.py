@@ -13,6 +13,7 @@ from .hotkey import HOTKEY_LABEL, shortcut_codes
 logger = logging.getLogger(__name__)
 DEFAULT_MAP_ID = "stillwater"
 LEGACY_MAP_ID = "ashwater"
+MAP_LABEL_LANGUAGES = {"zh": "中文", "bilingual": "中英双语", "en": "英文"}
 
 
 def search_key(text: str) -> str:
@@ -112,7 +113,7 @@ class MapPin:
     name: str
     x: float
     y: float
-    map_id: str = LEGACY_MAP_ID
+    map_id: str = DEFAULT_MAP_ID
 
     @classmethod
     def from_json(cls, value: object):
@@ -143,7 +144,7 @@ class Preferences(QObject):
         self.path = path
         self.options = dict(topmost=True, show_on_start=False,
                             auto_cache=True, hotkey=HOTKEY_LABEL, map_id=DEFAULT_MAP_ID,
-                            cache_dir="")
+                            cache_dir="", map_layers=["Compounds"], map_label_language="zh")
         self.favorites: set[str] = set()
         self.windows: dict[str, str] = {}
         self.pins: dict[str, MapPin] = {}
@@ -163,11 +164,18 @@ class Preferences(QObject):
             for key, default in self.options.items():
                 value = options.get(key)
                 if type(value) is type(default):
+                    if key == "map_label_language" and value not in MAP_LABEL_LANGUAGES:
+                        continue
                     if key == "hotkey":
                         try:
                             shortcut_codes(value)
                         except ValueError:
                             continue
+                    if key == "map_layers":
+                        value = list(dict.fromkeys(group for group in value
+                                                   if isinstance(group, str) and 0 < len(group) <= 80))
+                    if key == "map_id" and value == LEGACY_MAP_ID:
+                        value = DEFAULT_MAP_ID
                     self.options[key] = value
         favorites = data.get("favorites")
         if isinstance(favorites, list):
@@ -243,9 +251,15 @@ class Preferences(QObject):
         self.option_changed.emit(key)
         return True
 
-    def add_pin(self, name: str, x: float, y: float, map_id: str = LEGACY_MAP_ID) -> None:
+    def add_pin(self, name: str, x: float, y: float, map_id: str = DEFAULT_MAP_ID, *, reveal: bool = False) -> None:
         pin = MapPin(uuid4().hex, name, x, y, map_id)
-        self.replace_pins({**self.pins, pin.id: pin})
+        previous = self.options["map_layers"]
+        if reveal and "personal" not in previous:
+            self.options["map_layers"] = [*previous, "personal"]
+        if not self.replace_pins({**self.pins, pin.id: pin}):
+            self.options["map_layers"] = previous
+        elif self.options["map_layers"] != previous:
+            self.option_changed.emit("map_layers")
 
     def rename_pin(self, pin_id: str, name: str) -> None:
         pin = self.pins[pin_id]
@@ -256,13 +270,14 @@ class Preferences(QObject):
         del pins[pin_id]
         self.replace_pins(pins)
 
-    def replace_pins(self, pins: dict[str, MapPin]) -> None:
+    def replace_pins(self, pins: dict[str, MapPin]) -> bool:
         previous = self.pins
         self.pins = pins
         if self.save():
             self.pins_changed.emit()
-        else:
-            self.pins = previous
+            return True
+        self.pins = previous
+        return False
 
     def toggle_favorite(self, card_id: str) -> None:
         if card_id in self.favorites:

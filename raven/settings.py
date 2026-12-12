@@ -1,16 +1,20 @@
+import stat
+from contextlib import nullcontext
 from pathlib import Path
-from uuid import uuid4
+from tempfile import TemporaryFile
 
 from PySide6.QtCore import Qt, Signal, QSignalBlocker
 from PySide6.QtGui import QKeySequence, QPixmap
 from PySide6.QtWidgets import (
-    QCheckBox, QFileDialog, QFrame, QHBoxLayout, QKeySequenceEdit, QLabel, QListWidget,
+    QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QKeySequenceEdit, QLabel, QListWidget, QMessageBox,
     QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from . import ASSETS_DIR
+from .cache_files import cache_entry_exists, cache_paths, copy_cache_files
 from .cache_panel import CachePanel
 from .hotkey import HOTKEY_LABEL, shortcut_codes
+from .library import MAP_LABEL_LANGUAGES
 from .translation_editor import TranslationPanel
 
 
@@ -39,6 +43,21 @@ class SettingsPage(QWidget):
         general = self.page("常规")
         self.option(general, "topmost", "速查窗保持置顶")
         self.option(general, "show_on_start", "启动渡鸦时同时显示速查窗")
+        language_row = QHBoxLayout()
+        language_label = QLabel("地图据点名称")
+        self.map_label_language = QComboBox()
+        self.map_label_language.setAccessibleName("地图据点名称")
+        language_label.setBuddy(self.map_label_language)
+        for key, label in MAP_LABEL_LANGUAGES.items():
+            self.map_label_language.addItem(label, key)
+        self.map_label_language.setCurrentIndex(
+            self.map_label_language.findData(preferences.options["map_label_language"])
+        )
+        self.map_label_language.currentIndexChanged.connect(self.save_map_label_language)
+        language_row.addWidget(language_label)
+        language_row.addWidget(self.map_label_language)
+        language_row.addStretch()
+        general.addLayout(language_row)
         general.addStretch()
         wordmark = QPixmap(str(ASSETS_DIR / "raven-logo.png"))
         if not wordmark.isNull():
@@ -77,6 +96,7 @@ class SettingsPage(QWidget):
             self.cache_path = QLabel()
             self.cache_path.setWordWrap(True)
             self.cache_path.setObjectName("subtitle")
+            self.cache_path.setTextFormat(Qt.TextFormat.PlainText)
             self.cache_path.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             offline.addWidget(self.cache_path)
             folder_row = QHBoxLayout()
@@ -86,15 +106,19 @@ class SettingsPage(QWidget):
             self.reset_cache_button = QPushButton("恢复默认")
             self.reset_cache_button.clicked.connect(self.reset_cache_dir)
             folder_row.addWidget(self.reset_cache_button)
+            self.delete_cache_button = QPushButton("删除缓存…")
+            self.delete_cache_button.clicked.connect(self.delete_cache)
+            folder_row.addWidget(self.delete_cache_button)
             folder_row.addStretch()
             offline.addLayout(folder_row)
-            hint = QLabel("资料文本、牌面、图标与地图都保存在此目录。更换目录不会移动已有文件。")
+            hint = QLabel("此目录存放 Wiki 英文简介、牌面、特质图标和互动地图。")
             hint.setWordWrap(True)
             hint.setObjectName("subtitle")
             offline.addWidget(hint)
             self.folder_feedback = QLabel()
             self.folder_feedback.setWordWrap(True)
             self.folder_feedback.setObjectName("status")
+            self.folder_feedback.setTextFormat(Qt.TextFormat.PlainText)
             offline.addWidget(self.folder_feedback)
             self.refresh_cache_path()
             self.option(offline, "auto_cache", "启动时自动补齐缺失的 Wiki 英文简介")
@@ -105,6 +129,12 @@ class SettingsPage(QWidget):
         self.translations = TranslationPanel(cards, preferences)
         translations.addWidget(self.translations, 1)
         self.nav.setCurrentRow(0)
+
+    def save_map_label_language(self) -> None:
+        key = "map_label_language"
+        if not self.preferences.set_option(key, self.map_label_language.currentData()):
+            with QSignalBlocker(self.map_label_language):
+                self.map_label_language.setCurrentIndex(self.map_label_language.findData(self.preferences.options[key]))
 
     def page(self, title):
         self.nav.addItem(title)
@@ -152,7 +182,7 @@ class SettingsPage(QWidget):
         return bool(
             (self.cache and (self.cache.queue or self.cache.pending_items))
             or (self.images and (self.images.pending or self.images.is_batching()))
-            or (self.maps and self.maps.pending)
+            or (self.maps and self.maps.any_pending())
         )
 
     def refresh_cache_path(self) -> None:
@@ -164,40 +194,125 @@ class SettingsPage(QWidget):
     def choose_cache_dir(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "选择缓存目录", str(self.preferences.cache_root))
         if folder:
-            self.apply_cache_dir(Path(folder))
+            self.request_cache_dir(Path(folder))
 
     def reset_cache_dir(self) -> None:
-        self.apply_cache_dir(self.preferences.default_cache_root)
+        self.request_cache_dir(self.preferences.default_cache_root)
 
-    def apply_cache_dir(self, folder: Path) -> bool:
+    def request_cache_dir(self, folder: Path) -> None:
+        if self.caches_busy():
+            self.folder_feedback.setText("缓存任务正在进行，请完成后再更换目录。")
+            return
+        try:
+            target = folder.expanduser().resolve()
+        except (OSError, RuntimeError) as error:
+            self.folder_feedback.setText(f"无法使用该目录。\n{error}")
+            return
+        try:
+            root = self.preferences.cache_root.resolve()
+            if target == root:
+                self.folder_feedback.setText("已在使用该目录。")
+                return
+            has_cache = bool(cache_paths(root, self.cache, self.images, self.maps))
+        except (OSError, RuntimeError):
+            has_cache = True
+        if not has_cache:
+            self.apply_cache_dir(target)
+            return
+
+        dialog = QMessageBox(QMessageBox.Icon.Question, "更换缓存目录", "", parent=self)
+        dialog.setTextFormat(Qt.TextFormat.PlainText)
+        dialog.setText(f"要将离线资料复制到新目录吗？\n{target}")
+        dialog.setInformativeText("迁移会保留原目录里的文件。仅切换会使用新目录中已有的缓存。")
+        migrate = dialog.addButton("迁移并切换", QMessageBox.ButtonRole.AcceptRole)
+        switch = dialog.addButton("仅切换", QMessageBox.ButtonRole.ActionRole)
+        dialog.addButton(QMessageBox.StandardButton.Cancel).setText("取消")
+        dialog.setDefaultButton(migrate)
+        dialog.exec()
+        selected = dialog.clickedButton()
+        dialog.deleteLater()
+        if selected in (migrate, switch):
+            self.apply_cache_dir(target, migrate=selected is migrate)
+
+    def apply_cache_dir(self, folder: Path, *, migrate: bool = False) -> bool:
         if self.caches_busy():
             self.folder_feedback.setText("缓存任务正在进行，请完成后再更换目录。")
             return False
-        target = folder.expanduser()
-        probe = target / f".raven-write-{uuid4().hex}"
         try:
-            target.mkdir(parents=True, exist_ok=True)
-            probe.write_bytes(b"")
-            probe.unlink()
-        except OSError as error:
-            self.folder_feedback.setText(f"无法使用该目录：{error}")
-            return False
-        try:
-            target = target.resolve()
+            target = folder.expanduser().resolve()
             value = "" if target == self.preferences.default_cache_root.resolve() else str(target)
+            target.mkdir(parents=True, exist_ok=True)
+            with TemporaryFile(dir=target):
+                pass
+            if self.images:
+                cache_entry_exists(target / "images", stat.S_ISDIR)
+            if self.maps:
+                cache_entry_exists(target / "maps", stat.S_ISDIR)
+            migration = nullcontext()
+            if migrate:
+                source = self.preferences.cache_root.resolve()
+                files = cache_paths(source, self.cache, self.images, self.maps)
+                migration = copy_cache_files(source, target, files)
+            with migration:
+                if not self.preferences.set_option("cache_dir", value):
+                    raise OSError("无法保存设置，请检查用户数据目录的写入权限。")
+        except (OSError, RuntimeError) as error:
+            self.folder_feedback.setText(f"缓存目录切换失败。\n{error}")
+            return False
+        self.reload_caches(self.preferences.cache_root)
+        self.refresh_cache_path()
+        self.folder_feedback.setText("缓存已复制并切换目录。" if migrate else "缓存目录已切换。")
+        return True
+
+    def delete_cache(self) -> None:
+        if self.caches_busy():
+            self.folder_feedback.setText("缓存任务正在进行，请完成后再删除缓存。")
+            return
+        try:
+            root = self.preferences.cache_root.resolve()
+            files = cache_paths(root, self.cache, self.images, self.maps)
+        except (OSError, RuntimeError) as error:
+            self.folder_feedback.setText(f"无法读取缓存。\n{error}")
+            return
+        if not files:
+            self.reload_caches(self.preferences.cache_root)
+            self.folder_feedback.setText("当前目录没有可删除的缓存。")
+            return
+
+        dialog = QMessageBox(QMessageBox.Icon.Warning, "删除缓存", "", parent=self)
+        dialog.setTextFormat(Qt.TextFormat.PlainText)
+        dialog.setText(f"确定删除此目录中的 {len(files)} 个离线缓存文件吗？\n{root}")
+        dialog.setInformativeText("删除后可重新下载离线资料。")
+        delete = dialog.addButton("删除缓存", QMessageBox.ButtonRole.DestructiveRole)
+        cancel = dialog.addButton(QMessageBox.StandardButton.Cancel)
+        cancel.setText("取消")
+        dialog.setDefaultButton(cancel)
+        dialog.exec()
+        confirmed = dialog.clickedButton() is delete
+        dialog.deleteLater()
+        if not confirmed:
+            return
+        if self.caches_busy():
+            self.folder_feedback.setText("缓存任务正在进行，请完成后再删除缓存。")
+            return
+
+        removed = 0
+        try:
+            for relative in files:
+                path = root / relative
+                if cache_entry_exists(path.parent, stat.S_ISDIR) and cache_entry_exists(path, stat.S_ISREG):
+                    path.unlink(missing_ok=True)
+                    removed += 1
         except OSError as error:
-            self.folder_feedback.setText(f"无法使用该目录：{error}")
-            return False
-        if not self.preferences.set_option("cache_dir", value):
-            self.folder_feedback.setText("无法保存设置，请检查用户数据目录的写入权限。")
-            return False
-        root = self.preferences.cache_root
-        if self.cache:
-            self.cache.set_folder(root)
+            message = f"已删除 {removed} 个缓存文件。清理未完成，可以重试。\n{error}"
+        else:
+            message = f"已删除 {removed} 个缓存文件。"
+        self.reload_caches(self.preferences.cache_root)
+        self.folder_feedback.setText(message)
+
+    def reload_caches(self, root: Path) -> None:
+        self.cache.set_folder(root)
         if self.images:
             self.images.set_folder(root / "images")
         if self.maps:
             self.maps.set_folder(root / "maps")
-        self.refresh_cache_path()
-        self.folder_feedback.setText("缓存目录已切换。原有文件不会自动移动。")
-        return True

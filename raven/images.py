@@ -42,9 +42,13 @@ def image_url(data: dict, title: str) -> str:
     return url
 
 
+def image_card_stem(card: Card) -> str:
+    return re.sub(r"[^A-Za-z0-9_-]+", "-", card.id).strip("-")[:64] or "card"
+
+
 def image_stem(card: Card) -> str:
     """Keep a cached file tied to the wiki image it was downloaded from."""
-    stem = re.sub(r"[^A-Za-z0-9_-]+", "-", card.id).strip("-")[:52] or "card"
+    stem = image_card_stem(card)[:52]
     digest = hashlib.sha1(card.wiki_image.encode("utf-8")).hexdigest()[:8]
     return f"{stem}-{digest}"
 

@@ -4,6 +4,58 @@ from dataclasses import dataclass
 STILLWATER_WIKI = "https://huntshowdown.wiki.gg/wiki/Maps/Stillwater_Bayou"
 STILLWATER_REVISION = 9797
 
+# Local display translations. The source names stay in the map data for search and attribution.
+COMPOUND_TRANSLATIONS = {
+    "Godard Docks": "戈达德码头",
+    "Blanc Brinery": "布兰克腌制厂",
+    "Golden Acres": "金色田庄",
+    "Salter's Pork": "索尔特养猪场",
+    "Maw Battery": "莫尔炮台",
+    "Sweetbell Flour": "甜铃面粉厂",
+    "Arden Parish": "阿登教区",
+    "Windy Run": "疾风溪",
+    "Iron Works": "炼铁厂",
+    "Wolfshead Arsenal": "狼首军械库",
+    "Bradley and Craven Brickworks": "布拉德利与克雷文砖厂",
+    "C&A Lumber": "C&A 木材厂",
+    "Hemlock and Hide": "铁杉皮革厂",
+    "Lawson Station": "劳森车站",
+    "Fort Carmick": "卡米克堡",
+    "Nicholls Prison": "尼科尔斯监狱",
+    "Kingsnake Mine": "王蛇矿井",
+    "Stanley Coal Company": "斯坦利煤炭公司",
+    "Heritage Pork": "传家养猪场",
+    "Pearl Plantation": "珍珠种植园",
+    "Moses Poultry": "摩西养禽场",
+    "Forked River Fishery": "岔河渔场",
+    "Ash Creek Lumber": "灰溪木材厂",
+    "Upper DeSalle": "上德萨勒",
+    "Seven Sisters Estate": "七姐妹庄园",
+    "Fort Bolden": "博尔登堡",
+    "Darin Shipyard": "达林船厂",
+    "Reeves Quarry": "里夫斯采石场",
+    "Lower DeSalle": "下德萨勒",
+    "Weeping Stone Mill": "泣石磨坊",
+    "Pelican Island Prison": "鹈鹕岛监狱",
+    "First Testimonial Church": "第一见证教堂",
+    "Blackthorn Stockyard": "黑荆牲畜场",
+    "Monteros Malt": "蒙特罗斯麦芽厂",
+    "Terminus Railyard": "终点站铁路场",
+    "Grizzly Lodge": "灰熊旅馆",
+    "O'Donovan Stone": "奥多诺万石场",
+    "Split River Mill": "分流河磨坊",
+    "East Mountain Corn": "东山玉米地",
+    "Deadfall Timber": "枯木伐木场",
+    "La Plata Mine": "拉普拉塔矿井",
+    "Oro Gordo Mine": "奥罗戈尔多矿井",
+    "Machine Gorge": "机械峡谷",
+    "Kingfisher Foundry": "翠鸟铸造厂",
+    "Graystone Pit": "灰石采坑",
+    "The Gasworks": "煤气厂",
+    "Preston Oil": "普雷斯顿油田",
+    "Miner's Folly": "矿工险地",
+}
+
 
 @dataclass(frozen=True)
 class Place:
@@ -14,16 +66,6 @@ class Place:
     english_name: str = ""
     summary: str = ""
 
-
-ASHWATER = (
-    Place("old-mill", "旧磨坊", 182, 112),
-    Place("reed-crossing", "芦苇渡口", 297, 170),
-    Place("low-bridge", "低水桥", 425, 288),
-    Place("stone-yard", "灰石场", 687, 270),
-    Place("lookout", "白桦瞭望台", 830, 162),
-    Place("pump-house", "南岸泵房", 239, 448),
-    Place("willow-bank", "柳湾码头", 762, 473),
-)
 
 # Alphabetical index positions intentionally do not use game coordinates.
 STILLWATER = tuple(

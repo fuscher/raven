@@ -71,6 +71,10 @@ QPushButton#settingsButton:focus { border-color: #d6a77d; }
 QPushButton#pagerButton { padding: 0; font-size: 17px; }
 QPushButton#articleLanguage { padding: 4px 9px; }
 QToolButton#compactCategory { min-width: 0; padding: 3px 6px; }
+QToolButton#mapLegendDisclosure { padding: 0; margin: 2px 0;
+    background: #353338; border-color: #565451; }
+QToolButton#mapLegendDisclosure:checked, QToolButton#mapLegendDisclosure:hover { background: #4b3a30; }
+QToolButton#mapLegendDisclosure:focus { border-color: #d6a77d; }
 QPushButton:disabled { color: #827d75; border-color: #404043; }
 QMenu { background: #303338; border: 1px solid #565451; padding: 4px; }
 QMenu::item { padding: 6px 28px 6px 10px; border-radius: 4px; }
@@ -96,13 +100,23 @@ QTableWidget#translationConflicts::indicator:checked { background: #deb28e;
 QListWidget#entries::item { padding: 6px 12px; border-radius: 4px; }
 QListWidget#entries::item:hover:!selected { background: #333639; }
 QListWidget#entries::item:selected { background: #594233; }
-QListWidget { background: #272a2d; border: 1px solid #454441; border-radius: 4px; outline: 0; }
-QListWidget::item { padding: 4px 6px; }
-QListWidget::item:selected { background: #46372d; color: #ffddbd; }
-QListWidget QScrollBar:vertical { background: #272a2d; width: 9px; }
-QListWidget QScrollBar::handle:vertical { background: #6e6559; min-height: 20px; border-radius: 3px; }
-QListWidget QScrollBar::add-line:vertical, QListWidget QScrollBar::sub-line:vertical { height: 0; }
-QListWidget QScrollBar::add-page:vertical, QListWidget QScrollBar::sub-page:vertical { background: none; }
+QListWidget, QListView#mapSuggestions, QTreeWidget#mapLegend { background: #272a2d; border: 1px solid #454441;
+    border-radius: 4px; outline: 0; }
+QListWidget::item, QListView#mapSuggestions::item, QTreeWidget#mapLegend::item { padding: 4px 6px; }
+QListWidget::item:selected, QListView#mapSuggestions::item:selected, QTreeWidget#mapLegend::item:selected {
+    background: #46372d; color: #ffddbd; }
+QListWidget QScrollBar:vertical, QTreeWidget#mapLegend QScrollBar:vertical,
+QScrollBar#mapSuggestionScroll { background: #272a2d; width: 9px; }
+QListWidget QScrollBar::handle:vertical, QTreeWidget#mapLegend QScrollBar::handle:vertical, QScrollBar#mapSuggestionScroll::handle {
+    background: #6e6559; min-height: 20px; border-radius: 3px; }
+QListWidget QScrollBar::add-line:vertical, QListWidget QScrollBar::sub-line:vertical,
+QTreeWidget#mapLegend QScrollBar::add-line:vertical, QTreeWidget#mapLegend QScrollBar::sub-line:vertical,
+QScrollBar#mapSuggestionScroll::add-line, QScrollBar#mapSuggestionScroll::sub-line {
+    height: 0; }
+QListWidget QScrollBar::add-page:vertical, QListWidget QScrollBar::sub-page:vertical,
+QTreeWidget#mapLegend QScrollBar::add-page:vertical, QTreeWidget#mapLegend QScrollBar::sub-page:vertical,
+QScrollBar#mapSuggestionScroll::add-page, QScrollBar#mapSuggestionScroll::sub-page {
+    background: none; }
 """
 
 

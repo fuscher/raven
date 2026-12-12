@@ -3,7 +3,9 @@ import json
 import logging
 import re
 from datetime import datetime, timezone
+from functools import cache
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import urlencode, urlsplit
 
 from PySide6.QtCore import QFileDevice, QIODevice, QObject, QRectF, QSaveFile, Qt, QUrl, Signal
@@ -18,6 +20,35 @@ USER_AGENT = b"RAVEN/0.1 (+https://github.com/fuscher/raven)"
 MAP_PAGE = "Map:Stillwater_Bayou"
 MAP_FILE = "File:Map Stillwater Bayou Blank.png"
 MAP_SOURCE = "https://huntshowdown.wiki.gg/wiki/Map:Stillwater_Bayou"
+REFERENCE_MAP_URL = "https://beforethehunt.com/en/map/stillwater-bayou"
+
+
+class MapDefinition(NamedTuple):
+    name: str
+    wiki_title: str
+    wiki_image: str
+    reference_slug: str
+
+
+MAP_DEFINITIONS = {
+    "stillwater": MapDefinition("静水河湾", "Stillwater Bayou", "Stillwater Bayou", "stillwater-bayou"),
+    "lawson": MapDefinition("劳森三角洲", "Lawson Delta", "Lawson Delta", "lawson-delta"),
+    "desalle": MapDefinition("德萨勒", "DeSalle", "DeSalle", "desalle"),
+    "mammon": MapDefinition("玛门峡谷", "Mammon's Gulch", "Mammons Gulch", "mammons-gulch"),
+}
+REFERENCE_LAYERS = {
+    "Rotjaw_Spawns": "wildTarget",
+    "Hellborn_Spawns": "wildTarget",
+    "Cash_Registers": "cashRegister",
+    "Workbenches": "workbench",
+    "Supply_Points": "supply",
+    "Compounds": "compound",
+    "Boss_Lairs": "lair",
+    "Extraction_Points": "extraction",
+    "Spawn_Points": "spawn",
+    "Towers": "tower",
+    "Beetle_Spawns": "beetle",
+}
 
 # DataMaps stores every marker in a 1000 x 1000 coordinate space.
 WIKI_BOUNDS = QRectF(0, 0, 1000, 1000)
@@ -33,7 +64,8 @@ ARTICLE_PATTERN = re.compile(r"^[A-Za-z0-9 _/().,&+-]+$")
 GROUP_STYLES = {
     "Compounds": ("据点", "#e4572e", "diamond"),
     "Boss_Lairs": ("首领巢穴", "#c0392b", "triangle"),
-    "Rotjaw_Spawns": ("Rotjaw 可能刷新点", "#2e8b57", "circle"),
+    "Rotjaw_Spawns": ("腐鳄", "#61bd89", "diamond"),
+    "Hellborn_Spawns": ("地狱火", "#ff9057", "triangle"),
     "Spawn_Points": ("出生点", "#d9b44a", "circle"),
     "Extraction_Points": ("撤离点", "#3f9c6b", "square"),
     "Watch_Tower": ("瞭望塔", "#4169e1", "circle"),
@@ -45,6 +77,10 @@ GROUP_STYLES = {
     "Event_Spawns": ("活动据点", "#d63bd6", "circle"),
     "DT_Spawns": ("Devil's Trail 活动点", "#a0522d", "circle"),
     "RtH_Spawns": ("Road to Hell 活动点", "#b22222", "circle"),
+    "Cash_Registers": ("收银机", "#f3c557", "square"),
+    "Workbenches": ("工作台", "#c295f0", "diamond"),
+    "Supply_Points": ("补给点", "#73c5e8", "square"),
+    "Towers": ("塔楼", "#64a4dc", "circle"),
 }
 
 
@@ -57,17 +93,17 @@ def api_url(**params) -> str:
     return f"{API}?{urlencode(params)}"
 
 
-def map_info_url() -> str:
-    return api_url(action="query", format="json", formatversion=2, prop="info", titles=MAP_PAGE)
+def map_info_url(page: str = MAP_PAGE) -> str:
+    return api_url(action="query", format="json", formatversion=2, prop="info", titles=page)
 
 
 def markers_url(pageid: int, revision: int) -> str:
     return api_url(action="queryDataMap", format="json", pageid=pageid, revid=revision)
 
 
-def background_info_url() -> str:
+def background_info_url(file: str = MAP_FILE) -> str:
     return api_url(action="query", format="json", formatversion=2, prop="imageinfo",
-                   iiprop="url|size|mime", titles=MAP_FILE)
+                   iiprop="url|size|mime", titles=file)
 
 
 def clean_text(value: object, limit: int) -> str:
@@ -136,6 +172,27 @@ def parse_markers(data: object) -> tuple[int, dict[str, list[list]]]:
     return revision, markers
 
 
+@cache
+def load_reference_points(map_id: str = CACHE_NAME) -> tuple[str, dict[str, list[list]]]:
+    path = Path(__file__).with_name("data") / f"{map_id}_points.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data["map_id"] != map_id or data["source"] != reference_map_url(map_id):
+            raise ValueError("Unexpected reference map")
+        version = data["source_version"]
+        if not isinstance(version, str):
+            raise ValueError("Invalid reference version")
+        _, markers = parse_markers({"query": {"revisionId": 0, "markers": data["markers"]}})
+        return version, markers
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        logging.warning("%s reference points: %s", map_id, error)
+        return "", {}
+
+
+def reference_map_url(map_id: str) -> str:
+    return f"https://beforethehunt.com/en/map/{MAP_DEFINITIONS[map_id].reference_slug}"
+
+
 def background_info(data: object) -> tuple[str, int, int]:
     try:
         info = data["query"]["pages"][0]["imageinfo"][0]
@@ -168,9 +225,15 @@ class WikiMapCache(QObject):
     failed = Signal(str)
     progress = Signal(str)
 
-    def __init__(self, folder: Path):
+    def __init__(self, folder: Path, map_id: str = CACHE_NAME):
         super().__init__()
         self.folder = folder
+        self.map_id = map_id
+        definition = MAP_DEFINITIONS[map_id]
+        self.page = f"Map:{definition.wiki_title.replace(' ', '_')}"
+        self.source_url = f"https://{HOST}/wiki/{self.page}"
+        self.background_file = f"File:Map {definition.wiki_image} Blank.png"
+        self.other_maps: dict[str, WikiMapCache] = {}
         self.network = QNetworkAccessManager(self)
         self.pending = False
         self.error = ""
@@ -182,6 +245,22 @@ class WikiMapCache(QObject):
         self.generation = 0
         self.load()
 
+    def for_map(self, map_id: str) -> "WikiMapCache":
+        if map_id == self.map_id:
+            return self
+        if map_id not in self.other_maps:
+            child = WikiMapCache(self.folder, map_id)
+            child.setParent(self)
+            self.other_maps[map_id] = child
+        return self.other_maps[map_id]
+
+    def any_pending(self) -> bool:
+        return self.pending or any(child.pending for child in self.other_maps.values())
+
+    @staticmethod
+    def filenames() -> tuple[str, ...]:
+        return tuple(name for map_id in MAP_DEFINITIONS for name in (f"{map_id}.json", f"{map_id}-map.png"))
+
     @property
     def loaded(self) -> bool:
         return self.data is not None and self.pixmap is not None
@@ -192,15 +271,28 @@ class WikiMapCache(QObject):
         return markers if isinstance(markers, dict) else {}
 
     @property
+    def reference_markers(self) -> dict[str, list[list]]:
+        if not self.loaded:
+            return {}
+        markers = self.markers
+        # Use one source for both wild targets so Wiki's older Rotjaw points don't overlap.
+        return {group: entries for group, entries in load_reference_points(self.map_id)[1].items()
+                if entries and (REFERENCE_LAYERS.get(group) == "wildTarget" or not markers.get(group))}
+
+    @property
+    def reference_version(self) -> str:
+        return load_reference_points(self.map_id)[0]
+
+    @property
     def revision(self) -> int | None:
         revision = self.data.get("revision") if self.data else None
         return revision if isinstance(revision, int) else None
 
     def data_path(self) -> Path:
-        return self.folder / f"{CACHE_NAME}.json"
+        return self.folder / f"{self.map_id}.json"
 
     def image_path(self) -> Path:
-        return self.folder / f"{CACHE_NAME}-map.png"
+        return self.folder / f"{self.map_id}-map.png"
 
     def set_folder(self, folder: Path) -> None:
         """Read map data from a new folder; late replies from the old one are ignored."""
@@ -212,12 +304,15 @@ class WikiMapCache(QObject):
         self.pending = False
         self.error = ""
         self.load()
+        for child in self.other_maps.values():
+            child.set_folder(folder)
         self.changed.emit()
 
     def load(self) -> bool:
         try:
             data = json.loads(self.data_path().read_text(encoding="utf-8"))
-            if not isinstance(data, dict) or data.get("schema") != 1:
+            if (not isinstance(data, dict) or data.get("schema") != 1
+                    or data.get("map_id", CACHE_NAME) != self.map_id):
                 raise ValueError("Unknown map cache")
             revision, markers = parse_markers({
                 "query": {"revisionId": data.get("revision"), "markers": data.get("markers")}
@@ -248,7 +343,7 @@ class WikiMapCache(QObject):
         self.pending = True
         self.error = ""
         self.progress.emit("正在读取 Wiki 地图页面…")
-        self._get(map_info_url(), self._info_finished)
+        self._get(map_info_url(self.page), self._info_finished)
 
     def _get(self, url: str, handler, timeout: int = 15000) -> None:
         request = QNetworkRequest(QUrl(url))
@@ -272,8 +367,11 @@ class WikiMapCache(QObject):
     def _info_finished(self, reply) -> None:
         try:
             self._pageid, revision = map_identity(self._read_json(reply))
-            self.progress.emit("正在读取标记数据…")
-            self._get(markers_url(self._pageid, revision), self._markers_finished)
+            if self.map_id == CACHE_NAME:
+                self.progress.emit("正在读取标记数据…")
+                self._get(markers_url(self._pageid, revision), self._markers_finished)
+            else:
+                self._read_background(revision, {})
         except (OSError, ValueError, TypeError) as error:
             self._fail(str(error))
         finally:
@@ -282,13 +380,16 @@ class WikiMapCache(QObject):
     def _markers_finished(self, reply) -> None:
         try:
             revision, markers = parse_markers(self._read_json(reply))
-            self._staged = {"revision": revision, "markers": markers}
-            self.progress.emit("正在读取底图信息…")
-            self._get(background_info_url(), self._background_finished)
+            self._read_background(revision, markers)
         except (OSError, ValueError, TypeError) as error:
             self._fail(str(error))
         finally:
             reply.deleteLater()
+
+    def _read_background(self, revision: int, markers: dict) -> None:
+        self._staged = {"revision": revision, "markers": markers}
+        self.progress.emit("正在读取底图信息…")
+        self._get(background_info_url(self.background_file), self._background_finished)
 
     def _background_finished(self, reply) -> None:
         try:
@@ -335,12 +436,12 @@ class WikiMapCache(QObject):
         assert self._staged is not None
         payload = {
             "schema": 1,
-            "map_id": CACHE_NAME,
-            "source": MAP_SOURCE,
+            "map_id": self.map_id,
+            "source": self.source_url,
             "revision": self._staged["revision"],
             "fetched": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "background": {
-                "file": MAP_FILE,
+                "file": self.background_file,
                 "width": self._staged["width"],
                 "height": self._staged["height"],
             },

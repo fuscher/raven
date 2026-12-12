@@ -8,17 +8,17 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsPixmapItem
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 from PySide6.QtCore import QBuffer, QIODevice, Qt, QUrl
 from PySide6.QtGui import QImage, QKeySequence
 from PySide6.QtNetwork import QNetworkReply
+from PySide6.QtTest import QTest
 
 from raven.cache_panel import CachePanel
 from raven.hotkey import HOTKEY_LABEL, shortcut_codes
 from raven.images import ImageCache, image_info_url, image_url
 from raven.library import CATEGORY_TREE, Preferences, load_cards
-from raven.map_art import MAP_BOUNDS
-from raven.map_page import MapPage
+from raven.map_page import MAP_BOUNDS, MapPage
 from raven.wiki import WikiCache, extract, introduction, validate
 from raven.wiki_map import (
     WIKI_BOUNDS,
@@ -48,6 +48,13 @@ def json_reply(payload):
     reply.error.return_value = QNetworkReply.NetworkError.NoError
     reply.readAll.return_value = json.dumps(payload).encode()
     return reply
+
+
+def click_message_button(text):
+    def respond(dialog):
+        next(button for button in dialog.buttons() if button.text() == text).click()
+
+    return patch.object(QMessageBox, "exec", respond)
 
 
 class LibraryTests(unittest.TestCase):
@@ -96,6 +103,7 @@ class LibraryTests(unittest.TestCase):
             with self.subTest(query=query):
                 self.assertEqual(sum(card.matches(query) for card in tarot), 1)
         self.assertTrue(self.cards[0].matches("ＢＯＳＳ 屠戶"))
+        self.assertEqual([card.id for card in self.cards if card.matches("腐鳄")], ["rotjaw"])
 
     def test_category_menu(self):
         self.assertEqual([label for label, _ in CATEGORY_TREE],
@@ -328,6 +336,113 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(self.cache.folder, prefs.default_cache_root)
         self.assertFalse(page.reset_cache_button.isEnabled())
         window.close()
+
+    def test_settings_migrates_and_deletes_downloaded_files(self):
+        prefs = Preferences(self.folder / "preferences.json")
+        source = prefs.cache_root
+        wiki = WikiCache(source, self.cards)
+        images = ImageCache(source / "images")
+        maps = WikiMapCache(source / "maps")
+        tarot = wiki.groups["塔罗牌"][0]
+        paths = {
+            wiki.path("首领"): json.dumps({
+                "updated": "2026-12-12T12:00",
+                "items": {card.wiki_key: {"revision": 1, "text": "A cached wiki introduction."}
+                          for card in wiki.groups["首领"]},
+            }).encode("utf-8"),
+            wiki.path("地图"): b"{}",
+            images.path(tarot): make_png(),
+            images.folder / f"{tarot.id}.png": make_png(),
+            maps.data_path(): json.dumps({
+                "schema": 1, "revision": 1, "markers": {"Compounds": [[10, 20, {"label": "Farm"}]]},
+            }).encode("utf-8"),
+            maps.image_path(): make_png(),
+        }
+        for path, data in paths.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        private = [Path("notes.json"), Path("images/personal.png"), Path("maps/personal.json")]
+        for path in private:
+            (source / path).write_bytes(b"personal")
+        prefs.toggle_favorite(tarot.id)
+        prefs.add_pin("Personal", 0, 0)
+        self.assertTrue(prefs.save_translation(tarot, "个人译文", "", 1))
+
+        window = ReferenceWindow(self.cards, prefs, cache=wiki, images=images, maps=maps)
+        self.addCleanup(window.close)
+        page = window.settings
+        target = self.folder / "离线副本"
+        target.mkdir()
+        with patch.object(QFileDialog, "getExistingDirectory", return_value=str(target)):
+            with click_message_button("取消"):
+                page.choose_cache_dir()
+            self.assertEqual(prefs.cache_root, source)
+            self.assertEqual(list(target.iterdir()), [])
+            with click_message_button("迁移并切换"):
+                page.choose_cache_dir()
+        self.assertEqual(Preferences(prefs.path).cache_root, target.resolve())
+        self.assertIn("首领", wiki.saved)
+        self.assertTrue(images.has(tarot))
+        self.assertTrue(maps.loaded)
+        for path, data in paths.items():
+            self.assertEqual(path.read_bytes(), data)
+            self.assertEqual((target / path.relative_to(source)).read_bytes(), data)
+        for path in private:
+            self.assertFalse((target / path).exists())
+            (target / path).write_bytes(b"personal")
+
+        images.pending.add(tarot.id)
+        page.delete_cache_button.click()
+        self.assertIn("正在进行", page.folder_feedback.text())
+        images.pending.clear()
+        with click_message_button("取消"):
+            page.delete_cache_button.click()
+        self.assertTrue(maps.image_path().exists())
+        preferences_before = prefs.path.read_bytes()
+        with click_message_button("删除缓存"):
+            page.delete_cache_button.click()
+        self.assertEqual(prefs.path.read_bytes(), preferences_before)
+        self.assertFalse(wiki.saved)
+        self.assertFalse(images.has(tarot))
+        self.assertFalse(maps.loaded)
+        for path in paths:
+            self.assertTrue(path.exists())
+            self.assertFalse((target / path.relative_to(source)).exists())
+        for path in private:
+            self.assertEqual((target / path).read_bytes(), b"personal")
+
+    def test_settings_migration_conflict_and_save_failure(self):
+        prefs = Preferences(self.folder / "preferences.json")
+        source = prefs.cache_root
+        wiki = WikiCache(source, self.cards)
+        source.mkdir()
+        wiki.path("首领").write_bytes(b"source")
+        wiki.path("怪物").write_bytes(b"extra")
+        target = self.folder / "destination"
+        target.mkdir()
+        conflict = target / wiki.path("首领").name
+        extra = target / wiki.path("怪物").name
+        conflict.write_bytes(b"destination")
+        window = ReferenceWindow(self.cards, prefs, cache=wiki)
+        self.addCleanup(window.close)
+        page = window.settings
+        self.assertFalse(page.apply_cache_dir(target, migrate=True))
+        self.assertIn("同名缓存", page.folder_feedback.text())
+        self.assertEqual(conflict.read_bytes(), b"destination")
+        self.assertFalse(extra.exists())
+
+        conflict.write_bytes(b"source")
+        with patch.object(prefs, "save", return_value=False):
+            self.assertFalse(page.apply_cache_dir(target, migrate=True))
+        self.assertEqual(prefs.cache_root, source)
+        self.assertEqual(wiki.folder, source)
+        self.assertEqual(conflict.read_bytes(), b"source")
+        self.assertFalse(extra.exists())
+        self.assertTrue(page.apply_cache_dir(target, migrate=True))
+        self.assertEqual(extra.read_bytes(), b"extra")
+        with click_message_button("仅切换"):
+            page.reset_cache_button.click()
+        self.assertEqual(Preferences(prefs.path).cache_root, source)
 
     def test_intro(self):
         raw = """{{Infobox Trait
@@ -886,6 +1001,74 @@ Additional information.
         self.assertEqual(failed_cache.error, "offline")
         self.assertEqual(failed, ["offline"])
 
+    def test_additional_maps_cache_and_restore_independently(self):
+        prefs = Preferences(self.folder / "multi-map-preferences.json")
+        folder = prefs.cache_root / "maps"
+        maps = WikiMapCache(folder)
+        page = MapPage(prefs, False, maps=maps)
+        self.addCleanup(page.close)
+        cases = {
+            "lawson": ("Lawson Delta", 4962, 22, 7),
+            "desalle": ("DeSalle", 4606, 13, 9),
+            "mammon": ("Mammons Gulch", 4963, 0, 12),
+        }
+        for map_id, (filename, page_id, rotjaw, hellborn) in cases.items():
+            with self.subTest(map=map_id):
+                page.selector.setCurrentIndex(page.selector.findData(map_id))
+                cache = page.maps
+                self.assertIs(cache, maps.for_map(map_id))
+                self.assertFalse(page.wiki)
+                with patch.object(cache, "_get") as get:
+                    page.cache_button.click()
+                    self.assertTrue(maps.any_pending())
+                    cache._info_finished(json_reply({"query": {"pages": [{"pageid": page_id, "lastrevid": 1}]}}))
+                    self.assertIn(f"Map+{filename.replace(' ', '+')}+Blank.png", get.call_args.args[0])
+                    self.assertEqual(get.call_args.args[1], cache._background_finished)
+                    image_url = "https://huntshowdown.wiki.gg/images/Map.png"
+                    cache._background_finished(json_reply({"query": {"pages": [{"imageinfo": [{
+                        "url": image_url, "width": 2, "height": 2, "mime": "image/png",
+                    }]}]}}))
+                    reply = json_reply({})
+                    reply.url.return_value = QUrl(image_url)
+                    reply.readAll.return_value = make_png()
+                    cache._image_finished(reply)
+                self.assertTrue(page.wiki)
+                self.assertFalse(maps.any_pending())
+                self.assertEqual(len(cache.reference_markers["Compounds"]), 16)
+                compounds = [entry for entry in page.meta.values() if entry["group"] == "Compounds"]
+                self.assertEqual(len(compounds), 16)
+                self.assertTrue(all(entry["chinese"] and entry["name"] == entry["chinese"] for entry in compounds))
+                self.assertEqual(len(cache.reference_markers.get("Rotjaw_Spawns", [])), rotjaw)
+                self.assertEqual(len(cache.reference_markers["Hellborn_Spawns"]), hellborn)
+                self.assertEqual(sum(marker.isVisible() for marker, _ in page.markers.values()), 16)
+                self.assertIn("Before The Hunt", page.cache_details.text())
+
+        self.assertFalse(maps.loaded)
+        reopened = WikiMapCache(folder)
+        self.assertEqual(Preferences(prefs.path).options["map_id"], "mammon")
+        self.assertTrue(all(reopened.for_map(map_id).loaded for map_id in cases))
+        settings = ReferenceWindow(self.cards, prefs, cache=WikiCache(prefs.cache_root, self.cards), maps=reopened)
+        self.addCleanup(settings.close)
+        language = settings.settings.map_label_language
+        key = ("wiki", "Compounds:0")
+        language.setCurrentIndex(language.findData("bilingual"))
+        self.assertEqual(page.markers[key][0].label, "黑荆牲畜场\nBlackthorn Stockyard")
+        self.assertEqual(Preferences(prefs.path).options["map_label_language"], "bilingual")
+        language.setCurrentIndex(language.findData("en"))
+        self.assertEqual(page.markers[key][0].label, "Blackthorn Stockyard")
+        page.search.setText("黑荆")
+        self.assertEqual(page.suggestions.index(0, 0).data(), "Blackthorn Stockyard")
+        language.setCurrentIndex(language.findData("zh"))
+        self.assertEqual(page.markers[key][0].label, "黑荆牲畜场")
+        page.search.setText("Blackthorn")
+        self.assertEqual(page.suggestions.index(0, 0).data(), "黑荆牲畜场")
+        destination = self.folder / "migrated-maps"
+        self.assertTrue(settings.settings.apply_cache_dir(destination, migrate=True))
+        for map_id in cases:
+            cache = reopened.for_map(map_id)
+            self.assertEqual(cache.folder, destination.resolve() / "maps")
+            self.assertTrue(cache.loaded)
+
     def test_map_page_wiki_mode(self):
         folder = self.folder / "maps"
         folder.mkdir()
@@ -902,53 +1085,198 @@ Additional information.
                     "article": "Alice Farm",
                 }]],
                 "Spawn_Points": [[30, 40], [50, 60]],
+                "Rotjaw_Spawns": [[123, 456]],
+                "Event_Spawns": [[40, 170]],
+                "DT_Spawns": [[70, 200, {"label": "路边营地", "desc": "在路口附近"}]],
+                "RtH_Spawns": [[130, 160]],
             },
         }), encoding="utf-8")
         self.assertTrue(cache.load())
 
         prefs = Preferences(self.folder / "map-preferences.json")
         page = MapPage(prefs, False, maps=cache)
+
+        def legend_row(group):
+            return page.legend_rows[group]
+
         self.assertTrue(page.wiki)
         self.assertEqual(page.view.bounds, WIKI_BOUNDS)
         self.assertIn(("wiki", "Compounds:0"), page.markers)
+        self.assertEqual(page.markers[("wiki", "Compounds:0")][0].pos().toTuple(), (20.0, 990.0))
         self.assertEqual(page.meta[("wiki", "Compounds:0")]["name"], "爱丽丝农场")
-        self.assertEqual(page.results.count(), 3)
-        self.assertEqual(
-            sum(isinstance(item, QGraphicsPixmapItem) for item in page.view.scene().items()),
-            1,
-        )
-        self.assertEqual(page.legend.count(), 2)
-        self.assertEqual(page.legend.item(0).text(), "据点  1")
-        self.assertEqual(page.legend.item(1).text(), "出生点  2")
+        self.assertEqual(page.suggestions.rowCount(), 0)
+        self.assertIs(page.view.map_background, cache.pixmap)
+        self.assertEqual(page.legend.topLevelItemCount(), 8)
+        events = page.event_legend
+        self.assertEqual(events.text(0), "活动点  3")
+        self.assertEqual(events.childCount(), 3)
+        self.assertFalse(events.isExpanded())
+        self.assertEqual(events.checkState(0), Qt.CheckState.Unchecked)
+        for group in ("Event_Spawns", "DT_Spawns", "RtH_Spawns"):
+            self.assertIs(legend_row(group).parent(), events)
+            self.assertEqual(legend_row(group).checkState(0), Qt.CheckState.Unchecked)
+        self.assertEqual(legend_row("Compounds").text(0), "据点  1")
+        self.assertEqual(legend_row("Spawn_Points").text(0), "出生点  2")
+        self.assertEqual(legend_row("Compounds").checkState(0), Qt.CheckState.Checked)
+        self.assertEqual(legend_row("Spawn_Points").checkState(0), Qt.CheckState.Unchecked)
+        self.assertFalse(page.markers[("wiki", "Spawn_Points:0")][0].isVisible())
+        self.assertEqual(legend_row("Workbenches").text(0), "工作台  32")
+        self.assertEqual(legend_row("Supply_Points").text(0), "补给点  22")
+        self.assertEqual(legend_row("Cash_Registers").text(0), "收银机  85")
+        self.assertEqual(legend_row("Rotjaw_Spawns").text(0), "腐鳄  20")
+        self.assertEqual(legend_row("Hellborn_Spawns").text(0), "地狱火  5")
+        rotjaw_key = ("wiki", "Rotjaw_Spawns:0")
+        hellborn_key = ("wiki", "Hellborn_Spawns:0")
+        rotjaw = page.markers[rotjaw_key][0]
+        hellborn = page.markers[hellborn_key][0]
+        self.assertEqual(rotjaw.pos().toTuple(), (39.94, 455.27))
+        self.assertEqual(hellborn.pos().toTuple(), (185.16, 440.63))
+        self.assertNotEqual(rotjaw.shape_name, hellborn.shape_name)
+        self.assertFalse(rotjaw.isVisible())
+        self.assertFalse(hellborn.isVisible())
+        legend_row("Rotjaw_Spawns").setCheckState(0, Qt.CheckState.Checked)
+        self.assertTrue(rotjaw.isVisible())
+        self.assertFalse(hellborn.isVisible())
+        page.activate_marker(rotjaw_key)
+        self.assertIn("Rotjaw（腐颚）", page.place_details.text())
+        self.assertIn("beforethehunt.com/en/map/stillwater-bayou?layer=wildTarget", page.wiki_link.text())
+        legend_row("Hellborn_Spawns").setCheckState(0, Qt.CheckState.Checked)
+        legend_row("Rotjaw_Spawns").setCheckState(0, Qt.CheckState.Unchecked)
+        self.assertFalse(rotjaw.isVisible())
+        self.assertTrue(hellborn.isVisible())
+        page.activate_marker(hellborn_key)
+        self.assertIn("Hellborn · 候选刷新点", page.place_details.text())
+
+        register_key = ("wiki", "Cash_Registers:0")
+        register = page.markers[register_key][0]
+        self.assertEqual(register.pos().toTuple(), (321.78, 686.72))
+        self.assertFalse(register.isVisible())
+        legend_row("Cash_Registers").setCheckState(0, Qt.CheckState.Checked)
+        self.assertTrue(register.isVisible())
+        self.addCleanup(page.close)
+        page.resize(880, 620)
+        page.show()
+        self.app.processEvents()
+        page.view.locate(register.pos())
+        self.app.processEvents()
+        QTest.mouseClick(page.view.viewport(), Qt.MouseButton.LeftButton, pos=page.view.mapFromScene(register.pos()))
+        self.assertEqual(page.selected_key, register_key)
+        self.assertIn("可能刷新点", page.place_details.text())
+        self.assertIn("beforethehunt.com/en/map/stillwater-bayou?layer=cashRegister", page.wiki_link.text())
+        legend_row("Cash_Registers").setCheckState(0, Qt.CheckState.Unchecked)
+
+        page.legend.scrollToItem(events)
+        self.app.processEvents()
+        disclosure = page.event_disclosure
+        self.assertIs(page.legend.itemWidget(events, 1), disclosure)
+        self.assertFalse(disclosure.icon().isNull())
+        collapsed_icon = disclosure.icon().cacheKey()
+        self.assertFalse(disclosure.isChecked())
+        self.assertEqual(disclosure.accessibleName(), "展开活动图层")
+        self.assertGreater(disclosure.x(), page.legend.visualItemRect(events).left())
+
+        page.legend.setCurrentItem(events)
+        page.legend.setFocus()
+        QTest.keyClick(page.legend, Qt.Key.Key_Space)
+        devil_trail = ("wiki", "DT_Spawns:0")
+        road_to_hell = ("wiki", "RtH_Spawns:0")
+        self.assertEqual(events.checkState(0), Qt.CheckState.Checked)
+        for group in ("Event_Spawns", "DT_Spawns", "RtH_Spawns"):
+            self.assertEqual(legend_row(group).checkState(0), Qt.CheckState.Checked)
+            self.assertTrue(page.markers[("wiki", f"{group}:0")][0].isVisible())
+        self.assertFalse(events.isExpanded())
+        QTest.keyClick(page.legend, Qt.Key.Key_Space)
+        self.assertEqual(events.checkState(0), Qt.CheckState.Unchecked)
+        self.assertFalse(page.markers[devil_trail][0].isVisible())
+        self.assertFalse(page.markers[road_to_hell][0].isVisible())
+
+        QTest.mouseClick(disclosure, Qt.MouseButton.LeftButton)
+        self.assertTrue(events.isExpanded())
+        self.assertNotEqual(disclosure.icon().cacheKey(), collapsed_icon)
+        self.assertTrue(disclosure.isChecked())
+        self.assertEqual(disclosure.accessibleName(), "收起活动图层")
+        self.assertEqual(events.checkState(0), Qt.CheckState.Unchecked)
+        self.assertEqual(legend_row("DT_Spawns").text(0), "Devil's Trail")
+        self.assertEqual(legend_row("DT_Spawns").text(1), "1")
+        legend_row("DT_Spawns").setCheckState(0, Qt.CheckState.Checked)
+        self.assertTrue(page.markers[devil_trail][0].isVisible())
+        self.assertFalse(page.markers[road_to_hell][0].isVisible())
+        self.assertEqual(events.checkState(0), Qt.CheckState.PartiallyChecked)
+        legend_row("RtH_Spawns").setCheckState(0, Qt.CheckState.Checked)
+        self.assertTrue(page.markers[road_to_hell][0].isVisible())
+        legend_row("RtH_Spawns").setCheckState(0, Qt.CheckState.Unchecked)
+        page.activate_marker(devil_trail)
+        self.assertIn("Devil's Trail 活动点", page.place_details.text())
+        self.assertIn("在路口附近", page.place_details.text())
+        QTest.mouseClick(disclosure, Qt.MouseButton.LeftButton)
+        self.assertFalse(events.isExpanded())
+        self.assertFalse(disclosure.isChecked())
+        self.assertEqual(disclosure.accessibleName(), "展开活动图层")
+        self.assertTrue(page.markers[devil_trail][0].isVisible())
+        toolbar = page.layout().itemAt(0).layout()
+        self.assertIs(toolbar.itemAt(0).widget(), page.selector)
+        self.assertIs(toolbar.itemAt(1).widget(), page.cache_button)
         self.assertEqual(page.cache_button.text(), "更新 Wiki 地图")
-        self.assertIn("已缓存本机", page.cache_status.text())
-        self.assertIn("CC BY-SA", page.cache_status.text())
+        self.assertIn("已缓存", page.cache_status.text())
+        self.assertIn("来源与许可", page.cache_status.text())
+        self.assertTrue(page.cache_details.isHidden())
+        self.assertTrue(page.cache_feedback.isHidden())
+        page.cache_status.linkActivated.emit("details")
+        self.assertFalse(page.cache_details.isHidden())
+        self.assertIn("Wiki 修订 16537 · 2026-12-12", page.cache_details.text())
+        self.assertIn("CC BY-SA", page.cache_details.text())
+        self.assertIn("Crytek", page.cache_details.text())
+        self.assertIn("Before The Hunt", page.cache_details.text())
+        page.cache_status.linkActivated.emit("details")
+        self.assertTrue(page.cache_details.isHidden())
+
+        with patch.object(cache, "_get"):
+            page.cache_button.click()
+        self.assertFalse(page.cache_button.isEnabled())
+        self.assertFalse(page.cache_feedback.isHidden())
+        self.assertIn("正在读取", page.cache_feedback.text())
+        with self.assertLogs(level="WARNING"):
+            cache._fail("offline")
+        self.assertTrue(page.cache_button.isEnabled())
+        self.assertIn("offline", page.cache_feedback.text())
+        self.assertFalse(page.cache_status.isHidden())
 
         page.search.setText("爱丽丝")
-        self.assertEqual(page.results.count(), 1)
-        page.results.setCurrentItem(page.results.item(0))
+        self.assertEqual(page.suggestions.rowCount(), 1)
+        page.activate_suggestion(page.suggestions.index(0, 0))
         self.assertIn("Alice Farm", page.place_details.text())
         self.assertIn("Alice_Farm", page.wiki_link.text())
 
-        page.legend.item(0).setCheckState(Qt.CheckState.Unchecked)
+        legend_row("Compounds").setCheckState(0, Qt.CheckState.Unchecked)
         self.assertFalse(page.markers[("wiki", "Compounds:0")][0].isVisible())
-        self.assertEqual(page.results.count(), 0)
-        page.legend.item(0).setCheckState(Qt.CheckState.Checked)
+        self.assertEqual(page.suggestions.rowCount(), 0)
+        self.assertIsNone(page.selected_key)
+        legend_row("Compounds").setCheckState(0, Qt.CheckState.Checked)
         self.assertTrue(page.markers[("wiki", "Compounds:0")][0].isVisible())
-        self.assertEqual(page.results.count(), 1)
+        self.assertEqual(page.suggestions.rowCount(), 1)
 
-        page.search.clear()
-        page.legend.item(1).setCheckState(Qt.CheckState.Unchecked)
-        self.assertEqual(page.results.count(), 1)
-        page.legend.item(1).setCheckState(Qt.CheckState.Checked)
-        self.assertEqual(page.results.count(), 3)
+        page.search.setText("出生点")
+        self.assertEqual(page.suggestions.rowCount(), 0)
+        with patch.object(prefs, "save", return_value=False):
+            legend_row("Spawn_Points").setCheckState(0, Qt.CheckState.Checked)
+        self.assertEqual(legend_row("Spawn_Points").checkState(0), Qt.CheckState.Unchecked)
+        legend_row("Spawn_Points").setCheckState(0, Qt.CheckState.Checked)
+        self.assertEqual(page.suggestions.rowCount(), 2)
+        legend_row("Spawn_Points").setCheckState(0, Qt.CheckState.Unchecked)
+        self.assertEqual(page.suggestions.rowCount(), 0)
+        legend_row("Spawn_Points").setCheckState(0, Qt.CheckState.Checked)
+        self.assertEqual(page.suggestions.rowCount(), 2)
+        page.activate_marker(("wiki", "Compounds:0"))
+        self.assertIn("Alice Farm", page.place_details.text())
 
-        prefs.add_pin("我的观察点", 500, 500, "stillwater")
+        prefs.add_pin("我的观察点", 500, 500, "stillwater", reveal=True)
         pin = next(iter(prefs.pins.values()))
         self.assertIn(("pin", pin.id), page.markers)
         page.search.setText("我的观察点")
-        self.assertEqual(page.results.count(), 1)
-        self.assertEqual(page.item_key(page.results.item(0)), ("pin", pin.id))
+        self.assertEqual(page.suggestions.rowCount(), 1)
+        page.activate_suggestion(page.suggestions.index(0, 0))
+        self.assertEqual(page.selected_pin(), pin)
+        self.assertTrue(page.rename.isEnabled())
 
         compact = MapPage(prefs, True, maps=cache)
         self.assertTrue(compact.wiki)
@@ -958,6 +1286,44 @@ Additional information.
         self.assertIn(("wiki", "Compounds:0"), compact.markers)
         self.assertNotIn(("wiki", "Spawn_Points:0"), compact.markers)
         self.assertIn(("pin", pin.id), compact.markers)
+        self.assertEqual(compact.results.count(), 1)
+        compact.activate_marker(("pin", pin.id))
+        self.assertIsNotNone(compact.results.currentItem())
+
+        legend_row("Cash_Registers").setCheckState(0, Qt.CheckState.Checked)
+        legend_row("Compounds").setCheckState(0, Qt.CheckState.Unchecked)
+
+        reopened = MapPage(Preferences(prefs.path), False, maps=cache)
+        self.addCleanup(reopened.close)
+        self.assertFalse(reopened.markers[("wiki", "Compounds:0")][0].isVisible())
+        self.assertTrue(reopened.markers[("wiki", "Spawn_Points:0")][0].isVisible())
+        self.assertTrue(reopened.markers[register_key][0].isVisible())
+        self.assertFalse(reopened.markers[rotjaw_key][0].isVisible())
+        self.assertTrue(reopened.markers[hellborn_key][0].isVisible())
+        self.assertFalse(reopened.markers[("wiki", "Supply_Points:0")][0].isVisible())
+        self.assertTrue(reopened.markers[devil_trail][0].isVisible())
+        self.assertFalse(reopened.markers[road_to_hell][0].isVisible())
+        self.assertFalse(reopened.event_legend.isExpanded())
+        self.assertEqual(reopened.event_legend.checkState(0), Qt.CheckState.PartiallyChecked)
+        self.assertEqual(reopened.legend_rows["DT_Spawns"].checkState(0), Qt.CheckState.Checked)
+        self.assertTrue(reopened.markers[("pin", pin.id)][0].isVisible())
+        self.assertEqual(reopened.preferences.pins, prefs.pins)
+
+        page.cache_status.linkActivated.emit("details")
+        page.selector.setCurrentIndex(page.selector.findData("lawson"))
+        self.assertFalse(page.cache_button.isHidden())
+        self.assertEqual(page.cache_button.text(), "缓存 Wiki 地图")
+        self.assertTrue(page.cache_status.isHidden())
+        self.assertTrue(page.cache_details.isHidden())
+        self.assertTrue(page.cache_feedback.isHidden())
+        page.selector.setCurrentIndex(page.selector.findData("stillwater"))
+        self.assertFalse(page.cache_button.isHidden())
+        self.assertFalse(page.cache_status.isHidden())
+        self.assertTrue(page.cache_details.isHidden())
+        cache.set_folder(self.folder / "empty-map-cache")
+        self.assertEqual(page.cache_button.text(), "缓存 Wiki 地图")
+        self.assertTrue(page.cache_status.isHidden())
+        self.assertTrue(page.cache_feedback.isHidden())
 
         plain = MapPage(Preferences(self.folder / "plain-preferences.json"), False)
         self.assertFalse(plain.wiki)
@@ -965,3 +1331,63 @@ Additional information.
         self.assertEqual(len(plain.markers), 16)
         self.assertTrue(plain.legend.isHidden())
         self.assertIsNone(plain.cache_button)
+
+    def test_retired_map_selection_falls_back_to_stillwater(self):
+        path = self.folder / "legacy-map-preferences.json"
+        path.write_text(json.dumps({
+            "options": {"map_id": "ashwater"},
+            "pins": [{"id": "old-pin", "name": "Old pin", "x": 100, "y": 200}],
+        }), encoding="utf-8")
+        prefs = Preferences(path)
+        page = MapPage(prefs, False)
+        self.addCleanup(page.close)
+        self.assertEqual(page.selector.count(), 4)
+        self.assertEqual(page.selector.findData("ashwater"), -1)
+        self.assertEqual(page.selector.currentData(), "stillwater")
+        self.assertEqual(prefs.options["map_id"], "stillwater")
+        self.assertNotIn(("pin", "old-pin"), page.markers)
+        self.assertTrue(prefs.save())
+        self.assertEqual(Preferences(path).pins["old-pin"].map_id, "ashwater")
+
+    def test_map_search_shows_scrollable_suggestions_only_while_searching(self):
+        prefs = Preferences(self.folder / "suggestion-preferences.json")
+        for index in range(8):
+            prefs.add_pin(f"Lookup Point {index}", 100 + index * 30, 200, "stillwater")
+        page = MapPage(prefs, False)
+        self.addCleanup(page.close)
+        page.resize(880, 620)
+        page.show()
+        page.activateWindow()
+        page.search.setFocus()
+        self.app.processEvents()
+
+        popup = page.completer.popup()
+        self.assertFalse(popup.isVisible())
+        QTest.keyClicks(page.search, "look")
+        self.app.processEvents()
+        self.assertTrue(popup.isVisible())
+        self.assertEqual(page.suggestions.rowCount(), 8)
+        self.assertGreater(popup.verticalScrollBar().maximum(), 0)
+        self.assertIsNone(page.selected_pin())
+        QTest.keyClick(popup, Qt.Key.Key_Down)
+        QTest.keyClick(popup, Qt.Key.Key_Return)
+        self.assertFalse(popup.isVisible())
+        self.assertEqual(page.selected_pin().name, "Lookup Point 1")
+
+        QTest.keyClicks(page.search, "up")
+        self.assertTrue(popup.isVisible())
+        QTest.keyClick(popup, Qt.Key.Key_Escape)
+        self.assertFalse(popup.isVisible())
+        QTest.keyClicks(page.search, " ")
+        self.assertTrue(popup.isVisible())
+        third = popup.model().index(2, 0)
+        QTest.mouseClick(popup.viewport(), Qt.MouseButton.LeftButton, pos=popup.visualRect(third).center())
+        self.assertFalse(popup.isVisible())
+        self.assertEqual(page.selected_pin().name, "Lookup Point 2")
+
+        page.search.setText("zzzz")
+        self.assertFalse(popup.isVisible())
+        self.assertIn("未找到匹配", page.hint.text())
+        page.search.clear()
+        self.assertEqual(page.suggestions.rowCount(), 0)
+        self.assertFalse(popup.isVisible())
