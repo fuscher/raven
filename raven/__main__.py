@@ -13,6 +13,7 @@ from .library import Preferences, load_cards
 from .titlebar import transparent_icon
 from .windows import STYLE, ReferenceWindow
 from .wiki import WikiCache
+from .wiki_map import WikiMapCache
 
 
 def main() -> int:
@@ -27,8 +28,9 @@ def main() -> int:
     cards = load_cards()
     cache = WikiCache(Path(settings_dir) / "wiki", cards)
     images = ImageCache(Path(settings_dir) / "wiki" / "images")
-    main_window = ReferenceWindow(cards, preferences, cache=cache, images=images)
-    floating = ReferenceWindow(cards, preferences, compact=True)
+    maps = WikiMapCache(Path(settings_dir) / "wiki" / "maps")
+    main_window = ReferenceWindow(cards, preferences, cache=cache, images=images, maps=maps)
+    floating = ReferenceWindow(cards, preferences, compact=True, maps=maps)
 
     def show_floating() -> None:
         if floating.isMinimized():

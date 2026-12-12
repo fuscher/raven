@@ -1,10 +1,23 @@
-from PySide6.QtCore import QPoint, QPointF, QSignalBlocker, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
+from urllib.parse import quote
+
+from PySide6.QtCore import QPoint, QPointF, QRectF, QSignalBlocker, Qt, Signal
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontMetrics,
+    QIcon,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPixmap,
+    QPolygonF,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QFrame,
     QGraphicsItem,
+    QGraphicsPixmapItem,
     QGraphicsScene,
     QGraphicsSimpleTextItem,
     QGraphicsView,
@@ -16,6 +29,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -23,6 +37,7 @@ from PySide6.QtWidgets import (
 from .library import DEFAULT_MAP_ID, LEGACY_MAP_ID, MapPin, Preferences, search_key
 from .map_art import MAP_BOUNDS, draw_terrain
 from .map_places import ASHWATER, STILLWATER, STILLWATER_WIKI
+from .wiki_map import GROUP_STYLES, WIKI_BOUNDS, WikiMapCache, group_style
 
 MAPS = {
     DEFAULT_MAP_ID: ("静水河湾", STILLWATER),
@@ -30,6 +45,122 @@ MAPS = {
 }
 PLACE_COLOR = QColor("#e4dfc7")
 PIN_COLOR = QColor("#efa77b")
+WIKI_BASE = "https://huntshowdown.wiki.gg/wiki/"
+GROUP_ORDER = list(GROUP_STYLES)
+GROUP_SIZES = {
+    "Compounds": 15,
+    "Boss_Lairs": 11,
+    "Rotjaw_Spawns": 10,
+    "Extraction_Points": 10,
+    "Spawn_Points": 6,
+    "Watch_Tower": 7,
+    "Hunting_Tower": 7,
+    "Arsenals": 8,
+    "Beetle_Spawns": 8,
+    "Brute_Spawns": 8,
+    "Easter_Eggs": 7,
+    "Event_Spawns": 8,
+    "DT_Spawns": 8,
+    "RtH_Spawns": 8,
+}
+
+
+def shape_path(shape: str, size: float) -> QPainterPath:
+    half = size / 2
+    path = QPainterPath()
+    if shape == "diamond":
+        path.moveTo(0, -half)
+        path.lineTo(half, 0)
+        path.lineTo(0, half)
+        path.lineTo(-half, 0)
+        path.closeSubpath()
+    elif shape == "triangle":
+        path.moveTo(0, -half)
+        path.lineTo(half, half)
+        path.lineTo(-half, half)
+        path.closeSubpath()
+    elif shape == "square":
+        path.addRect(-half, -half, size, size)
+    else:
+        path.addEllipse(QPointF(0, 0), half, half)
+    return path
+
+
+def shape_icon(color: str, shape: str) -> QIcon:
+    pixmap = QPixmap(18, 18)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.translate(9, 9)
+    painter.setPen(QPen(QColor("#1c2420"), 1))
+    painter.setBrush(QColor(color))
+    if shape == "pin":
+        painter.drawEllipse(QPointF(0, -1), 4, 4)
+        painter.drawPolygon(QPolygonF([QPointF(0, 7.5), QPointF(-3.4, 1), QPointF(3.4, 1)]))
+    else:
+        painter.drawPath(shape_path(shape, 9))
+    painter.end()
+    return QIcon(pixmap)
+
+
+class MarkerItem(QGraphicsItem):
+    """A map marker drawn by RAVEN; it keeps its screen size while zooming."""
+
+    def __init__(self, color: str, shape: str, size: float, label: str = "", z: float = 2):
+        super().__init__()
+        self.color = QColor(color)
+        self.shape = shape
+        self.size = float(size)
+        self.label = label
+        self.selected = False
+        self.base_z = z
+        self.font = QFont()
+        self.font.setPixelSize(11)
+        self.font.setBold(True)
+        self.text_width = QFontMetrics(self.font).horizontalAdvance(label) if label else 0
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations)
+        self.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+        self.setZValue(z)
+        half = self.size / 2
+        bounds = QRectF(-half - 5, -half - 5, self.size + 10, self.size + 10)
+        if label:
+            bounds = bounds.united(QRectF(half + 7, -10, self.text_width + 4, 20))
+        self._bounds = bounds
+
+    def boundingRect(self) -> QRectF:
+        return self._bounds
+
+    def set_selected(self, selected: bool) -> None:
+        if selected != self.selected:
+            self.selected = selected
+            self.setZValue(self.base_z + 10 if selected else self.base_z)
+            self.update()
+
+    def paint(self, painter: QPainter, option, widget=None) -> None:
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        half = self.size / 2
+        pen = QPen(QColor("#ffffff") if self.selected else QColor(14, 19, 16, 190),
+                   2.2 if self.selected else 1.2)
+        painter.setPen(pen)
+        painter.setBrush(self.color)
+        if self.shape == "pin":
+            painter.drawEllipse(QPointF(0, -half * 0.18), half, half)
+            painter.drawPolygon(QPolygonF([
+                QPointF(0, half * 0.98),
+                QPointF(-half * 0.6, half * 0.2),
+                QPointF(half * 0.6, half * 0.2),
+            ]))
+        else:
+            painter.drawPath(shape_path(self.shape, self.size))
+        if self.label:
+            path = QPainterPath()
+            path.addText(half + 7, 4, self.font, self.label)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(10, 14, 12, 210), 3))
+            painter.drawPath(path)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor("#f4efe3"))
+            painter.drawPath(path)
 
 
 class MapView(QGraphicsView):
@@ -41,6 +172,7 @@ class MapView(QGraphicsView):
         super().__init__()
         self.setObjectName("mapView")
         self.setAccessibleName("互动地图")
+        self.bounds = MAP_BOUNDS
         self.setScene(QGraphicsScene(MAP_BOUNDS, self))
         self.setBackgroundBrush(QColor("#212c29"))
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -54,10 +186,14 @@ class MapView(QGraphicsView):
         self.placement_start: QPoint | None = None
         self.marker_start: QPoint | None = None
 
+    def set_bounds(self, bounds: QRectF) -> None:
+        self.bounds = QRectF(bounds)
+        self.scene().setSceneRect(self.bounds)
+
     def overview(self) -> None:
         self.in_overview = True
         self.resetTransform()
-        self.fitInView(MAP_BOUNDS, Qt.AspectRatioMode.KeepAspectRatio)
+        self.fitInView(self.bounds, Qt.AspectRatioMode.KeepAspectRatio)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -66,8 +202,8 @@ class MapView(QGraphicsView):
 
     def zoom(self, factor: float, anchor: QPoint | None = None) -> None:
         minimum = min(
-            (self.viewport().width() - 4) / MAP_BOUNDS.width(),
-            (self.viewport().height() - 4) / MAP_BOUNDS.height(),
+            (self.viewport().width() - 4) / self.bounds.width(),
+            (self.viewport().height() - 4) / self.bounds.height(),
         )
         current = self.transform().m11()
         maximum = max(1.25, minimum * 6)
@@ -118,7 +254,7 @@ class MapView(QGraphicsView):
             position = event.position().toPoint()
             if start is not None and (position - start).manhattanLength() < QApplication.startDragDistance():
                 point = self.mapToScene(position)
-                if MAP_BOUNDS.contains(point):
+                if self.bounds.contains(point):
                     self.point_requested.emit(point)
             event.accept()
             return
@@ -145,14 +281,23 @@ class MapView(QGraphicsView):
 
 
 class MapPage(QWidget):
-    def __init__(self, preferences: Preferences, compact: bool):
+    def __init__(self, preferences: Preferences, compact: bool, maps: WikiMapCache | None = None):
         super().__init__()
         self.preferences = preferences
         self.compact = compact
+        self.maps = maps
         self.view = MapView()
         self.markers = {}
+        self.meta = {}
         self.places = {}
+        self.hidden_groups: set[str] = set()
         self.map_id = ""
+        self.wiki = False
+        self.compounds = {
+            search_key(place.english_name): place
+            for place in STILLWATER
+            if place.english_name
+        }
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -185,6 +330,12 @@ class MapPage(QWidget):
         self.hint.setObjectName("subtitle")
         self.hint.setWordWrap(True)
 
+        self.cache_button: QPushButton | None = None
+        self.cache_status: QLabel | None = None
+        self.legend: QListWidget | None = None
+        self.legend_title: QLabel | None = None
+        self.cache_message = ""
+
         if compact:
             layout.addWidget(self.view, 1)
             layout.addWidget(self.hint)
@@ -193,7 +344,23 @@ class MapPage(QWidget):
             body = QHBoxLayout()
             body.setSpacing(10)
             body.addWidget(self.view, 3)
-            sidebar = QVBoxLayout()
+            panel = QWidget()
+            sidebar = QVBoxLayout(panel)
+            sidebar.setContentsMargins(0, 0, 0, 0)
+            sidebar.setSpacing(8)
+            if maps is not None:
+                self.cache_button = QPushButton("缓存 Wiki 地图")
+                self.cache_button.setAccessibleName("缓存 Wiki 互动地图数据")
+                self.cache_button.setToolTip(
+                    "以你的操作为准，从 huntshowdown.wiki.gg 下载静水河湾底图与标记，"
+                    "保存在本机配置目录，供离线查看。"
+                )
+                self.cache_button.clicked.connect(self.request_cache)
+                self.cache_status = QLabel()
+                self.cache_status.setObjectName("subtitle")
+                self.cache_status.setWordWrap(True)
+                sidebar.addWidget(self.cache_button)
+                sidebar.addWidget(self.cache_status)
             self.search = QLineEdit()
             self.search.setPlaceholderText("搜索地点或标记")
             self.search.setAccessibleName("搜索地点或标记")
@@ -201,7 +368,16 @@ class MapPage(QWidget):
             self.search.textChanged.connect(self.refresh_results)
             self.search.returnPressed.connect(self.locate_first_result)
             sidebar.addWidget(self.search)
-            sidebar.addWidget(self.results, 1)
+            sidebar.addWidget(self.results, 2)
+            self.legend_title = QLabel("图层")
+            self.legend_title.setObjectName("subtitle")
+            sidebar.addWidget(self.legend_title)
+            self.legend = QListWidget()
+            self.legend.setAccessibleName("地图图层")
+            self.legend.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            self.legend.setMinimumHeight(96)
+            self.legend.itemChanged.connect(self.toggle_legend)
+            sidebar.addWidget(self.legend, 1)
             self.add = QPushButton("添加标记")
             self.add.setCheckable(True)
             self.add.toggled.connect(self.toggle_placement)
@@ -219,12 +395,18 @@ class MapPage(QWidget):
             self.place_details.setWordWrap(True)
             self.place_details.setObjectName("subtitle")
             sidebar.addWidget(self.place_details)
-            self.wiki_link = QLabel(
-                f'<a style="color:#eab991" href="{STILLWATER_WIKI}#Interactive_Map">打开 Wiki 互动地图 ↗</a>'
-            )
+            self.wiki_link = QLabel()
             self.wiki_link.setOpenExternalLinks(True)
+            self.wiki_link.setTextFormat(Qt.TextFormat.RichText)
+            self.wiki_link.setWordWrap(True)
             sidebar.addWidget(self.wiki_link)
-            body.addLayout(sidebar, 1)
+            scroller = QScrollArea()
+            scroller.setWidgetResizable(True)
+            scroller.setFrameShape(QFrame.Shape.NoFrame)
+            scroller.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            scroller.setWidget(panel)
+            scroller.setMinimumWidth(240)
+            body.addWidget(scroller, 1)
             layout.addLayout(body, 1)
             layout.addWidget(self.hint)
             self.view.point_requested.connect(self.add_pin)
@@ -234,7 +416,12 @@ class MapPage(QWidget):
         self.preferences.option_changed.connect(self.apply_map_option)
         self.view.marker_requested.connect(self.activate_marker)
         self.selector.currentIndexChanged.connect(self.switch_map)
+        if maps is not None:
+            maps.changed.connect(self.cache_changed)
+            maps.failed.connect(self.cache_failed)
+            maps.progress.connect(self.cache_progress)
         self.apply_map_option("map_id")
+        self.update_cache_ui()
 
     def switch_map(self) -> None:
         if not self.preferences.set_option("map_id", self.selector.currentData()):
@@ -251,34 +438,142 @@ class MapPage(QWidget):
         if self.map_id == map_id:
             return
         self.map_id = map_id
-        name, places = MAPS[map_id]
-        self.places = {place.id: place for place in places}
-        self.view.setAccessibleName(f"{name}互动示意")
-        self.view.scene().clear()
-        self.markers.clear()
-        if map_id == LEGACY_MAP_ID:
-            draw_terrain(self.view.scene())
+        self.places = {place.id: place for place in MAPS[map_id][1]}
         if not self.compact:
+            self.view.setAccessibleName(f"{MAPS[map_id][0]}互动地图")
             self.add.setChecked(False)
             with QSignalBlocker(self.search):
                 self.search.clear()
-            self.wiki_link.setVisible(map_id == DEFAULT_MAP_ID)
-        self.refresh_markers()
+        self.rebuild()
+
+    def rebuild(self) -> None:
+        scene = self.view.scene()
+        scene.clear()
+        self.markers.clear()
+        self.meta.clear()
+        self.wiki = self.map_id == DEFAULT_MAP_ID and self.maps is not None and self.maps.loaded
+        if self.wiki:
+            self.view.set_bounds(WIKI_BOUNDS)
+            self.draw_background()
+            self.draw_wiki_markers()
+        else:
+            self.view.set_bounds(MAP_BOUNDS)
+            if self.map_id == LEGACY_MAP_ID:
+                draw_terrain(scene)
+            self.draw_place_markers()
+        self.draw_pins()
+        if not self.compact:
+            self.rebuild_legend()
+            self.view.setAccessibleName(
+                f"静水河湾{' Wiki 互动地图' if self.wiki else '互动示意'}"
+                if self.map_id == DEFAULT_MAP_ID else "灰湾湿地互动示意"
+            )
+        self.refresh_results()
         self.view.overview()
+        self.update_cache_ui()
+
+    def draw_background(self) -> None:
+        if self.maps is None or self.maps.pixmap is None:
+            return
+        image = self.maps.pixmap
+        if image.isNull() or image.width() <= 0:
+            return
+        item = QGraphicsPixmapItem(image)
+        item.setScale(WIKI_BOUNDS.width() / image.width())
+        item.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
+        item.setZValue(-10)
+        item.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+        self.view.scene().addItem(item)
+
+    def draw_wiki_markers(self) -> None:
+        if self.maps is None:
+            return
+        data = self.maps.markers
+        groups = [group for group in GROUP_ORDER if group in data]
+        groups += sorted(group for group in data if group not in GROUP_ORDER)
+        scene = self.view.scene()
+        for group in groups:
+            entries = data.get(group)
+            if not isinstance(entries, list):
+                continue
+            group_name, color, shape = group_style(group)
+            size = GROUP_SIZES.get(group, 7)
+            for index, entry in enumerate(entries):
+                if not isinstance(entry, list) or len(entry) < 2:
+                    continue
+                x, y = entry[0], entry[1]
+                props = entry[2] if len(entry) > 2 and isinstance(entry[2], dict) else {}
+                english = str(props.get("label") or "")
+                note = str(props.get("desc") or "")
+                place = self.compounds.get(search_key(english)) if group == "Compounds" else None
+                if place is not None:
+                    name = place.name
+                    note = place.summary or note
+                elif english:
+                    name = english
+                else:
+                    name = f"{group_name} {index + 1}"
+                if self.compact and group != "Compounds":
+                    continue
+                label = name if group == "Compounds" and not self.compact else ""
+                key = ("wiki", f"{group}:{index}")
+                item = MarkerItem(color, shape, size, label=label, z=3 if group == "Compounds" else 2)
+                item.setPos(x, y)
+                tip = "\n".join(part for part in (english, note) if part) or name
+                item.setToolTip(tip)
+                item.setData(0, key)
+                item.setVisible(group not in self.hidden_groups)
+                scene.addItem(item)
+                self.markers[key] = (item, QColor(color))
+                self.meta[key] = {
+                    "name": name,
+                    "english": english,
+                    "note": note,
+                    "group": group,
+                    "group_name": group_name,
+                    "article": str(props.get("article") or ""),
+                    "place": place,
+                }
+
+    def draw_place_markers(self) -> None:
+        for place in self.places.values():
+            key = ("place", place.id)
+            self.draw_marker(key, place.name, place.x, place.y, PLACE_COLOR)
+            self.meta[key] = {
+                "name": place.name,
+                "english": place.english_name,
+                "note": place.summary,
+                "group": "",
+                "group_name": "",
+                "article": "",
+                "place": place,
+            }
+
+    def draw_pins(self) -> None:
+        for pin in self.preferences.pins.values():
+            if pin.map_id == self.map_id and self.view.bounds.contains(pin.x, pin.y):
+                key = ("pin", pin.id)
+                self.draw_marker(key, pin.name, pin.x, pin.y, PIN_COLOR)
+                self.meta[key] = {
+                    "name": pin.name,
+                    "english": "",
+                    "note": "",
+                    "group": "pins",
+                    "group_name": "个人标记",
+                    "article": "",
+                    "place": None,
+                }
 
     def refresh_markers(self) -> None:
         scene = self.view.scene()
-        for item, _color in self.markers.values():
+        for key in [key for key in self.markers if key[0] == "pin"]:
+            item, _color = self.markers.pop(key)
             scene.removeItem(item)
-        self.markers.clear()
-        for place in self.places.values():
-            self.draw_marker(("place", place.id), place.name, place.x, place.y, PLACE_COLOR)
-        for pin in self.preferences.pins.values():
-            if pin.map_id == self.map_id and MAP_BOUNDS.contains(pin.x, pin.y):
-                self.draw_marker(("pin", pin.id), pin.name, pin.x, pin.y, PIN_COLOR)
+            self.meta.pop(key, None)
+        self.draw_pins()
         self.refresh_results()
 
-    def draw_marker(self, key, name: str, x: float, y: float, color: QColor) -> None:
+    def draw_marker(self, key, name: str, x: float, y: float, color: QColor):
         scene = self.view.scene()
         tile = self.map_id == DEFAULT_MAP_ID and key[0] == "place"
         if tile:
@@ -292,12 +587,12 @@ class MapPage(QWidget):
         tip = f"{name}\n{self.places[key[1]].english_name}" if tile else name
         dot.setToolTip(tip)
         dot.setData(0, key)
-        # Keep the full pin name in the list and tooltip; reserve canvas labels for named places.
         if not tile and not self.compact and key[0] == "place":
             label = QGraphicsSimpleTextItem(name, dot)
             label.setBrush(color)
             label.setPos(7, -9)
         self.markers[key] = (dot, color)
+        return dot
 
     @staticmethod
     def add_compound_label(tile, text, size, y, color):
@@ -308,6 +603,92 @@ class MapPage(QWidget):
         label.setText(QFontMetrics(font).elidedText(text, Qt.TextElideMode.ElideRight, 184))
         label.setBrush(color)
         label.setPos(-label.boundingRect().width() / 2, y)
+
+    def rebuild_legend(self) -> None:
+        if self.legend is None or self.legend_title is None:
+            return
+        self.legend.blockSignals(True)
+        self.legend.clear()
+        if self.wiki and self.maps is not None:
+            data = self.maps.markers
+            groups = [group for group in GROUP_ORDER if group in data]
+            groups += sorted(group for group in data if group not in GROUP_ORDER)
+            for group in groups:
+                entries = data.get(group)
+                if not isinstance(entries, list) or not entries:
+                    continue
+                name, color, shape = group_style(group)
+                row = QListWidgetItem(f"{name}  {len(entries)}")
+                row.setIcon(shape_icon(color, shape))
+                row.setToolTip(f"{name} · {len(entries)} 个标记")
+                row.setData(Qt.ItemDataRole.UserRole, group)
+                row.setFlags(row.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+                row.setCheckState(
+                    Qt.CheckState.Unchecked if group in self.hidden_groups else Qt.CheckState.Checked
+                )
+                self.legend.addItem(row)
+        self.legend.setVisible(self.wiki)
+        self.legend_title.setVisible(self.wiki)
+        self.legend.blockSignals(False)
+
+    def toggle_legend(self, item: QListWidgetItem) -> None:
+        group = item.data(Qt.ItemDataRole.UserRole)
+        if not isinstance(group, str):
+            return
+        if item.checkState() == Qt.CheckState.Checked:
+            self.hidden_groups.discard(group)
+        else:
+            self.hidden_groups.add(group)
+        visible = group not in self.hidden_groups
+        for key, (marker, _color) in self.markers.items():
+            if self.meta.get(key, {}).get("group") == group:
+                marker.setVisible(visible)
+        self.refresh_results()
+
+    def request_cache(self) -> None:
+        if self.maps is None or self.maps.pending:
+            return
+        self.cache_message = "正在读取 Wiki 地图页面…"
+        self.update_cache_ui()
+        self.maps.request()
+
+    def cache_changed(self) -> None:
+        self.cache_message = ""
+        if self.map_id == DEFAULT_MAP_ID:
+            self.rebuild()
+        else:
+            self.update_cache_ui()
+
+    def cache_failed(self, message: str) -> None:
+        self.cache_message = ""
+        self.update_cache_ui()
+
+    def cache_progress(self, message: str) -> None:
+        self.cache_message = message
+        self.update_cache_ui()
+
+    def update_cache_ui(self) -> None:
+        if self.cache_button is None or self.cache_status is None or self.maps is None:
+            return
+        pending = self.maps.pending
+        self.cache_button.setEnabled(not pending)
+        self.cache_button.setText(
+            "缓存中…" if pending else ("更新 Wiki 地图" if self.maps.loaded else "缓存 Wiki 地图")
+        )
+        if pending:
+            text = self.cache_message or "正在读取 Wiki 数据…"
+        elif self.maps.error:
+            text = f"缓存失败：{self.maps.error[:160]}"
+        elif self.maps.loaded:
+            revision = self.maps.revision
+            fetched = str((self.maps.data or {}).get("fetched") or "")[:10]
+            text = f"已缓存本机 · Wiki 修订 {revision}"
+            if fetched:
+                text += f" · {fetched}"
+            text += "\n标记数据来自 Hunt: Showdown Wiki（CC BY-SA 4.0）；底图版权归 Crytek 所有。"
+        else:
+            text = "底图与标记不随程序分发，仅在你点击后从 wiki.gg 下载到本机。"
+        self.cache_status.setText(text)
 
     def activate_marker(self, key: tuple) -> None:
         for index in range(self.results.count()):
@@ -336,14 +717,18 @@ class MapPage(QWidget):
         self.results.clear()
         query = "" if self.compact else search_key(self.search.text())
         for key, (item, color) in self.markers.items():
-            kind, _entry_id = key
-            if self.compact and kind == "place":
+            if self.compact and key[0] != "pin":
                 continue
-            place = self.places.get(key[1]) if kind == "place" else None
-            name = place.name if place else item.toolTip()
-            if query not in search_key(item.toolTip()):
+            if not item.isVisible():
                 continue
-            result = QListWidgetItem(name)
+            data = self.meta.get(key, {})
+            haystack = search_key(" ".join(
+                str(data.get(field) or "")
+                for field in ("name", "english", "note", "group_name")
+            ))
+            if query not in haystack:
+                continue
+            result = QListWidgetItem(str(data.get("name") or item.toolTip()))
             result.setForeground(color)
             result.setToolTip(item.toolTip())
             result.setData(Qt.ItemDataRole.UserRole, key)
@@ -373,7 +758,9 @@ class MapPage(QWidget):
         key = self.item_key(current) if current else None
         for marker_key, (marker, color) in self.markers.items():
             selected = marker_key == key
-            if self.map_id == DEFAULT_MAP_ID and marker_key[0] == "place":
+            if isinstance(marker, MarkerItem):
+                marker.set_selected(selected)
+            elif self.map_id == DEFAULT_MAP_ID and marker_key[0] == "place":
                 marker.setPen(QPen(QColor("#c4926e" if selected else "#4b5148"), 2 if selected else 1))
                 marker.setBrush(QColor("#474036" if selected else "#2c3732"))
                 marker.setZValue(1 if selected else 0)
@@ -385,9 +772,28 @@ class MapPage(QWidget):
             editing_pin = self.selected_pin() is not None
             self.rename.setEnabled(editing_pin)
             self.remove.setEnabled(editing_pin)
-            place = self.places.get(key[1]) if key and key[0] == "place" else None
-            self.place_details.setText(f"{place.english_name}\n{place.summary}" if place else "")
-            self.place_details.setVisible(bool(place and place.summary))
+            data = self.meta.get(key, {}) if key else {}
+            parts = [str(data.get(field) or "") for field in ("english", "note")]
+            details = "\n".join(part for part in parts if part)
+            if not details and data:
+                details = str(data.get("group_name") or "")
+            self.place_details.setText(details)
+            self.place_details.setVisible(bool(details))
+            self.update_wiki_link(data)
+
+    def update_wiki_link(self, data: dict) -> None:
+        if self.map_id != DEFAULT_MAP_ID:
+            self.wiki_link.setVisible(False)
+            return
+        self.wiki_link.setVisible(True)
+        article = str(data.get("article") or "")
+        if article:
+            url = WIKI_BASE + quote(article.replace(" ", "_"), safe="/")
+            text = "查看选中标记的 Wiki 条目 ↗"
+        else:
+            url = f"{STILLWATER_WIKI}#Interactive_Map"
+            text = "打开 Wiki 互动地图 ↗"
+        self.wiki_link.setText(f'<a style="color:#eab991" href="{url}">{text}</a>')
 
     def update_hint(self) -> None:
         if self.compact:
@@ -402,8 +808,17 @@ class MapPage(QWidget):
             self.hint.setText("点击图内位置放置标记，或按 Esc 取消。")
         elif self.results.count() == 0:
             self.hint.setText("未找到匹配地点或标记。")
+        elif self.wiki:
+            self.hint.setText(
+                "底图与标记来自 Hunt: Showdown Wiki，仅供个人离线查阅。拖动平移，滚轮缩放。"
+            )
         elif self.map_id == DEFAULT_MAP_ID:
-            self.hint.setText("据点按英文名排列，图上位置与游戏方位无关。拖动平移，滚轮缩放。")
+            if self.maps is not None:
+                self.hint.setText(
+                    "当前为原创示意图。点击「缓存 Wiki 地图」可显示 Wiki 底图与全部标记。"
+                )
+            else:
+                self.hint.setText("据点按英文名排列，图上位置与游戏方位无关。拖动平移，滚轮缩放。")
         else:
             self.hint.setText("原创示意地图 · 拖动平移，滚轮缩放 · 浅色为地点，铜色为个人标记")
 
@@ -416,7 +831,8 @@ class MapPage(QWidget):
         self.add.setChecked(False)
         name = self.ask_name("添加标记")
         if name:
-            self.search.clear()
+            if not self.compact:
+                self.search.clear()
             self.preferences.add_pin(name, point.x(), point.y(), self.map_id)
 
     def selected_pin(self) -> MapPin | None:
@@ -435,7 +851,8 @@ class MapPage(QWidget):
         if pin is not None:
             name = self.ask_name("重命名标记", pin.name)
             if name and name != pin.name:
-                self.search.clear()
+                if not self.compact:
+                    self.search.clear()
                 self.preferences.rename_pin(pin.id, name)
 
     def remove_pin(self) -> None:

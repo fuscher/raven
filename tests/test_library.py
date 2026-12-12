@@ -7,7 +7,7 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication, QFileDialog
+from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsPixmapItem
 from PySide6.QtCore import QBuffer, QIODevice, Qt, QUrl
 from PySide6.QtGui import QImage, QKeySequence
 from PySide6.QtNetwork import QNetworkReply
@@ -15,10 +15,38 @@ from PySide6.QtNetwork import QNetworkReply
 from raven.cache_panel import CachePanel
 from raven.hotkey import HOTKEY_LABEL, shortcut_codes
 from raven.images import ImageCache, image_info_url, image_url
-from raven.library import Preferences, load_cards
+from raven.library import CATEGORY_TREE, Preferences, load_cards
+from raven.map_art import MAP_BOUNDS
+from raven.map_page import MapPage
 from raven.wiki import WikiCache, extract, introduction, validate
+from raven.wiki_map import (
+    WIKI_BOUNDS,
+    WikiMapCache,
+    background_info,
+    is_png,
+    map_identity,
+    parse_markers,
+)
 from raven.windows import ReferenceWindow, STYLE
 from raven.translation_editor import ImportConfirmation, TranslationDialog, TranslationPanel, read_translation_backup
+
+
+def make_png(width=2, height=2):
+    image = QImage(width, height, QImage.Format.Format_ARGB32)
+    image.fill(0xFF000000)
+    buffer = QBuffer()
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    image.save(buffer, "PNG")
+    data = bytes(buffer.data())
+    buffer.close()
+    return data
+
+
+def json_reply(payload):
+    reply = Mock()
+    reply.error.return_value = QNetworkReply.NetworkError.NoError
+    reply.readAll.return_value = json.dumps(payload).encode()
+    return reply
 
 
 class LibraryTests(unittest.TestCase):
@@ -37,12 +65,14 @@ class LibraryTests(unittest.TestCase):
     def test_catalog(self):
         self.assertEqual(len({c.id for c in self.cards}), len(self.cards))
         self.assertEqual(len({c.wiki_key for c in self.cards}), len(self.cards))
-        self.assertEqual(len(self.cache.groups), 20)
+        self.assertEqual(len(self.cache.groups), 18)
         self.assertEqual(sum("武器" in card.filter_sections for card in self.cards), 152)
         self.assertEqual(len(self.cache.groups["弹药"]), 43)
         self.assertEqual(len(self.cache.groups["工具"]), 24)
         self.assertEqual(len(self.cache.groups["消耗品"]), 40)
-        self.assertEqual(sum("消耗品" in card.filter_sections for card in self.cards), 56)
+        self.assertEqual(sum("消耗品" in card.filter_sections for card in self.cards), 40)
+        self.assertFalse(any("消耗品" in card.filter_sections for card in self.cards
+                             if card.section == "塔罗牌"))
         self.assertEqual([len(self.cache.groups[key]) for key in ("猎人特质", "活动特质", "历史特质")],
                          [65, 12, 10])
         self.assertTrue({"doctor", "necromancer", "silent-killer", "serpent", "greyhound",
@@ -55,6 +85,65 @@ class LibraryTests(unittest.TestCase):
             with self.subTest(query=query):
                 self.assertEqual(sum(card.matches(query) for card in tarot), 1)
         self.assertTrue(self.cards[0].matches("ＢＯＳＳ 屠戶"))
+
+    def test_category_menu(self):
+        self.assertEqual([label for label, _ in CATEGORY_TREE],
+                         ["武器", "弹药", "装备", "目标", "特质", "基础机制"])
+        offered = {label for label, children in CATEGORY_TREE if not children}
+        offered.update(section for _, children in CATEGORY_TREE
+                       for _, sections in children for section in sections)
+        used = {section for card in self.cards for section in card.filter_sections}
+        self.assertEqual(offered, used)
+
+        window = ReferenceWindow(self.cards, Preferences(self.folder / "category-preferences.json"))
+        self.addCleanup(window.close)
+        self.assertEqual(window.section.text(), "全部分类")
+        self.assertIsNone(window.section.selected_sections)
+        self.assertEqual(len(window.matches), len(self.cards))
+
+        def find_action(menu, label):
+            for action in menu.actions():
+                if action.menu():
+                    found = find_action(action.menu(), label)
+                    if found:
+                        return found
+                elif action.data() and action.data()[0] == label:
+                    return action
+            return None
+
+        ammo = find_action(window.section.menu(), "弹药")
+        ammo.trigger()
+        self.assertEqual(window.section.selected_label, "弹药")
+        self.assertTrue(any(action.text().startswith("✓ ") for action in window.section.menu().actions()))
+        ammo.trigger()
+        self.assertEqual(window.section.text(), "全部分类")
+        self.assertFalse(any(action.text().startswith("✓ ") for action in window.section.menu().actions()))
+
+        counts = {
+            "全部武器": 152, "步枪": 75, "手枪": 33, "霰弹枪": 22, "弓弩": 5,
+            "近战武器": 6, "组合武器": 7, "特殊武器": 4,
+            "弹药": 43,
+            "全部装备": 80, "工具": 24, "消耗品": 40, "塔罗牌": 16,
+            "全部目标": 18, "首领": 5, "野外目标": 2, "怪物": 11,
+            "全部特质": 87, "猎人特质": 65, "活动特质": 12, "历史特质": 10,
+            "基础机制": 7,
+        }
+        for label, expected in counts.items():
+            with self.subTest(label=label):
+                window.section.set_category(label)
+                self.assertEqual(window.section.text(), label)
+                self.assertEqual([card.id for card in window.matches],
+                                 [card.id for card in self.cards
+                                  if any(section in card.filter_sections
+                                         for section in window.section.selected_sections)])
+                self.assertEqual(len(window.matches), expected)
+
+        window.section.set_category("基础机制")
+        self.assertEqual(window.section.text(), "全部分类")
+        self.assertIsNone(window.section.selected_sections)
+        self.assertEqual(len(window.matches), len(self.cards))
+        with self.assertRaises(ValueError):
+            window.section.set_category("全部资料")
 
     def test_translation_backup_round_trip(self):
         source = Preferences(self.folder / "source.json")
@@ -321,12 +410,12 @@ Additional information.
         self.assertTrue(compact.pager.isHidden())
         compact.tabs.setCurrentIndex(0)
         self.assertFalse(compact.pager.isHidden())
-        main.section.setCurrentText("地图")
-        self.assertEqual(len(main.matches), 4)
-        main.search.setText("DESALLE")
+        main.section.set_category("首领")
+        self.assertEqual(len(main.matches), 5)
+        main.search.setText("SCRAPBEAK")
         main.favorite_button.click()
         compact.favorites_only.click()
-        self.assertEqual(compact.active_card.id, "desalle")
+        self.assertEqual(compact.active_card.id, "scrapbeak")
         compact.favorite_button.click()
         self.assertFalse(main.favorite_button.isChecked())
         self.assertTrue(compact.empty.isVisible())
@@ -335,25 +424,25 @@ Additional information.
         self.assertIsNone(main.active_card)
         for window in (main, compact):
             window.favorites_only.setChecked(False)
-            window.section.setCurrentText("消耗品")
-            window.search.setText("月亮")
-            self.assertEqual(window.active_card.id, "tarot-moon")
-            window.section.setCurrentText("工具")
+            window.section.set_category("消耗品")
+            window.search.setText("弹药箱")
+            self.assertEqual(window.active_card.id, "consumable-ammo-box")
+            window.section.set_category("工具")
             self.assertIsNone(window.active_card)
             window.search.setText("急救包")
             self.assertEqual(window.active_card.id, "tool-first-aid-kit")
-            window.section.setCurrentText("步枪")
+            window.section.set_category("步枪")
             window.search.setText("Mosin-Nagant")
             self.assertTrue(window.matches)
-            window.section.setCurrentText("武器")
+            window.section.set_category("全部武器")
             window.search.setText("棒球棍")
             self.assertEqual(window.active_card.id, "weapon-baseball-bat")
-            window.section.setCurrentText("弹药")
+            window.section.set_category("弹药")
             window.search.setText("达姆弹")
             self.assertEqual(window.active_card.wiki_key, "Ammo#Dumdum_Ammo")
         self.assertIn("Ammo?oldid=15590#Dumdum_Ammo", main.sources.text())
         self.assertTrue(main.artwork.isHidden())
-        main.section.setCurrentText("塔罗牌")
+        main.section.set_category("塔罗牌")
         main.search.setText("愚者")
         self.assertFalse(main.artwork.isHidden())
         self.assertIn("File:Tarot_Card_The_Fool.png", main.artwork.text())
@@ -443,7 +532,7 @@ Additional information.
         prefs = Preferences(self.folder / "image-preferences.json")
         window = ReferenceWindow(self.cards, prefs, cache=self.cache, images=images)
         window.show()
-        window.section.setCurrentText("塔罗牌")
+        window.section.set_category("塔罗牌")
         window.search.setText("愚者")
         self.app.processEvents()
         self.assertFalse(window.preview.isHidden())
@@ -453,7 +542,7 @@ Additional information.
         empty = ImageCache(self.folder / "empty-images")
         placeholder = ReferenceWindow(self.cards, prefs, cache=self.cache, images=empty)
         placeholder.show()
-        placeholder.section.setCurrentText("塔罗牌")
+        placeholder.section.set_category("塔罗牌")
         placeholder.search.setText("愚者")
         self.app.processEvents()
         self.assertFalse(placeholder.preview.isHidden())
@@ -462,3 +551,254 @@ Additional information.
             placeholder.preview.clicked.emit()
             request_image.assert_called_once_with(placeholder.active_card)
         placeholder.close()
+
+    def test_wiki_map_parsing(self):
+        revision, markers = parse_markers({
+            "query": {
+                "revisionId": 16537,
+                "markers": {
+                    "Compounds": [[100, 200, {
+                        "label": "<b>Alice Farm</b>",
+                        "desc": "A &amp; B",
+                        "article": "Alice Farm",
+                    }]],
+                    "Spawn_Points": [[0, 1000]],
+                    "Unknown_Group": [],
+                },
+            }
+        })
+        self.assertEqual(revision, 16537)
+        self.assertEqual(markers["Compounds"], [[100, 200, {
+            "label": "Alice Farm", "desc": "A & B", "article": "Alice Farm",
+        }]])
+        self.assertEqual(markers["Spawn_Points"], [[0, 1000]])
+
+        unsafe = parse_markers({
+            "query": {
+                "revisionId": 1,
+                "markers": {"Compounds": [[1, 2, {
+                    "label": "x" * 200,
+                    "desc": "y" * 500,
+                    "article": "javascript:alert(1)",
+                }]]},
+            }
+        })[1]
+        self.assertEqual(unsafe["Compounds"], [[1, 2, {"label": "x" * 120, "desc": "y" * 400}]])
+        self.assertEqual(
+            parse_markers({"query": {"revisionId": 1, "markers": {
+                "Compounds": [[1, 2, {"article": "a/../b"}]]}}})[1]["Compounds"],
+            [[1, 2]],
+        )
+
+        for data in (
+            {"query": {"revisionId": "1", "markers": {}}},
+            {"query": {"revisionId": 1, "markers": []}},
+            {"query": {"revisionId": 1, "markers": {"Compounds": [[1]]}}},
+            {"query": {"revisionId": 1, "markers": {"Compounds": [[-1, 0]]}}},
+            {"query": {"revisionId": 1, "markers": {"Compounds": [[1001, 0]]}}},
+            {"query": {"revisionId": 1, "markers": {"Compounds": [["1", 0]]}}},
+            {"query": {"revisionId": 1, "markers": {"Compounds": [{"x": 1}]}}},
+        ):
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                parse_markers(data)
+
+        self.assertEqual(
+            map_identity({"query": {"pages": [{"pageid": 4930, "lastrevid": 16537}]}}),
+            (4930, 16537),
+        )
+        for data in (
+            {"query": {"pages": []}},
+            {"query": {"pages": [{"pageid": 4930, "lastrevid": 16537, "missing": True}]}},
+            {"query": {"pages": [{"pageid": "4930", "lastrevid": 16537}]}},
+            None,
+        ):
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                map_identity(data)
+
+        image = {"url": "https://huntshowdown.wiki.gg/images/Map.png",
+                 "width": 2048, "height": 2048, "mime": "image/png"}
+        self.assertEqual(
+            background_info({"query": {"pages": [{"imageinfo": [image]}]}}),
+            (image["url"], 2048, 2048),
+        )
+        for change in ({"url": "https://example.com/Map.png"}, {"mime": "image/jpeg"},
+                       {"width": 0}, {"height": -1}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                background_info({"query": {"pages": [{"imageinfo": [{**image, **change}]}]}})
+
+        png = make_png()
+        self.assertTrue(is_png(png))
+        self.assertFalse(is_png(b"not a png"))
+        self.assertFalse(is_png(b"\x89PNG\r\n\x1a"))
+
+    def test_wiki_map_cache_round_trip(self):
+        folder = self.folder / "maps"
+        cache = WikiMapCache(folder)
+        self.assertFalse(cache.loaded)
+        self.assertFalse(folder.exists())
+        self.assertIsNone(cache.revision)
+        self.assertEqual(cache.markers, {})
+
+        png = make_png()
+        changed = []
+        cache.changed.connect(lambda: changed.append(True))
+        cache.pending = True
+        with patch.object(cache, "_get") as get:
+            cache._info_finished(json_reply({
+                "query": {"pages": [{"pageid": 4930, "lastrevid": 16537}]}
+            }))
+            get.assert_called_once()
+            info_url, handler = get.call_args.args
+            self.assertIn("pageid=4930", info_url)
+            self.assertIn("revid=16537", info_url)
+            self.assertEqual(handler, cache._markers_finished)
+
+            get.reset_mock()
+            cache._markers_finished(json_reply({
+                "query": {
+                    "revisionId": 16537,
+                    "markers": {"Compounds": [[10, 20, {
+                        "label": "Alice Farm",
+                        "desc": "Farm",
+                        "article": "Alice Farm",
+                    }]]},
+                }
+            }))
+            get.assert_called_once()
+            self.assertIn("Map+Stillwater+Bayou+Blank.png", get.call_args.args[0])
+            self.assertEqual(get.call_args.args[1], cache._background_finished)
+
+            get.reset_mock()
+            cache._background_finished(json_reply({
+                "query": {"pages": [{"imageinfo": [{
+                    "url": "https://huntshowdown.wiki.gg/images/Map_Stillwater_Bayou_Blank.png",
+                    "width": 2,
+                    "height": 2,
+                    "mime": "image/png",
+                }]}]}
+            }))
+            get.assert_called_once()
+            self.assertEqual(
+                get.call_args.args[0],
+                "https://huntshowdown.wiki.gg/images/Map_Stillwater_Bayou_Blank.png",
+            )
+            self.assertEqual(get.call_args.args[1], cache._image_finished)
+            self.assertEqual(get.call_args.kwargs.get("timeout"), 60000)
+
+        image_reply = Mock()
+        image_reply.error.return_value = QNetworkReply.NetworkError.NoError
+        image_reply.url.return_value = QUrl(
+            "https://huntshowdown.wiki.gg/images/Map_Stillwater_Bayou_Blank.png"
+        )
+        image_reply.readAll.return_value = png
+        cache._image_finished(image_reply)
+        self.assertTrue(changed)
+        self.assertTrue(cache.loaded)
+        self.assertFalse(cache.pending)
+        self.assertEqual(cache.error, "")
+        self.assertEqual(cache.revision, 16537)
+        self.assertEqual(cache.markers["Compounds"][0][2]["article"], "Alice Farm")
+        self.assertEqual(cache.image_path().read_bytes(), png)
+        stored = json.loads(cache.data_path().read_text(encoding="utf-8"))
+        self.assertEqual(stored["schema"], 1)
+        self.assertEqual(stored["source"], "https://huntshowdown.wiki.gg/wiki/Map:Stillwater_Bayou")
+        self.assertEqual(stored["background"]["width"], 2)
+
+        reloaded = WikiMapCache(folder)
+        self.assertTrue(reloaded.loaded)
+        self.assertEqual((reloaded.pixmap.width(), reloaded.pixmap.height()), (2, 2))
+        self.assertEqual(reloaded.revision, 16537)
+
+        failed_cache = WikiMapCache(self.folder / "bad-maps")
+        failed = []
+        failed_cache.failed.connect(failed.append)
+        failed_cache.pending = True
+        offline = Mock()
+        offline.error.return_value = QNetworkReply.NetworkError.HostNotFoundError
+        offline.errorString.return_value = "offline"
+        with self.assertLogs(level="WARNING"):
+            failed_cache._info_finished(offline)
+        self.assertFalse(failed_cache.pending)
+        self.assertFalse(failed_cache.loaded)
+        self.assertEqual(failed_cache.error, "offline")
+        self.assertEqual(failed, ["offline"])
+
+    def test_map_page_wiki_mode(self):
+        folder = self.folder / "maps"
+        folder.mkdir()
+        cache = WikiMapCache(folder)
+        cache.image_path().write_bytes(make_png(4, 4))
+        cache.data_path().write_text(json.dumps({
+            "schema": 1,
+            "revision": 16537,
+            "fetched": "2026-12-12T00:00:00+00:00",
+            "markers": {
+                "Compounds": [[10, 20, {
+                    "label": "Alice Farm",
+                    "desc": "农场",
+                    "article": "Alice Farm",
+                }]],
+                "Spawn_Points": [[30, 40], [50, 60]],
+            },
+        }), encoding="utf-8")
+        self.assertTrue(cache.load())
+
+        prefs = Preferences(self.folder / "map-preferences.json")
+        page = MapPage(prefs, False, maps=cache)
+        self.assertTrue(page.wiki)
+        self.assertEqual(page.view.bounds, WIKI_BOUNDS)
+        self.assertIn(("wiki", "Compounds:0"), page.markers)
+        self.assertEqual(page.meta[("wiki", "Compounds:0")]["name"], "爱丽丝农场")
+        self.assertEqual(page.results.count(), 3)
+        self.assertEqual(
+            sum(isinstance(item, QGraphicsPixmapItem) for item in page.view.scene().items()),
+            1,
+        )
+        self.assertEqual(page.legend.count(), 2)
+        self.assertEqual(page.legend.item(0).text(), "据点  1")
+        self.assertEqual(page.legend.item(1).text(), "出生点  2")
+        self.assertEqual(page.cache_button.text(), "更新 Wiki 地图")
+        self.assertIn("已缓存本机", page.cache_status.text())
+        self.assertIn("CC BY-SA", page.cache_status.text())
+
+        page.search.setText("爱丽丝")
+        self.assertEqual(page.results.count(), 1)
+        page.results.setCurrentItem(page.results.item(0))
+        self.assertIn("Alice Farm", page.place_details.text())
+        self.assertIn("Alice_Farm", page.wiki_link.text())
+
+        page.legend.item(0).setCheckState(Qt.CheckState.Unchecked)
+        self.assertFalse(page.markers[("wiki", "Compounds:0")][0].isVisible())
+        self.assertEqual(page.results.count(), 0)
+        page.legend.item(0).setCheckState(Qt.CheckState.Checked)
+        self.assertTrue(page.markers[("wiki", "Compounds:0")][0].isVisible())
+        self.assertEqual(page.results.count(), 1)
+
+        page.search.clear()
+        page.legend.item(1).setCheckState(Qt.CheckState.Unchecked)
+        self.assertEqual(page.results.count(), 1)
+        page.legend.item(1).setCheckState(Qt.CheckState.Checked)
+        self.assertEqual(page.results.count(), 3)
+
+        prefs.add_pin("我的观察点", 500, 500, "stillwater")
+        pin = next(iter(prefs.pins.values()))
+        self.assertIn(("pin", pin.id), page.markers)
+        page.search.setText("我的观察点")
+        self.assertEqual(page.results.count(), 1)
+        self.assertEqual(page.item_key(page.results.item(0)), ("pin", pin.id))
+
+        compact = MapPage(prefs, True, maps=cache)
+        self.assertTrue(compact.wiki)
+        self.assertEqual(compact.view.bounds, WIKI_BOUNDS)
+        self.assertIsNone(compact.cache_button)
+        self.assertIsNone(compact.legend)
+        self.assertIn(("wiki", "Compounds:0"), compact.markers)
+        self.assertNotIn(("wiki", "Spawn_Points:0"), compact.markers)
+        self.assertIn(("pin", pin.id), compact.markers)
+
+        plain = MapPage(Preferences(self.folder / "plain-preferences.json"), False)
+        self.assertFalse(plain.wiki)
+        self.assertEqual(plain.view.bounds, MAP_BOUNDS)
+        self.assertEqual(len(plain.markers), 16)
+        self.assertTrue(plain.legend.isHidden())
+        self.assertIsNone(plain.cache_button)

@@ -35,8 +35,6 @@ class Card:
 
     @property
     def filter_sections(self) -> tuple[str, ...]:
-        if self.section == "塔罗牌":
-            return self.section, "消耗品"
         if self.wiki_page.startswith("Weapons/"):
             return self.section, "武器"
         return (self.section,)
@@ -49,6 +47,42 @@ class Card:
         category = "首领 Boss" if self.section == "首领" else " ".join(self.filter_sections)
         title = search_key(" ".join((self.name, self.english_name, category, *self.aliases)))
         return all(word in title for word in search_key(query).split())
+
+
+# 分类筛选的菜单结构：(显示名, 子项)。子项为空表示该项本身可直接筛选；
+# 否则父项只作为分组，子项为 (显示名, 匹配的 Card.filter_sections 键)。
+CATEGORY_TREE = (
+    ("武器", (
+        ("全部武器", ("武器", "步枪", "手枪", "霰弹枪", "弓弩", "近战武器", "组合武器", "特殊武器")),
+        ("步枪", ("步枪",)),
+        ("手枪", ("手枪",)),
+        ("霰弹枪", ("霰弹枪",)),
+        ("弓弩", ("弓弩",)),
+        ("近战武器", ("近战武器",)),
+        ("组合武器", ("组合武器",)),
+        ("特殊武器", ("特殊武器",)),
+    )),
+    ("弹药", ()),
+    ("装备", (
+        ("全部装备", ("工具", "消耗品", "塔罗牌")),
+        ("工具", ("工具",)),
+        ("消耗品", ("消耗品",)),
+        ("塔罗牌", ("塔罗牌",)),
+    )),
+    ("目标", (
+        ("全部目标", ("首领", "野外目标", "怪物")),
+        ("首领", ("首领",)),
+        ("野外目标", ("野外目标",)),
+        ("怪物", ("怪物",)),
+    )),
+    ("特质", (
+        ("全部特质", ("猎人特质", "活动特质", "历史特质")),
+        ("猎人特质", ("猎人特质",)),
+        ("活动特质", ("活动特质",)),
+        ("历史特质", ("历史特质",)),
+    )),
+    ("基础机制", ()),
+)
 
 
 def load_cards() -> list[Card]:

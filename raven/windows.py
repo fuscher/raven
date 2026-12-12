@@ -7,8 +7,8 @@ from PySide6.QtGui import QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
-    QComboBox,
     QListWidget,
+    QMenu,
     QTextBrowser,
     QFrame,
     QHBoxLayout,
@@ -16,14 +16,16 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QTabWidget,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
 from .images import ImageCache
-from .library import Card, Preferences
+from .library import CATEGORY_TREE, Card, Preferences
 from .settings import SettingsPage
 from .wiki import WikiCache
+from .wiki_map import WikiMapCache
 from .map_page import MapPage
 from .titlebar import CornerGrip, TitleBar
 
@@ -51,10 +53,10 @@ QLabel#artworkPreview { border: 1px dashed #565451; border-radius: 5px;
                         color: #bdb5a9; font-size: 12px; padding: 8px; }
 QLabel#artworkPreview[cached="true"] { border-style: solid; border-color: #6d5c4d; }
 QLabel#artworkPreview:focus { border-color: #d6a77d; }
-QPushButton, QLineEdit, QComboBox, QPlainTextEdit { background: #303338; border: 1px solid #565451;
+QPushButton, QLineEdit, QComboBox, QPlainTextEdit, QToolButton { background: #303338; border: 1px solid #565451;
                          border-radius: 5px; padding: 7px 10px; }
-QPushButton:hover { background: #3d3e42; }
-QPushButton:focus, QLineEdit:focus, QPlainTextEdit:focus { border-color: #d6a77d; }
+QPushButton:hover, QToolButton:hover { background: #3d3e42; }
+QPushButton:focus, QLineEdit:focus, QPlainTextEdit:focus, QToolButton:focus { border-color: #d6a77d; }
 QPushButton:checked { background: #46372d; color: #ffddbd; border-color: #b08463; }
 QPushButton#toggle { background: #c4926e; color: #191715; font-weight: bold; }
 QPushButton#toggle:hover, QPushButton#toggle:focus { background: #e0b18b; }
@@ -62,8 +64,13 @@ QPushButton#settingsButton { padding: 0; }
 QPushButton#settingsButton:focus { border-color: #d6a77d; }
 QPushButton#pagerButton { padding: 0; font-size: 17px; }
 QPushButton#articleLanguage { padding: 4px 9px; }
-QComboBox#compactCategory { min-width: 0; padding: 3px 6px; }
+QToolButton#compactCategory { min-width: 0; padding: 3px 6px; }
 QPushButton:disabled { color: #827d75; border-color: #404043; }
+QMenu { background: #303338; border: 1px solid #565451; padding: 4px; }
+QMenu::item { padding: 6px 28px 6px 10px; border-radius: 4px; }
+QMenu::item:selected { background: #574437; }
+QMenu::item:disabled { color: #827d75; }
+QMenu::separator { height: 1px; background: #454441; margin: 4px 6px; }
 QTabWidget::pane { border: 0; top: 0; }
 QTabBar::tab { color: #bdb5a9; padding: 6px 14px; border-bottom: 2px solid transparent; }
 QTabBar::tab:selected { color: #f3ede0; border-bottom-color: #c4926e; }
@@ -153,13 +160,96 @@ class ImagePreview(QLabel):
         super().keyPressEvent(event)
 
 
+class CategoryButton(QToolButton):
+    """两级分类菜单；未选择任何分类时表示显示全部资料。"""
+
+    changed = Signal()
+
+    def __init__(self, tree=CATEGORY_TREE, parent=None):
+        super().__init__(parent)
+        self._selected: tuple[str, tuple[str, ...]] | None = None
+        self._actions = []
+        self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        self.setAccessibleName("资料分类")
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        menu = QMenu(self)
+        for label, children in tree:
+            if children:
+                submenu = menu.addMenu(label)
+                for child_label, sections in children:
+                    self._add_action(submenu, child_label, sections)
+            else:
+                self._add_action(menu, label, (label,))
+        self.setMenu(menu)
+        self._sync()
+
+    def _add_action(self, menu, label: str, sections) -> None:
+        action = menu.addAction(label)
+        action.setData((label, tuple(sections)))
+        action.triggered.connect(lambda checked=False, action=action: self._activate(action))
+        self._actions.append(action)
+
+    @property
+    def selected_sections(self) -> tuple[str, ...] | None:
+        return self._selected[1] if self._selected else None
+
+    @property
+    def selected_label(self) -> str:
+        return self._selected[0] if self._selected else ""
+
+    def set_category(self, label: str | None) -> None:
+        """选择分类；再次选择同一分类则取消筛选，传空值也回到全部分类。"""
+        if not label:
+            self.clear()
+            return
+        for action in self._actions:
+            data = action.data()
+            if data[0] == label:
+                if self._selected == data:
+                    self.clear()
+                else:
+                    self._selected = data
+                    self._sync()
+                    self.changed.emit()
+                return
+        raise ValueError(f"未知分类：{label}")
+
+    def clear(self) -> None:
+        if self._selected is None:
+            return
+        self._selected = None
+        self._sync()
+        self.changed.emit()
+
+    def _activate(self, action) -> None:
+        data = action.data()
+        self._selected = None if self._selected == data else data
+        self._sync()
+        self.changed.emit()
+
+    def _sync(self) -> None:
+        for action in self._actions:
+            data = action.data()
+            action.setText(("✓ " if self._selected == data else "") + data[0])
+        if self._selected:
+            label = self._selected[0]
+            self.setText(label)
+            self.setToolTip(f"当前分类：{label}\n再次点击当前分类可取消筛选")
+        else:
+            self.setText("全部分类")
+            self.setToolTip("全部分类\n点击选择分类")
+
+
 class ReferenceWindow(QWidget):
     def __init__(self, cards: list[Card], preferences: Preferences, compact: bool = False,
-                 cache: WikiCache | None = None, images: ImageCache | None = None):
+                 cache: WikiCache | None = None, images: ImageCache | None = None,
+                 maps: WikiMapCache | None = None):
         super().__init__()
         self.cards = cards
         self.cache = cache
         self.images = images
+        self.maps = maps
         self.preferences = preferences
         self.compact = compact
         self.settings_key = "floating" if compact else "main"
@@ -221,18 +311,15 @@ class ReferenceWindow(QWidget):
 
         self.search = QLineEdit()
         self.search.setAccessibleName("搜索资料")
-        self.search.setPlaceholderText("搜索中文名、英文名或别名")
+        self.search.setPlaceholderText("搜索名称、类型或别名")
         self.search.setClearButtonEnabled(True)
         self.favorites_only = QPushButton("仅收藏")
         self.favorites_only.setCheckable(True)
         search_row = QHBoxLayout()
-        self.section = QComboBox()
-        self.section.setAccessibleName("资料分类")
-        self.section.addItem("全部资料")
-        self.section.addItems(list(dict.fromkeys(section for card in cards for section in card.filter_sections)))
+        self.section = CategoryButton()
         if compact:
             self.section.setObjectName("compactCategory")
-            self.section.setFixedWidth(92)
+            self.section.setFixedWidth(104)
             self.search.setPlaceholderText("搜索资料")
             for control in (self.section, self.search, self.favorites_only):
                 control.setFixedHeight(30)
@@ -326,7 +413,7 @@ class ReferenceWindow(QWidget):
         self.empty.setObjectName("subtitle")
         body.addWidget(self.empty, 1)
 
-        self.map_page = MapPage(preferences, compact)
+        self.map_page = MapPage(preferences, compact, maps=maps)
         self.tabs.addTab(self.map_page, "标记" if compact else "地图")
         if not compact:
             self.settings = SettingsPage(preferences, cache, cards)
@@ -379,7 +466,7 @@ class ReferenceWindow(QWidget):
 
         self.active_card: Card | None = None
         self.entries.currentRowChanged.connect(self.display)
-        self.section.currentIndexChanged.connect(self.refresh)
+        self.section.changed.connect(self.refresh)
         self.search.textChanged.connect(self.refresh)
         self.favorites_only.toggled.connect(self.refresh)
         self.favorite_button.clicked.connect(self.toggle_favorite)
@@ -419,9 +506,10 @@ class ReferenceWindow(QWidget):
     def refresh(self) -> None:
         query = self.search.text()
         favorites_only = self.favorites_only.isChecked()
+        sections = self.section.selected_sections
         self.matches = [
             c for c in self.cards if c.matches(query)
-            and (not self.section.currentIndex() or self.section.currentText() in c.filter_sections)
+            and (sections is None or any(section in c.filter_sections for section in sections))
             and (not favorites_only or c.id in self.preferences.favorites)
         ]
         row = self.matches.index(self.active_card) if self.active_card in self.matches else 0
