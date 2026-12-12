@@ -105,6 +105,10 @@ class WikiCache(QObject):
         self.queue = []
         self.pending_items = {}
         self.network = QNetworkAccessManager(self)
+        self.generation = 0
+        self._load()
+
+    def _load(self) -> None:
         for section, group in self.groups.items():
             try:
                 data = json.loads(self.path(section).read_text(encoding="utf-8"))
@@ -121,6 +125,18 @@ class WikiCache(QObject):
                 self.legacy_traits = {card.wiki_page: legacy["items"][card.wiki_page] for card in old_cards}
             except (OSError, KeyError, TypeError, ValueError):
                 pass
+
+    def set_folder(self, folder: Path) -> None:
+        """Read cached sections from a new folder without moving old files."""
+        self.generation += 1
+        self.folder = folder
+        self.saved.clear()
+        self.legacy_traits.clear()
+        self.failed.clear()
+        self.queue.clear()
+        self.pending_items.clear()
+        self._load()
+        self.changed.emit()
 
     def path(self, section):
         return self.folder / f"{section}.json"
@@ -150,7 +166,8 @@ class WikiCache(QObject):
         request.setRawHeader(b"User-Agent", b"RAVEN/0.1 (+https://github.com/fuscher/raven)")
         request.setTransferTimeout(15000)
         reply = self.network.get(request)
-        reply.finished.connect(lambda: self._finish(reply))
+        generation = self.generation
+        reply.finished.connect(lambda: self._finish(reply, generation))
 
     def _batch(self):
         batch = []
@@ -162,7 +179,10 @@ class WikiCache(QObject):
             titles.add(card.wiki_page)
         return batch
 
-    def _finish(self, reply):
+    def _finish(self, reply, generation: int | None = None):
+        if generation is not None and generation != self.generation:
+            reply.deleteLater()
+            return
         section = self.queue[0]
         try:
             if reply.error() != QNetworkReply.NetworkError.NoError:

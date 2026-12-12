@@ -23,11 +23,17 @@ from PySide6.QtWidgets import (
 
 from .images import ImageCache
 from .library import CATEGORY_TREE, Card, Preferences
+from .map_page import MapPage
 from .settings import SettingsPage
+from .titlebar import CornerGrip, TitleBar
 from .wiki import WikiCache
 from .wiki_map import WikiMapCache
-from .map_page import MapPage
-from .titlebar import CornerGrip, TitleBar
+
+TRAIT_SECTIONS = ("猎人特质", "活动特质", "历史特质")
+IMAGE_GROUPS = {
+    "tarot": ("塔罗牌", ("塔罗牌",), "牌面"),
+    "traits": ("特质", TRAIT_SECTIONS, "图标"),
+}
 
 STYLE = """
 QWidget { background: #1d2023; color: #f3ede0; font-size: 14px; }
@@ -139,7 +145,7 @@ class ImagePreview(QLabel):
     def __init__(self):
         super().__init__()
         self.setObjectName("artworkPreview")
-        self.setAccessibleName("塔罗牌牌面")
+        self.setAccessibleName("卡面预览")
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setWordWrap(True)
         self.setFixedWidth(156)
@@ -250,6 +256,7 @@ class ReferenceWindow(QWidget):
         self.cache = cache
         self.images = images
         self.maps = maps
+        self.batch_state: dict[str, tuple[int, int]] = {}
         self.preferences = preferences
         self.compact = compact
         self.settings_key = "floating" if compact else "main"
@@ -299,6 +306,8 @@ class ReferenceWindow(QWidget):
             if images:
                 images.changed.connect(self.update_images)
                 images.failed.connect(self.image_failed)
+                images.batch_progress.connect(self.batch_progress)
+                images.batch_finished.connect(self.batch_finished)
         else:
             self.window_button.setFixedSize(60, 32)
             self.tabs.setCornerWidget(self.window_button)
@@ -416,7 +425,7 @@ class ReferenceWindow(QWidget):
         self.map_page = MapPage(preferences, compact, maps=maps)
         self.tabs.addTab(self.map_page, "标记" if compact else "地图")
         if not compact:
-            self.settings = SettingsPage(preferences, cache, cards)
+            self.settings = SettingsPage(preferences, cache, cards, images=images, maps=maps)
             settings_index = self.tabs.addTab(self.settings, "设置")
             self.tabs.setTabVisible(settings_index, False)
             self.previous_tab = 0
@@ -563,8 +572,9 @@ class ReferenceWindow(QWidget):
             self.artwork.setVisible(bool(card.wiki_image))
             if card.wiki_image:
                 image_path = quote(card.wiki_image.replace(" ", "_"), safe=":")
+                _label, noun = self.group_text(self.image_group(card))
                 self.artwork.setText(f'<a style="color:#eab991" '
-                                     f'href="https://huntshowdown.wiki.gg/wiki/{image_path}">Wiki 牌面 ↗</a>')
+                                     f'href="https://huntshowdown.wiki.gg/wiki/{image_path}">Wiki {noun} ↗</a>')
             anchor = f"#{quote(card.wiki_anchor)}" if card.wiki_anchor else ""
             item = self.cache.cached_item(card) if self.cache else None
             english_url = page + anchor
@@ -593,6 +603,22 @@ class ReferenceWindow(QWidget):
             self.reader.setProperty("content", body)
             self.reader.setHtml(body)
 
+    @staticmethod
+    def image_group(card: Card) -> str:
+        for group, (_, sections, _noun) in IMAGE_GROUPS.items():
+            if card.section in sections:
+                return group
+        return ""
+
+    @staticmethod
+    def group_text(group: str) -> tuple[str, str]:
+        label, _sections, noun = IMAGE_GROUPS.get(group, (group, (), "牌面"))
+        return label, noun
+
+    def group_cards(self, group: str) -> list[Card]:
+        sections = IMAGE_GROUPS[group][1]
+        return [card for card in self.cards if card.section in sections and card.wiki_image]
+
     def show_image(self, card: Card) -> None:
         if self.compact:
             return
@@ -600,31 +626,52 @@ class ReferenceWindow(QWidget):
             self.preview.hide()
             return
         self.preview.show()
-        if self.images.is_fetching(card):
+        group = self.image_group(card)
+        label, noun = self.group_text(group) if group else ("", "牌面")
+        if group and self.images.is_batching(group):
+            done, total = self.batch_state.get(group, (0, 0))
             self.preview.clear()
-            self.preview.setText("正在获取牌面…")
+            self.preview.setText(f"正在缓存全部{label}{noun}…\n{done} / {total}")
             self.preview.setFixedHeight(180)
             self.preview.setCursor(Qt.CursorShape.ArrowCursor)
-            self.preview.setToolTip("正在从 Wiki 获取牌面")
+            self.preview.setToolTip(f"正在从 Wiki 逐张获取{noun}并缓存到本地")
+            self.set_preview_cached(False)
+            return
+        if self.images.is_fetching(card):
+            self.preview.clear()
+            self.preview.setText(f"正在获取{noun}…")
+            self.preview.setFixedHeight(180)
+            self.preview.setCursor(Qt.CursorShape.ArrowCursor)
+            self.preview.setToolTip(f"正在从 Wiki 获取{noun}")
             self.set_preview_cached(False)
             return
         pixmap = self.images.pixmap(card)
         if pixmap is not None:
-            scaled = pixmap.scaled(140, 260, Qt.AspectRatioMode.KeepAspectRatio,
+            width = min(140, pixmap.width() * 2)
+            scaled = pixmap.scaled(width, 260, Qt.AspectRatioMode.KeepAspectRatio,
                                    Qt.TransformationMode.SmoothTransformation)
             self.preview.clear()
             self.preview.setPixmap(scaled)
             self.preview.setFixedHeight(max(180, scaled.height() + 20))
-            self.preview.setCursor(Qt.CursorShape.ArrowCursor)
-            self.preview.setToolTip("牌面来自 Wiki，已缓存到本地")
+            if group:
+                self.preview.setCursor(Qt.CursorShape.PointingHandCursor)
+                self.preview.setToolTip(f"{noun}来自 Wiki，已缓存到本地\n点击可缓存全部{label}{noun}")
+            else:
+                self.preview.setCursor(Qt.CursorShape.ArrowCursor)
+                self.preview.setToolTip(f"{noun}来自 Wiki，已缓存到本地")
             self.set_preview_cached(True)
             return
         error = self.images.errors.get(card.id)
         self.preview.clear()
-        self.preview.setText("获取失败\n点击重试" if error else "点击获取牌面")
+        if group:
+            self.preview.setText(f"获取失败\n点击重试全部{label}{noun}" if error
+                                 else f"点击获取全部{label}{noun}")
+            self.preview.setToolTip(error or f"从 Wiki 获取全部{label}{noun}并缓存到本地")
+        else:
+            self.preview.setText("获取失败\n点击重试" if error else "点击获取牌面")
+            self.preview.setToolTip(error or "从 Wiki 获取牌面并缓存到本地")
         self.preview.setFixedHeight(180)
         self.preview.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.preview.setToolTip(error or "从 Wiki 获取牌面并缓存到本地")
         self.set_preview_cached(False)
 
     def set_preview_cached(self, cached: bool) -> None:
@@ -638,20 +685,49 @@ class ReferenceWindow(QWidget):
         card = self.active_card
         if card is None or self.images is None or not card.wiki_image:
             return
+        group = self.image_group(card)
+        if group:
+            if not self.images.is_batching(group):
+                self.images.request_group(self.group_cards(group), group)
+            self.show_image(card)
+            return
         if self.images.is_fetching(card) or self.images.has(card):
             return
         self.images.forget_error(card)
         self.images.request(card)
         self.show_image(card)
 
+    def batch_progress(self, group: str, done: int, total: int) -> None:
+        self.batch_state[group] = (done, total)
+        label, noun = self.group_text(group)
+        self.show_status(f"正在缓存{label}{noun}… {done} / {total}")
+        self.refresh_batch_preview(group)
+
+    def batch_finished(self, group: str, cached: int, failed: int) -> None:
+        self.batch_state.pop(group, None)
+        label, noun = self.group_text(group)
+        message = f"{label}{noun}缓存完成：{cached} 张"
+        if failed:
+            message += f"，{failed} 张失败"
+        self.show_status(message)
+        self.refresh_batch_preview(group)
+
+    def refresh_batch_preview(self, group: str) -> None:
+        if self.active_card and self.image_group(self.active_card) == group:
+            self.show_image(self.active_card)
+
     def update_images(self, card_id: str) -> None:
-        if self.active_card and self.active_card.id == card_id:
+        if self.active_card and (not card_id or self.active_card.id == card_id):
             self.show_image(self.active_card)
 
     def image_failed(self, card_id: str, message: str) -> None:
         if self.active_card and self.active_card.id == card_id:
+            group = self.image_group(self.active_card)
+            if group and self.images.is_batching(group):
+                return
+            noun = self.group_text(group)[1] if group else "牌面"
             self.show_image(self.active_card)
-            self.show_status(f"牌面获取失败：{message}")
+            self.show_status(f"{noun}获取失败：{message}")
 
     def toggle_favorite(self) -> None:
         if self.active_card is not None:

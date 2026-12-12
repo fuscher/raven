@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import unittest
+from dataclasses import replace
 from unittest.mock import Mock, patch
 from pathlib import Path
 
@@ -81,6 +82,16 @@ class LibraryTests(unittest.TestCase):
         tarot = self.cache.groups["塔罗牌"]
         self.assertEqual(len(tarot), 16)
         self.assertEqual(len({card.wiki_image for card in tarot if card.wiki_image.startswith("File:")}), 16)
+        traits = [card for section in ("猎人特质", "活动特质", "历史特质")
+                  for card in self.cache.groups[section]]
+        self.assertEqual(len(traits), 87)
+        self.assertTrue(all(card.wiki_image.startswith("File:") for card in traits))
+        self.assertTrue(all(card.wiki_image.endswith(" Small.png") for card in traits))
+        # Blazeborne and Fire Eater intentionally share the same wiki icon.
+        self.assertEqual(len({card.wiki_image for card in traits}), 86)
+        self.assertEqual(
+            sum(card.wiki_image == "File:Trait Fire Eater Small.png" for card in traits), 2
+        )
         for query in ("月亮", "The Moon", "地图集", "The Temperance"):
             with self.subTest(query=query):
                 self.assertEqual(sum(card.matches(query) for card in tarot), 1)
@@ -270,6 +281,53 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(restored.favorites, {"butcher"})
         main.close()
         mini.close()
+
+    def test_cache_directory_preference(self):
+        prefs = Preferences(self.folder / "cache-prefs" / "preferences.json")
+        self.assertEqual(prefs.default_cache_root, self.folder / "cache-prefs" / "wiki")
+        self.assertEqual(prefs.cache_root, prefs.default_cache_root)
+        self.assertEqual(prefs.options["cache_dir"], "")
+        self.assertTrue(prefs.set_option("cache_dir", "relative/path"))
+        self.assertEqual(prefs.cache_root, prefs.default_cache_root)
+        target = self.folder / "external-cache"
+        self.assertTrue(prefs.set_option("cache_dir", str(target)))
+        self.assertEqual(prefs.cache_root, target)
+        self.assertEqual(Preferences(prefs.path).cache_root, target)
+        self.assertTrue(prefs.set_option("cache_dir", ""))
+        self.assertEqual(Preferences(prefs.path).cache_root, prefs.default_cache_root)
+
+    def test_settings_switches_cache_directory(self):
+        prefs = Preferences(self.folder / "switch-prefs" / "preferences.json")
+        images = ImageCache(self.folder / "switch-prefs" / "wiki" / "images")
+        maps = WikiMapCache(self.folder / "switch-prefs" / "wiki" / "maps")
+        window = ReferenceWindow(self.cards, prefs, cache=self.cache, images=images, maps=maps)
+        page = window.settings
+        self.assertEqual(page.cache_path.text(), str(prefs.default_cache_root))
+        self.assertFalse(page.reset_cache_button.isEnabled())
+
+        images.pending.add("sentinel")
+        self.assertFalse(page.apply_cache_dir(self.folder / "blocked-cache"))
+        self.assertIn("正在进行", page.folder_feedback.text())
+        self.assertEqual(prefs.options["cache_dir"], "")
+        images.pending.clear()
+
+        target = self.folder / "custom-cache"
+        self.assertTrue(page.apply_cache_dir(target))
+        resolved = target.resolve()
+        self.assertEqual(prefs.cache_root, resolved)
+        self.assertEqual(self.cache.folder, resolved)
+        self.assertEqual(images.folder, resolved / "images")
+        self.assertEqual(maps.folder, resolved / "maps")
+        self.assertEqual(page.cache_path.text(), str(resolved))
+        self.assertTrue(page.reset_cache_button.isEnabled())
+        self.assertIn("已切换", page.folder_feedback.text())
+        self.assertEqual(Preferences(prefs.path).options["cache_dir"], str(resolved))
+
+        self.assertTrue(page.apply_cache_dir(prefs.default_cache_root))
+        self.assertEqual(prefs.options["cache_dir"], "")
+        self.assertEqual(self.cache.folder, prefs.default_cache_root)
+        self.assertFalse(page.reset_cache_button.isEnabled())
+        window.close()
 
     def test_intro(self):
         raw = """{{Infobox Trait
@@ -546,11 +604,116 @@ Additional information.
         placeholder.search.setText("愚者")
         self.app.processEvents()
         self.assertFalse(placeholder.preview.isHidden())
-        self.assertEqual(placeholder.preview.text(), "点击获取牌面")
-        with patch.object(empty, "request") as request_image:
+        self.assertEqual(placeholder.preview.text(), "点击获取全部塔罗牌牌面")
+        with patch.object(empty, "request_group") as request_group:
             placeholder.preview.clicked.emit()
-            request_image.assert_called_once_with(placeholder.active_card)
+            request_group.assert_called_once()
+            cards, group = request_group.call_args.args
+            self.assertEqual(group, "tarot")
+            self.assertEqual([card.id for card in cards],
+                             [card.id for card in self.cache.groups["塔罗牌"]])
         placeholder.close()
+
+    def test_image_cache_path_tracks_wiki_file(self):
+        card = self.cache.groups["塔罗牌"][0]
+        images = ImageCache(self.folder / "source-images")
+        self.assertEqual(images.path(card), images.path(card))
+        other = replace(card, wiki_image="File:Tarot Card Changed.png")
+        self.assertNotEqual(images.path(card), images.path(other))
+        self.assertLessEqual(len(images.path(card).stem), 64)
+
+    def test_trait_image_batch_click(self):
+        empty = ImageCache(self.folder / "trait-images")
+        prefs = Preferences(self.folder / "trait-preferences.json")
+        window = ReferenceWindow(self.cards, prefs, cache=self.cache, images=empty)
+        window.show()
+        window.section.set_category("全部特质")
+        window.search.setText("医生")
+        self.app.processEvents()
+        self.assertEqual(window.active_card.id, "doctor")
+        self.assertFalse(window.preview.isHidden())
+        self.assertEqual(window.preview.text(), "点击获取全部特质图标")
+        with patch.object(empty, "request_group") as request_group:
+            window.preview.clicked.emit()
+            request_group.assert_called_once()
+            cards, group = request_group.call_args.args
+            self.assertEqual(group, "traits")
+            self.assertEqual(len(cards), 87)
+            self.assertTrue(all(card.wiki_image for card in cards))
+        window.close()
+
+    def test_image_batch_cache(self):
+        tarot = self.cache.groups["塔罗牌"]
+        images = ImageCache(self.folder / "batch-images")
+        png = make_png()
+        for card in tarot[:14]:
+            path = images.path(card)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(png)
+        progress, finished = [], []
+        images.batch_progress.connect(lambda group, done, total: progress.append((group, done, total)))
+        images.batch_finished.connect(lambda group, cached, failed: finished.append((group, cached, failed)))
+        with patch.object(images, "_request_info") as info:
+            self.assertTrue(images.request_group(tarot, "tarot"))
+            self.assertEqual(progress, [("tarot", 14, 16)])
+            self.assertEqual(images.pending, {tarot[14].id, tarot[15].id})
+            self.assertFalse(images.queue)
+            self.assertEqual(info.call_count, 2)
+            self.assertFalse(images.request_group(tarot, "tarot"))
+        for card in tarot[14:]:
+            reply = Mock()
+            reply.error.return_value = QNetworkReply.NetworkError.NoError
+            reply.url.return_value = QUrl("https://huntshowdown.wiki.gg/images/Trait_Test.png")
+            reply.readAll.return_value = png
+            images._image_finished(reply, card)
+        self.assertEqual((progress[1], progress[-1]), (("tarot", 15, 16), ("tarot", 16, 16)))
+        self.assertEqual(finished, [("tarot", 16, 0)])
+        self.assertFalse(images.is_batching())
+        self.assertEqual(images.cached_count(tarot), 16)
+
+        limited = ImageCache(self.folder / "limited-images")
+        traits = [card for section in ("猎人特质", "活动特质", "历史特质")
+                  for card in self.cache.groups[section]]
+        with patch.object(limited, "_request_info") as info:
+            self.assertTrue(limited.request_group(traits, "traits"))
+            self.assertEqual(len(limited.pending), 4)
+            self.assertEqual(len(limited.queue), 83)
+            self.assertEqual(info.call_count, 4)
+
+    def test_image_batch_failure(self):
+        tarot = self.cache.groups["塔罗牌"]
+        images = ImageCache(self.folder / "failed-batch")
+        png = make_png()
+        for card in tarot[:15]:
+            path = images.path(card)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(png)
+        finished = []
+        images.batch_finished.connect(lambda group, cached, failed: finished.append((group, cached, failed)))
+        with patch.object(images, "_request_info"):
+            self.assertTrue(images.request_group(tarot, "tarot"))
+        offline = Mock()
+        offline.error.return_value = QNetworkReply.NetworkError.HostNotFoundError
+        offline.errorString.return_value = "offline"
+        with self.assertLogs(level="WARNING"):
+            images._info_finished(offline, tarot[15], images.generation)
+        self.assertEqual(finished, [("tarot", 15, 1)])
+        self.assertEqual(images.errors[tarot[15].id], "offline")
+
+    def test_image_cache_ignores_old_folder_replies(self):
+        tarot = self.cache.groups["塔罗牌"]
+        images = ImageCache(self.folder / "old-images")
+        card = tarot[0]
+        generation = images.generation
+        images.pending.add(card.id)
+        images.set_folder(self.folder / "new-images")
+        reply = Mock()
+        reply.error.return_value = QNetworkReply.NetworkError.NoError
+        reply.url.return_value = QUrl("https://huntshowdown.wiki.gg/images/Tarot_Card_The_Fool.png")
+        reply.readAll.return_value = make_png()
+        images._image_finished(reply, card, generation)
+        self.assertFalse(images.path(card).exists())
+        reply.deleteLater.assert_called_once_with()
 
     def test_wiki_map_parsing(self):
         revision, markers = parse_markers({

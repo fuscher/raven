@@ -26,9 +26,10 @@ def main() -> int:
     settings_dir = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
     preferences = Preferences(Path(settings_dir) / "preferences.json")
     cards = load_cards()
-    cache = WikiCache(Path(settings_dir) / "wiki", cards)
-    images = ImageCache(Path(settings_dir) / "wiki" / "images")
-    maps = WikiMapCache(Path(settings_dir) / "wiki" / "maps")
+    cache_root = preferences.cache_root
+    cache = WikiCache(cache_root, cards)
+    images = ImageCache(cache_root / "images")
+    maps = WikiMapCache(cache_root / "maps")
     main_window = ReferenceWindow(cards, preferences, cache=cache, images=images, maps=maps)
     floating = ReferenceWindow(cards, preferences, compact=True, maps=maps)
 

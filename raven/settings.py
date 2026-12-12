@@ -1,7 +1,10 @@
+from pathlib import Path
+from uuid import uuid4
+
 from PySide6.QtCore import Qt, Signal, QSignalBlocker
 from PySide6.QtGui import QKeySequence, QPixmap
 from PySide6.QtWidgets import (
-    QCheckBox, QFrame, QHBoxLayout, QKeySequenceEdit, QLabel, QListWidget,
+    QCheckBox, QFileDialog, QFrame, QHBoxLayout, QKeySequenceEdit, QLabel, QListWidget,
     QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget,
 )
 
@@ -14,9 +17,12 @@ from .translation_editor import TranslationPanel
 class SettingsPage(QWidget):
     shortcut_requested = Signal(str)
 
-    def __init__(self, preferences, cache, cards):
+    def __init__(self, preferences, cache, cards, images=None, maps=None):
         super().__init__()
         self.preferences = preferences
+        self.cache = cache
+        self.images = images
+        self.maps = maps
         self.boxes = {}
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 10, 0, 0)
@@ -67,6 +73,30 @@ class SettingsPage(QWidget):
         keys.addStretch()
         if cache:
             offline = self.page("离线资料")
+            offline.addWidget(QLabel("缓存目录"))
+            self.cache_path = QLabel()
+            self.cache_path.setWordWrap(True)
+            self.cache_path.setObjectName("subtitle")
+            self.cache_path.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            offline.addWidget(self.cache_path)
+            folder_row = QHBoxLayout()
+            choose = QPushButton("选择目录…")
+            choose.clicked.connect(self.choose_cache_dir)
+            folder_row.addWidget(choose)
+            self.reset_cache_button = QPushButton("恢复默认")
+            self.reset_cache_button.clicked.connect(self.reset_cache_dir)
+            folder_row.addWidget(self.reset_cache_button)
+            folder_row.addStretch()
+            offline.addLayout(folder_row)
+            hint = QLabel("资料文本、牌面、图标与地图都保存在此目录。更换目录不会移动已有文件。")
+            hint.setWordWrap(True)
+            hint.setObjectName("subtitle")
+            offline.addWidget(hint)
+            self.folder_feedback = QLabel()
+            self.folder_feedback.setWordWrap(True)
+            self.folder_feedback.setObjectName("status")
+            offline.addWidget(self.folder_feedback)
+            self.refresh_cache_path()
             self.option(offline, "auto_cache", "启动时自动补齐缺失的 Wiki 英文简介")
             self.panel = CachePanel(cache, self)
             offline.addWidget(self.panel)
@@ -117,3 +147,57 @@ class SettingsPage(QWidget):
             self.feedback.setText("组合无效，请按上方说明重新录入。")
             return
         self.shortcut_requested.emit(label)
+
+    def caches_busy(self) -> bool:
+        return bool(
+            (self.cache and (self.cache.queue or self.cache.pending_items))
+            or (self.images and (self.images.pending or self.images.is_batching()))
+            or (self.maps and self.maps.pending)
+        )
+
+    def refresh_cache_path(self) -> None:
+        root = self.preferences.cache_root
+        self.cache_path.setText(str(root))
+        self.cache_path.setToolTip(str(root))
+        self.reset_cache_button.setEnabled(root != self.preferences.default_cache_root)
+
+    def choose_cache_dir(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, "选择缓存目录", str(self.preferences.cache_root))
+        if folder:
+            self.apply_cache_dir(Path(folder))
+
+    def reset_cache_dir(self) -> None:
+        self.apply_cache_dir(self.preferences.default_cache_root)
+
+    def apply_cache_dir(self, folder: Path) -> bool:
+        if self.caches_busy():
+            self.folder_feedback.setText("缓存任务正在进行，请完成后再更换目录。")
+            return False
+        target = folder.expanduser()
+        probe = target / f".raven-write-{uuid4().hex}"
+        try:
+            target.mkdir(parents=True, exist_ok=True)
+            probe.write_bytes(b"")
+            probe.unlink()
+        except OSError as error:
+            self.folder_feedback.setText(f"无法使用该目录：{error}")
+            return False
+        try:
+            target = target.resolve()
+            value = "" if target == self.preferences.default_cache_root.resolve() else str(target)
+        except OSError as error:
+            self.folder_feedback.setText(f"无法使用该目录：{error}")
+            return False
+        if not self.preferences.set_option("cache_dir", value):
+            self.folder_feedback.setText("无法保存设置，请检查用户数据目录的写入权限。")
+            return False
+        root = self.preferences.cache_root
+        if self.cache:
+            self.cache.set_folder(root)
+        if self.images:
+            self.images.set_folder(root / "images")
+        if self.maps:
+            self.maps.set_folder(root / "maps")
+        self.refresh_cache_path()
+        self.folder_feedback.setText("缓存目录已切换。原有文件不会自动移动。")
+        return True

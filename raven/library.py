@@ -142,7 +142,8 @@ class Preferences(QObject):
         super().__init__()
         self.path = path
         self.options = dict(topmost=True, show_on_start=False,
-                            auto_cache=True, hotkey=HOTKEY_LABEL, map_id=DEFAULT_MAP_ID)
+                            auto_cache=True, hotkey=HOTKEY_LABEL, map_id=DEFAULT_MAP_ID,
+                            cache_dir="")
         self.favorites: set[str] = set()
         self.windows: dict[str, str] = {}
         self.pins: dict[str, MapPin] = {}
@@ -195,6 +196,19 @@ class Preferences(QObject):
     def valid_translation(summary, notes, revision) -> bool:
         return (isinstance(summary, str) and bool(summary.strip()) and isinstance(notes, str)
                 and type(revision) is int and revision > 0)
+
+    @property
+    def default_cache_root(self) -> Path:
+        return self.path.parent / "wiki"
+
+    @property
+    def cache_root(self) -> Path:
+        value = self.options.get("cache_dir")
+        if isinstance(value, str) and value.strip():
+            path = Path(value).expanduser()
+            if path.is_absolute():
+                return path
+        return self.default_cache_root
 
     def translated_card(self, card: Card) -> Card:
         changes = self.translations.get(card.id)

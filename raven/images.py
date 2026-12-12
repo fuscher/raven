@@ -1,3 +1,4 @@
+import hashlib
 import json
 import logging
 import re
@@ -16,6 +17,7 @@ USER_AGENT = b"RAVEN/0.1 (+https://github.com/fuscher/raven)"
 THUMBNAIL_WIDTH = 240
 MAX_BYTES = 2 * 1024 * 1024
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+MAX_PARALLEL = 4
 
 
 def image_info_url(wiki_image: str, width: int = THUMBNAIL_WIDTH) -> str:
@@ -41,8 +43,10 @@ def image_url(data: dict, title: str) -> str:
 
 
 def image_stem(card: Card) -> str:
-    stem = re.sub(r"[^A-Za-z0-9_-]+", "-", card.id).strip("-")
-    return stem[:64] or "card"
+    """Keep a cached file tied to the wiki image it was downloaded from."""
+    stem = re.sub(r"[^A-Za-z0-9_-]+", "-", card.id).strip("-")[:52] or "card"
+    digest = hashlib.sha1(card.wiki_image.encode("utf-8")).hexdigest()[:8]
+    return f"{stem}-{digest}"
 
 
 def is_png(data: bytes) -> bool:
@@ -52,20 +56,44 @@ def is_png(data: bytes) -> bool:
 class ImageCache(QObject):
     changed = Signal(str)
     failed = Signal(str, str)
+    batch_progress = Signal(str, int, int)
+    batch_finished = Signal(str, int, int)
 
     def __init__(self, folder: Path):
         super().__init__()
         self.folder = folder
         self.pending: set[str] = set()
+        self.queue: list[Card] = []
         self.errors: dict[str, str] = {}
         self.pixmaps: dict[str, QPixmap] = {}
+        self.batches: dict[str, dict] = {}
+        self.generation = 0
         self.network = QNetworkAccessManager(self)
+        self.changed.connect(self._batch_succeeded)
+        self.failed.connect(self._batch_failed)
+
+    def set_folder(self, folder: Path) -> None:
+        """Switch cache folders and ignore replies that belong to the old one."""
+        self.generation += 1
+        self.folder = folder
+        self.pending.clear()
+        self.queue.clear()
+        self.errors.clear()
+        self.pixmaps.clear()
+        self.batches.clear()
+        self.changed.emit("")
 
     def path(self, card: Card) -> Path:
         return self.folder / f"{image_stem(card)}.png"
 
     def is_fetching(self, card: Card) -> bool:
         return card.id in self.pending
+
+    def is_batching(self, group: str | None = None) -> bool:
+        return bool(self.batches) if group is None else group in self.batches
+
+    def cached_count(self, cards: list[Card]) -> int:
+        return sum(1 for card in cards if self.has(card))
 
     def forget_error(self, card: Card) -> None:
         self.errors.pop(card.id, None)
@@ -98,21 +126,86 @@ class ImageCache(QObject):
         self.pending.add(card.id)
         self._request_info(card)
 
+    def request_group(self, cards: list[Card], group: str) -> bool:
+        """Cache every card face in one user-triggered batch."""
+        if group in self.batches:
+            return False
+        unique = []
+        seen = set()
+        for card in cards:
+            if card.wiki_image and card.id not in seen:
+                seen.add(card.id)
+                unique.append(card)
+        if not unique:
+            return False
+        total = len(unique)
+        cached = sum(1 for card in unique if self.has(card))
+        if cached == total:
+            self.batch_progress.emit(group, total, total)
+            self.batch_finished.emit(group, total, 0)
+            return True
+        ids = {card.id for card in unique if not self.has(card)}
+        self.batches[group] = dict(ids=ids, total=total, cached=cached, failed=0)
+        self.batch_progress.emit(group, cached, total)
+        waiting = {card.id for card in self.queue}
+        for card in unique:
+            if card.id in ids and card.id not in self.pending and card.id not in waiting:
+                waiting.add(card.id)
+                self.forget_error(card)
+                self.queue.append(card)
+        self._pump()
+        return True
+
+    def _pump(self) -> None:
+        """Keep only a few card faces in flight so the wiki is not flooded."""
+        while self.queue and len(self.pending) < MAX_PARALLEL:
+            card = self.queue.pop(0)
+            if card.id in self.pending:
+                continue
+            self.request(card)
+
+    def _batch_succeeded(self, card_id: str) -> None:
+        self._batch_finished_card(card_id, True)
+
+    def _batch_failed(self, card_id: str, message: str) -> None:
+        self._batch_finished_card(card_id, False)
+
+    def _batch_finished_card(self, card_id: str, success: bool) -> None:
+        for group, state in list(self.batches.items()):
+            if card_id not in state["ids"]:
+                continue
+            state["ids"].discard(card_id)
+            state["cached" if success else "failed"] += 1
+            self.batch_progress.emit(group, state["cached"] + state["failed"], state["total"])
+            if not state["ids"]:
+                del self.batches[group]
+                self.batch_finished.emit(group, state["cached"], state["failed"])
+
     def _request_info(self, card: Card) -> None:
         request = QNetworkRequest(QUrl(image_info_url(card.wiki_image)))
         request.setRawHeader(b"User-Agent", USER_AGENT)
         request.setTransferTimeout(15000)
         reply = self.network.get(request)
-        reply.finished.connect(lambda: self._info_finished(reply, card))
+        generation = self.generation
+        reply.finished.connect(lambda: self._info_finished(reply, card, generation))
 
     def _request_image(self, card: Card, url: str) -> None:
         request = QNetworkRequest(QUrl(url))
         request.setRawHeader(b"User-Agent", USER_AGENT)
         request.setTransferTimeout(20000)
         reply = self.network.get(request)
-        reply.finished.connect(lambda: self._image_finished(reply, card))
+        generation = self.generation
+        reply.finished.connect(lambda: self._image_finished(reply, card, generation))
 
-    def _info_finished(self, reply, card: Card) -> None:
+    def _stale(self, reply, generation: int | None) -> bool:
+        if generation is None or generation == self.generation:
+            return False
+        reply.deleteLater()
+        return True
+
+    def _info_finished(self, reply, card: Card, generation: int | None = None) -> None:
+        if self._stale(reply, generation):
+            return
         try:
             if reply.error() != QNetworkReply.NetworkError.NoError:
                 raise OSError(reply.errorString())
@@ -124,7 +217,9 @@ class ImageCache(QObject):
         finally:
             reply.deleteLater()
 
-    def _image_finished(self, reply, card: Card) -> None:
+    def _image_finished(self, reply, card: Card, generation: int | None = None) -> None:
+        if self._stale(reply, generation):
+            return
         try:
             if reply.error() != QNetworkReply.NetworkError.NoError:
                 raise OSError(reply.errorString())
@@ -143,6 +238,7 @@ class ImageCache(QObject):
             self.pixmaps.pop(card.id, None)
             self.pending.discard(card.id)
             self.changed.emit(card.id)
+            self._pump()
         finally:
             reply.deleteLater()
 
@@ -162,3 +258,4 @@ class ImageCache(QObject):
         self.pending.discard(card.id)
         self.errors[card.id] = message
         self.failed.emit(card.id, message)
+        self._pump()

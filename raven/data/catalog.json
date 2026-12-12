@@ -244,7 +244,8 @@
     "summary": "提高投掷飞刀和飞斧作为游戏内近战装备时的效果。",
     "notes": "常规特质 · 进攻类。\n这项特质也承接了旧版「战斧」可投掷场景近战道具的效果。",
     "wiki_page": "Traits/Assailant",
-    "wiki_revision": 15464
+    "wiki_revision": 15464,
+    "wiki_image": "File:Trait Assailant Small.png"
   },
   {
     "id": "berserker",
@@ -255,7 +256,8 @@
     "summary": "近战攻击的伤害翻倍。",
     "notes": "稀有特质 · 进攻类。",
     "wiki_page": "Traits/Berserker",
-    "wiki_revision": 17501
+    "wiki_revision": 17501,
+    "wiki_image": "File:Trait Berserker Small.png"
   },
   {
     "id": "bolt-thrower",
@@ -268,7 +270,8 @@
     "summary": "缩短弩、炸弹发射器和爆炸长矛的装填时间。",
     "notes": "常规特质 · 进攻类。",
     "wiki_page": "Traits/Bolt Thrower",
-    "wiki_revision": 15465
+    "wiki_revision": 15465,
+    "wiki_image": "File:Trait Bolt Thrower Small.png"
   },
   {
     "id": "crack-shot",
@@ -279,7 +282,8 @@
     "summary": "减轻装备在游戏画面中的晃动，并提高步枪和带枪托手枪的机瞄放大倍率。",
     "notes": "稀有特质 · 进攻类。\n霰弹枪和锯短型号不受此效果影响。",
     "wiki_page": "Traits/Crack Shot",
-    "wiki_revision": 17502
+    "wiki_revision": 17502,
+    "wiki_image": "File:Trait Crack Shot Small.png"
   },
   {
     "id": "fanning",
@@ -292,7 +296,8 @@
     "summary": "提高单动手枪的射速。",
     "notes": "常规特质 · 进攻类。\n适用于单手和双手持用的单动手枪。",
     "wiki_page": "Traits/Fanning",
-    "wiki_revision": 15466
+    "wiki_revision": 15466,
+    "wiki_image": "File:Trait Fanning Small.png"
   },
   {
     "id": "fast-fingers",
@@ -305,7 +310,8 @@
     "summary": "让游戏内符合条件的单发步枪装填更快。",
     "notes": "常规特质 · 进攻类。\n不适用于这些步枪的手枪型号。",
     "wiki_page": "Traits/Fast Fingers",
-    "wiki_revision": 15644
+    "wiki_revision": 15644,
+    "wiki_image": "File:Trait Fast Fingers Small.png"
   },
   {
     "id": "hundred-hands",
@@ -316,7 +322,8 @@
     "summary": "猎弓拉满时伤害提高，瞄准晃动减轻。",
     "notes": "常规特质 · 进攻类。\n游戏内还允许用箭执行近战动作。",
     "wiki_page": "Traits/Hundred Hands",
-    "wiki_revision": 15468
+    "wiki_revision": 15468,
+    "wiki_image": "File:Trait Hundred Hands Small.png"
   },
   {
     "id": "iron-eye",
@@ -329,7 +336,8 @@
     "summary": "使用栓动、杠杆或泵动武器时，射击间隙可以保持机瞄视角。",
     "notes": "常规特质 · 进攻类。\n旧版三项分立的机瞄特质已合并到这里。",
     "wiki_page": "Traits/Iron Eye",
-    "wiki_revision": 15591
+    "wiki_revision": 15591,
+    "wiki_image": "File:Trait Iron Eye Small.png"
   },
   {
     "id": "levering",
@@ -342,7 +350,8 @@
     "summary": "提高杠杆式武器在腰射状态下的射速。",
     "notes": "常规特质 · 进攻类。\n腰射指游戏内第一阶段瞄准。",
     "wiki_page": "Traits/Levering",
-    "wiki_revision": 15592
+    "wiki_revision": 15592,
+    "wiki_image": "File:Trait Levering Small.png"
   },
   {
     "id": "martialist",
@@ -355,7 +364,8 @@
     "summary": "为武士刀增加收鞘功能，下一次从鞘中出手时造成额外伤害。",
     "notes": "常规特质 · 进攻类。\n每次收鞘后的加成只作用于一次攻击。",
     "wiki_page": "Traits/Martialist",
-    "wiki_revision": 15602
+    "wiki_revision": 15602,
+    "wiki_image": "File:Trait Martialist Small.png"
   },
   {
     "id": "pitcher",
@@ -366,7 +376,8 @@
     "summary": "提高带有投掷辅助线的物品的投掷距离。",
     "notes": "常规特质 · 进攻类。",
     "wiki_page": "Traits/Pitcher",
-    "wiki_revision": 15603
+    "wiki_revision": 15603,
+    "wiki_image": "File:Trait Pitcher Small.png"
   },
   {
     "id": "scopesmith",
@@ -379,7 +390,8 @@
     "summary": "使用带瞄镜的武器时，射击后可以维持瞄镜视角。",
     "notes": "常规特质 · 进攻类。\n旧版短镜、中镜和长镜三项特质已合并到这里。",
     "wiki_page": "Traits/Scopesmith",
-    "wiki_revision": 15604
+    "wiki_revision": 15604,
+    "wiki_image": "File:Trait Scopesmith Small.png"
   },
   {
     "id": "steady-aim",
@@ -392,7 +404,8 @@
     "summary": "通过瞄镜或孔径瞄具持续瞄准时，游戏画面中的晃动会逐渐减轻。",
     "notes": "常规特质 · 进攻类。",
     "wiki_page": "Traits/Steady Aim",
-    "wiki_revision": 15697
+    "wiki_revision": 15697,
+    "wiki_image": "File:Trait Steady Aim Small.png"
   },
   {
     "id": "adrenaline",
@@ -403,7 +416,8 @@
     "summary": "生命降至危险水平时获得少量耐力。",
     "notes": "常规特质 · 防御类。",
     "wiki_page": "Traits/Adrenaline",
-    "wiki_revision": 15618
+    "wiki_revision": 15618,
+    "wiki_image": "File:Trait Adrenaline Small.png"
   },
   {
     "id": "bloodless",
@@ -416,7 +430,8 @@
     "summary": "轻度流血不会进一步恶化为中度或重度。",
     "notes": "常规特质 · 防御类。\n已经处于流血状态时依然需要处理。",
     "wiki_page": "Traits/Bloodless",
-    "wiki_revision": 15607
+    "wiki_revision": 15607,
+    "wiki_image": "File:Trait Bloodless Small.png"
   },
   {
     "id": "bulwark",
@@ -429,7 +444,8 @@
     "summary": "爆炸伤害降低 50%。",
     "notes": "常规特质 · 防御类。\n显著缩短被闪光弹完全致盲的时间。",
     "wiki_page": "Traits/Bulwark",
-    "wiki_revision": 15608
+    "wiki_revision": 15608,
+    "wiki_image": "File:Trait Bulwark Small.png"
   },
   {
     "id": "bruiser",
@@ -442,7 +458,8 @@
     "summary": "降低近战动作的耐力消耗，减轻受伤时的硬直。",
     "notes": "稀有特质 · 防御类。",
     "wiki_page": "Traits/Bruiser",
-    "wiki_revision": 17497
+    "wiki_revision": 17497,
+    "wiki_image": "File:Trait Bruiser Small.png"
   },
   {
     "id": "dauntless",
@@ -453,7 +470,8 @@
     "summary": "可以在游戏中与已投出的爆炸物互动并将其解除。",
     "notes": "常规特质 · 防御类。",
     "wiki_page": "Traits/Dauntless",
-    "wiki_revision": 15609
+    "wiki_revision": 15609,
+    "wiki_image": "File:Trait Dauntless Small.png"
   },
   {
     "id": "doctor",
@@ -464,7 +482,8 @@
     "summary": "急救包恢复的生命值翻倍。",
     "notes": "常规特质 · 防御类。\n效果针对急救包。",
     "wiki_page": "Traits/Doctor",
-    "wiki_revision": 15610
+    "wiki_revision": 15610,
+    "wiki_image": "File:Trait Doctor Small.png"
   },
   {
     "id": "hornskin",
@@ -477,7 +496,8 @@
     "summary": "受到的钝击伤害降低 25%。",
     "notes": "常规特质 · 防御类。",
     "wiki_page": "Traits/Hornskin",
-    "wiki_revision": 15611
+    "wiki_revision": 15611,
+    "wiki_image": "File:Trait Hornskin Small.png"
   },
   {
     "id": "mithridatist",
@@ -490,7 +510,8 @@
     "summary": "显著缩短猎人从中毒状态恢复所需的时间。",
     "notes": "常规特质 · 防御类。",
     "wiki_page": "Traits/Mithridatist",
-    "wiki_revision": 16392
+    "wiki_revision": 16392,
+    "wiki_image": "File:Trait Mithridatist Small.png"
   },
   {
     "id": "physician",
@@ -503,7 +524,8 @@
     "summary": "缩短包扎所需时间。",
     "notes": "常规特质 · 防御类。\n效果只针对急救包。",
     "wiki_page": "Traits/Physician",
-    "wiki_revision": 15613
+    "wiki_revision": 15613,
+    "wiki_image": "File:Trait Physician Small.png"
   },
   {
     "id": "salveskin",
@@ -516,7 +538,8 @@
     "summary": "存活时减少火焰伤害，并阻止燃烧状态升级。",
     "notes": "常规特质 · 防御类。\n也可避免首次被燃烧弹药击中时立即起火。",
     "wiki_page": "Traits/Salveskin",
-    "wiki_revision": 15614
+    "wiki_revision": 15614,
+    "wiki_image": "File:Trait Salveskin Small.png"
   },
   {
     "id": "vigor",
@@ -527,7 +550,8 @@
     "summary": "使用黑暗视域时，生命与耐力恢复速度翻倍。",
     "notes": "常规特质 · 防御类。",
     "wiki_page": "Traits/Vigor",
-    "wiki_revision": 15615
+    "wiki_revision": 15615,
+    "wiki_image": "File:Trait Vigor Small.png"
   },
   {
     "id": "gator-legs",
@@ -540,7 +564,8 @@
     "summary": "在深水中行走和冲刺更快。",
     "notes": "常规特质 · 移动类。\n蹲伏涉水时也更安静。",
     "wiki_page": "Traits/Gator Legs",
-    "wiki_revision": 15619
+    "wiki_revision": 15619,
+    "wiki_image": "File:Trait Gator Legs Small.png"
   },
   {
     "id": "greyhound",
@@ -553,7 +578,8 @@
     "summary": "延长全速冲刺时间。",
     "notes": "常规特质 · 移动类。\nWiki 记录的全速冲刺时间约从 34 秒延长至 67 秒。",
     "wiki_page": "Traits/Greyhound",
-    "wiki_revision": 15620
+    "wiki_revision": 15620,
+    "wiki_image": "File:Trait Greyhound Small.png"
   },
   {
     "id": "kiteskin",
@@ -566,7 +592,8 @@
     "summary": "大幅降低坠落伤害。",
     "notes": "常规特质 · 移动类。\n同时装备催化剂时，坠落不会使猎人死亡。",
     "wiki_page": "Traits/Kiteskin",
-    "wiki_revision": 15704
+    "wiki_revision": 15704,
+    "wiki_image": "File:Trait Kiteskin Small.png"
   },
   {
     "id": "lightfoot",
@@ -579,7 +606,8 @@
     "summary": "翻越、落地与爬梯时保持安静，经过部分环境噪声陷阱时声音也会更轻。",
     "notes": "常规特质 · 移动类。\n同时装备催化剂时，猎人不会踩断树枝。",
     "wiki_page": "Traits/Lightfoot",
-    "wiki_revision": 16598
+    "wiki_revision": 16598,
+    "wiki_image": "File:Trait Lightfoot Small.png"
   },
   {
     "id": "shadow-leap",
@@ -592,7 +620,8 @@
     "summary": "在黑暗视域中引导 50 米内符合条件的怪物，瞬移到其位置并将它消灭。",
     "notes": "稀有特质 · 移动类。\n通常不适用于首领、野外目标、水魔、织网者、肉瘤怪、蛮兽和死亡之熊。催化剂会将肉瘤怪、蛮兽和死亡之熊加入可选范围。",
     "wiki_page": "Traits/Shadow Leap",
-    "wiki_revision": 17503
+    "wiki_revision": 17503,
+    "wiki_image": "File:Trait Shadow Leap Small.png"
   },
   {
     "id": "surefoot",
@@ -605,7 +634,8 @@
     "summary": "手持已准备投掷的道具、急救包或注射剂时仍可冲刺。",
     "notes": "常规特质 · 移动类。",
     "wiki_page": "Traits/Surefoot",
-    "wiki_revision": 15624
+    "wiki_revision": 15624,
+    "wiki_image": "File:Trait Surefoot Small.png"
   },
   {
     "id": "ambidextrous",
@@ -618,7 +648,8 @@
     "summary": "加快成对装备的手枪在游戏中的装填。",
     "notes": "常规特质 · 辅助类。\n成对的半自动手枪还可使用相应的专用装填动作。",
     "wiki_page": "Traits/Ambidextrous",
-    "wiki_revision": 15632
+    "wiki_revision": 15632,
+    "wiki_image": "File:Trait Ambidextrous Small.png"
   },
   {
     "id": "beastface",
@@ -631,7 +662,8 @@
     "summary": "缩小动物察觉猎人的范围。",
     "notes": "常规特质 · 辅助类。\n对地狱犬等怪物无效。催化剂可让动物完全无视猎人。",
     "wiki_page": "Traits/Beastface",
-    "wiki_revision": 16577
+    "wiki_revision": 16577,
+    "wiki_image": "File:Trait Beastface Small.png"
   },
   {
     "id": "blademancer",
@@ -644,7 +676,8 @@
     "summary": "使用黑暗视域时，正前方 100 米内可回收的弹药会自动回到物品栏。",
     "notes": "稀有特质 · 辅助类。",
     "wiki_page": "Traits/Blademancer",
-    "wiki_revision": 17504
+    "wiki_revision": 17504,
+    "wiki_image": "File:Trait Blademancer Small.png"
   },
   {
     "id": "blade-seer",
@@ -657,7 +690,8 @@
     "summary": "在黑暗视域中，将可回收的弩矢、箭、鱼叉和投掷道具高亮到 75 米。",
     "notes": "常规特质 · 辅助类。\n也适用于甲虫视角。此特质负责标记，自动回收属于「御刃」。",
     "wiki_page": "Traits/Blade Seer",
-    "wiki_revision": 15634
+    "wiki_revision": 15634,
+    "wiki_image": "File:Trait Blade Seer Small.png"
   },
   {
     "id": "blast-sense",
@@ -670,7 +704,8 @@
     "summary": "使用黑暗视域时，可感知 200 米内的枪声、爆炸等巨响。",
     "notes": "常规特质 · 辅助类。\n装有消音装置并使用亚音速弹药时发出的枪声不显示。",
     "wiki_page": "Traits/Blast Sense",
-    "wiki_revision": 15635
+    "wiki_revision": 15635,
+    "wiki_image": "File:Trait Blast Sense Small.png"
   },
   {
     "id": "bulletgrubber",
@@ -683,7 +718,8 @@
     "summary": "游戏内进行部分装填时可以回收原本会退出的未击发弹药。",
     "notes": "常规特质 · 辅助类。",
     "wiki_page": "Traits/Bulletgrubber",
-    "wiki_revision": 17020
+    "wiki_revision": 17020,
+    "wiki_image": "File:Trait Bulletgrubber Small.png"
   },
   {
     "id": "catalyst",
@@ -694,7 +730,8 @@
     "summary": "为已经装备的指定特质解锁额外效果。",
     "notes": "稀有特质 · 辅助类。\n适用于兽面、轻身、警觉、痛觉感知、边疆人、轻足、秃鹫和暗影跳跃。部分组合另有单人条件。",
     "wiki_page": "Traits/Catalyst",
-    "wiki_revision": 17505
+    "wiki_revision": 17505,
+    "wiki_image": "File:Trait Catalyst Small.png"
   },
   {
     "id": "chupacabra",
@@ -707,7 +744,8 @@
     "summary": "与活马、牛或动物笼互动可恢复一格生命上限。",
     "notes": "燃尽特质 · 辅助类。",
     "wiki_page": "Traits/Chupacabra",
-    "wiki_revision": 17498
+    "wiki_revision": 17498,
+    "wiki_image": "File:Trait Chupacabra Small.png"
   },
   {
     "id": "communion",
@@ -720,7 +758,8 @@
     "summary": "在黑暗视域中临时降低自己 15 点生命上限，为 25 米内的一名队友回复 75 点生命并解除负面状态。",
     "notes": "稀有特质 · 辅助类。",
     "wiki_page": "Traits/Communion",
-    "wiki_revision": 17499
+    "wiki_revision": 17499,
+    "wiki_image": "File:Trait Communion Small.png"
   },
   {
     "id": "conduit",
@@ -733,7 +772,8 @@
     "summary": "队伍调查线索或关闭裂隙时获得生命与耐力增益。",
     "notes": "常规特质 · 辅助类。\n单人调查线索时效果翻倍。",
     "wiki_page": "Traits/Conduit",
-    "wiki_revision": 15706
+    "wiki_revision": 15706,
+    "wiki_image": "File:Trait Conduit Small.png"
   },
   {
     "id": "corpse-seer",
@@ -746,7 +786,8 @@
     "summary": "搜刮倒地的猎人时获得强化黑暗视域。",
     "notes": "稀有特质 · 辅助类。",
     "wiki_page": "Traits/Corpse Seer",
-    "wiki_revision": 16597
+    "wiki_revision": 16597,
+    "wiki_image": "File:Trait Corpse Seer Small.png"
   },
   {
     "id": "death-cheat",
@@ -759,7 +800,8 @@
     "summary": "撤离失败时保留猎人。",
     "notes": "燃尽、稀有特质 · 辅助类。\n仍会失去装备和已经损失的生命格。",
     "wiki_page": "Traits/Death Cheat",
-    "wiki_revision": 16845
+    "wiki_revision": 16845,
+    "wiki_image": "File:Trait Death Cheat Small.png"
   },
   {
     "id": "decoy-supply",
@@ -770,7 +812,8 @@
     "summary": "从弹药箱补充各类诱饵。",
     "notes": "常规特质 · 辅助类。",
     "wiki_page": "Traits/Decoy Supply",
-    "wiki_revision": 15642
+    "wiki_revision": 15642,
+    "wiki_image": "File:Trait Decoy Supply Small.png"
   },
   {
     "id": "determination",
@@ -783,7 +826,8 @@
     "summary": "耐力更早开始恢复。",
     "notes": "常规特质 · 辅助类。",
     "wiki_page": "Traits/Determination",
-    "wiki_revision": 15643
+    "wiki_revision": 15643,
+    "wiki_image": "File:Trait Determination Small.png"
   },
   {
     "id": "frontiersman",
@@ -796,7 +840,8 @@
     "summary": "每种工具多一次使用机会。",
     "notes": "常规特质 · 辅助类。\n单人且同时装备催化剂时，改为多两次。",
     "wiki_page": "Traits/Frontiersman",
-    "wiki_revision": 15707
+    "wiki_revision": 15707,
+    "wiki_image": "File:Trait Frontiersman Small.png"
   },
   {
     "id": "ghoul",
@@ -807,7 +852,8 @@
     "summary": "消灭怪物时恢复少量生命。",
     "notes": "常规特质 · 辅助类。",
     "wiki_page": "Traits/Ghoul",
-    "wiki_revision": 15647
+    "wiki_revision": 15647,
+    "wiki_image": "File:Trait Ghoul Small.png"
   },
   {
     "id": "magpie",
@@ -818,7 +864,8 @@
     "summary": "拾取赏金代币时，获得短时解毒、耐力和生命再生效果。",
     "notes": "常规特质 · 辅助类。\n单人时强化黑暗视域的容量及各来源补充量翻倍。",
     "wiki_page": "Traits/Magpie",
-    "wiki_revision": 15708
+    "wiki_revision": 15708,
+    "wiki_image": "File:Trait Magpie Small.png"
   },
   {
     "id": "necromancer",
@@ -831,7 +878,8 @@
     "summary": "在黑暗视域中远程救起 25 米内倒地的队友。",
     "notes": "燃尽特质 · 辅助类。\n燃尽特质。单人倒地可在等待 5 秒后自救，自救触发完全恢复。",
     "wiki_page": "Traits/Necromancer",
-    "wiki_revision": 17506
+    "wiki_revision": 17506,
+    "wiki_image": "File:Trait Necromancer Small.png"
   },
   {
     "id": "packmule",
@@ -844,7 +892,8 @@
     "summary": "搜刮猎人或打开工具箱时，若有可补充物品，会额外获得一件。",
     "notes": "常规特质 · 辅助类。\n额外物品为工具或消耗品；马鞍包不享受该效果。",
     "wiki_page": "Traits/Packmule",
-    "wiki_revision": 15651
+    "wiki_revision": 15651,
+    "wiki_image": "File:Trait Packmule Small.png"
   },
   {
     "id": "pain-sense",
@@ -857,7 +906,8 @@
     "summary": "在黑暗视域或甲虫视角显示 150 米内流血、中毒或燃烧的猎人。",
     "notes": "常规特质 · 辅助类。\n催化剂还会显示耐力耗尽的猎人。",
     "wiki_page": "Traits/Pain Sense",
-    "wiki_revision": 15710
+    "wiki_revision": 15710,
+    "wiki_image": "File:Trait Pain Sense Small.png"
   },
   {
     "id": "poacher",
@@ -868,7 +918,8 @@
     "summary": "布置和拆除陷阱时声音更小。",
     "notes": "常规特质 · 辅助类。",
     "wiki_page": "Traits/Poacher",
-    "wiki_revision": 15653
+    "wiki_revision": 15653,
+    "wiki_image": "File:Trait Poacher Small.png"
   },
   {
     "id": "poltergeist",
@@ -881,7 +932,8 @@
     "summary": "在黑暗视域中远程操作 50 米内的场景物品，或惊动动物。",
     "notes": "常规特质 · 辅助类。\n也适用于甲虫视角。",
     "wiki_page": "Traits/Poltergeist",
-    "wiki_revision": 15654
+    "wiki_revision": 15654,
+    "wiki_image": "File:Trait Poltergeist Small.png"
   },
   {
     "id": "quartermaster",
@@ -894,7 +946,8 @@
     "summary": "猎人的武器容量增加 1 格。",
     "notes": "常规特质 · 辅助类。",
     "wiki_page": "Traits/Quartermaster",
-    "wiki_revision": 15655
+    "wiki_revision": 15655,
+    "wiki_image": "File:Trait Quartermaster Small.png"
   },
   {
     "id": "rampage",
@@ -907,7 +960,8 @@
     "summary": "终结敌方猎人时，若自己至少有一个空的生命格，触发完全恢复。",
     "notes": "燃尽、稀有特质 · 辅助类。",
     "wiki_page": "Traits/Rampage",
-    "wiki_revision": 17507
+    "wiki_revision": 17507,
+    "wiki_image": "File:Trait Rampage Small.png"
   },
   {
     "id": "relentless",
@@ -920,7 +974,8 @@
     "summary": "猎人倒地时不会失去通常因倒地损失的生命格。",
     "notes": "燃尽、稀有特质 · 辅助类。",
     "wiki_page": "Traits/Relentless",
-    "wiki_revision": 17508
+    "wiki_revision": 17508,
+    "wiki_image": "File:Trait Relentless Small.png"
   },
   {
     "id": "remedy",
@@ -933,7 +988,8 @@
     "summary": "在黑暗视域中与 25 米内的特质符互动，为队伍触发完全恢复。",
     "notes": "燃尽、稀有特质 · 辅助类。\n也适用于甲虫视角。",
     "wiki_page": "Traits/Remedy",
-    "wiki_revision": 17509
+    "wiki_revision": 17509,
+    "wiki_image": "File:Trait Remedy Small.png"
   },
   {
     "id": "resilience",
@@ -946,7 +1002,8 @@
     "summary": "被队友救起时，仍保有的生命格全部补满。",
     "notes": "常规特质 · 辅助类。\n不会补回已丢失的生命格；Wiki 标注对单人自救无额外效果。",
     "wiki_page": "Traits/Resilience",
-    "wiki_revision": 15660
+    "wiki_revision": 15660,
+    "wiki_image": "File:Trait Resilience Small.png"
   },
   {
     "id": "serpent",
@@ -959,7 +1016,8 @@
     "summary": "在黑暗视域中远程调查线索、关闭裂隙、放逐可互动的目标或拾取遗落的赏金代币。",
     "notes": "常规特质 · 辅助类。\n基础距离 25 米，单人 50 米。甲虫视角也可互动，赏金代币除外。",
     "wiki_page": "Traits/Serpent",
-    "wiki_revision": 15711
+    "wiki_revision": 15711,
+    "wiki_image": "File:Trait Serpent Small.png"
   },
   {
     "id": "shadow",
@@ -972,7 +1030,8 @@
     "summary": "怪物看不到猎人，也不会主动攻击；它们仍能听见声音。",
     "notes": "稀有特质 · 辅助类。",
     "wiki_page": "Traits/Shadow",
-    "wiki_revision": 17510
+    "wiki_revision": 17510,
+    "wiki_image": "File:Trait Shadow Small.png"
   },
   {
     "id": "silent-killer",
@@ -983,7 +1042,8 @@
     "summary": "降低近战动作的噪声。",
     "notes": "常规特质 · 辅助类。",
     "wiki_page": "Traits/Silent Killer",
-    "wiki_revision": 15664
+    "wiki_revision": 15664,
+    "wiki_image": "File:Trait Silent Killer Small.png"
   },
   {
     "id": "siphon",
@@ -994,7 +1054,8 @@
     "summary": "搜刮敌方猎人时可以取得一项稀有特质，并把虹吸留在对方身上。",
     "notes": "燃尽、稀有特质 · 辅助类。\n优先取得「死里逃生」。单人若未取得该特质，还会优先考虑来自组队玩家的「死灵法师」。",
     "wiki_page": "Traits/Siphon",
-    "wiki_revision": 17500
+    "wiki_revision": 17500,
+    "wiki_image": "File:Trait Siphon Small.png"
   },
   {
     "id": "vigilant",
@@ -1007,7 +1068,8 @@
     "summary": "在黑暗视域或甲虫视角中高亮 25 米内的陷阱和活动甲虫。",
     "notes": "常规特质 · 辅助类。\n装备催化剂时，黑暗视域中的高亮距离翻倍。",
     "wiki_page": "Traits/Vigilant",
-    "wiki_revision": 15712
+    "wiki_revision": 15712,
+    "wiki_image": "File:Trait Vigilant Small.png"
   },
   {
     "id": "vulture",
@@ -1018,7 +1080,8 @@
     "summary": "搜刮猎人时总会得到猎币。",
     "notes": "常规特质 · 辅助类。\n同时装备催化剂可从倒地猎人身上获得部分弹药。",
     "wiki_page": "Traits/Vulture",
-    "wiki_revision": 16578
+    "wiki_revision": 16578,
+    "wiki_image": "File:Trait Vulture Small.png"
   },
   {
     "id": "whispersmith",
@@ -1031,7 +1094,8 @@
     "summary": "选用或切换装备时声音更小。",
     "notes": "常规特质 · 辅助类。",
     "wiki_page": "Traits/Whispersmith",
-    "wiki_revision": 15667
+    "wiki_revision": 15667,
+    "wiki_image": "File:Trait Whispersmith Small.png"
   },
   {
     "id": "witness",
@@ -1044,7 +1108,8 @@
     "summary": "在黑暗视域或甲虫视角中看见 75 米内死亡的猎人和怪物。",
     "notes": "常规特质 · 辅助类。\n大部分怪物的标记会随时间消失。",
     "wiki_page": "Traits/Witness",
-    "wiki_revision": 15668
+    "wiki_revision": 15668,
+    "wiki_image": "File:Trait Witness Small.png"
   },
   {
     "id": "acolyte",
@@ -1057,7 +1122,8 @@
     "summary": "自己或队伍调查线索时，获得随机特质和一些猎币。",
     "notes": "活动限定。可用性以对应活动为准。",
     "wiki_page": "Traits/Acolyte",
-    "wiki_revision": 15674
+    "wiki_revision": 15674,
+    "wiki_image": "File:Trait Acolyte Small.png"
   },
   {
     "id": "blazeborne",
@@ -1070,7 +1136,8 @@
     "summary": "在火焰中生命恢复显著加快，猎人不会进入燃烧状态。",
     "notes": "活动限定。可用性以对应活动为准。",
     "wiki_page": "Traits/Blazeborne",
-    "wiki_revision": 15673
+    "wiki_revision": 15673,
+    "wiki_image": "File:Trait Fire Eater Small.png"
   },
   {
     "id": "final-gasp",
@@ -1083,7 +1150,8 @@
     "summary": "搜刮猎人时为自己触发完全恢复。",
     "notes": "活动限定。可用性以对应活动为准。\n使用一次后特质燃尽。",
     "wiki_page": "Traits/Final Gasp",
-    "wiki_revision": 15678
+    "wiki_revision": 15678,
+    "wiki_image": "File:Trait Final Gasp Small.png"
   },
   {
     "id": "fire-eater",
@@ -1096,7 +1164,8 @@
     "summary": "一个生命格被烧尽时，消耗 1 枚誓约印记立刻恢复该格。",
     "notes": "活动限定。可用性以对应活动为准。",
     "wiki_page": "Traits/Fire Eater",
-    "wiki_revision": 15679
+    "wiki_revision": 15679,
+    "wiki_image": "File:Trait Fire Eater Small.png"
   },
   {
     "id": "flame-touched",
@@ -1109,7 +1178,8 @@
     "summary": "持有 4 枚誓约印记时，存活或倒地均不会进入燃烧状态。",
     "notes": "活动限定。可用性以对应活动为准。\n身处火焰仍会烧损生命格，只是速度较慢。",
     "wiki_page": "Traits/Flame Touched",
-    "wiki_revision": 15680
+    "wiki_revision": 15680,
+    "wiki_image": "File:Trait Flame Touched Small.png"
   },
   {
     "id": "gunrunner",
@@ -1122,7 +1192,8 @@
     "summary": "同一猎人可同时装备两件大型武器。",
     "notes": "活动限定。可用性以对应活动为准。",
     "wiki_page": "Traits/Gunrunner",
-    "wiki_revision": 15681
+    "wiki_revision": 15681,
+    "wiki_image": "File:Trait Gunrunner Small.png"
   },
   {
     "id": "indomitable",
@@ -1135,7 +1206,8 @@
     "summary": "持有 4 枚誓约印记时，生命会持续恢复，直至填满。",
     "notes": "活动限定。可用性以对应活动为准。",
     "wiki_page": "Traits/Indomitable",
-    "wiki_revision": 15682
+    "wiki_revision": 15682,
+    "wiki_image": "File:Trait Indomitable Small.png"
   },
   {
     "id": "instinct",
@@ -1148,7 +1220,8 @@
     "summary": "使用黑暗视域时，感知 75 米内是否有敌方猎人。",
     "notes": "活动限定。可用性以对应活动为准。",
     "wiki_page": "Traits/Instinct",
-    "wiki_revision": 15683
+    "wiki_revision": 15683,
+    "wiki_image": "File:Trait Instinct Small.png"
   },
   {
     "id": "mariner",
@@ -1161,7 +1234,8 @@
     "summary": "在水中显著提高生命与耐力恢复速度。",
     "notes": "活动限定。可用性以对应活动为准。\n暴露在大雨中也会获得较小的恢复加成。",
     "wiki_page": "Traits/Mariner",
-    "wiki_revision": 15684
+    "wiki_revision": 15684,
+    "wiki_image": "File:Trait Mariner Small.png"
   },
   {
     "id": "peacekeeper",
@@ -1174,7 +1248,8 @@
     "summary": "搜刮猎人可恢复一格生命上限。",
     "notes": "活动限定。可用性以对应活动为准。\n这里记录 Wiki 详情页所列的效果；早期活动另有队友复活条件。",
     "wiki_page": "Traits/Peacekeeper",
-    "wiki_revision": 15685
+    "wiki_revision": 15685,
+    "wiki_image": "File:Trait Peacekeeper Small.png"
   },
   {
     "id": "shadow-crush",
@@ -1187,7 +1262,8 @@
     "summary": "在黑暗视域中对 25 米内的一只怪物或一个悬赏目标造成一次伤害。",
     "notes": "活动限定。可用性以对应活动为准。",
     "wiki_page": "Traits/Shadow Crush",
-    "wiki_revision": 15686
+    "wiki_revision": 15686,
+    "wiki_image": "File:Trait Shadow Crush Small.png"
   },
   {
     "id": "signee",
@@ -1200,7 +1276,8 @@
     "summary": "活动积分收益增加 10%。",
     "notes": "活动限定。可用性以对应活动为准。\nWiki 记录活动结束后会收回该特质并退还投入的升级点。",
     "wiki_page": "Traits/Signee",
-    "wiki_revision": 15687
+    "wiki_revision": 15687,
+    "wiki_image": "File:Trait Signee Small.png"
   },
   {
     "id": "all-ears",
@@ -1213,7 +1290,8 @@
     "summary": "曾在使用黑暗视域时减弱自身的视域噪声，并放大面朝方向的敌方猎人声音。",
     "notes": "已移除的历史特质。\n在 2.7.0.3 移除。",
     "wiki_page": "Traits/All Ears",
-    "wiki_revision": 16037
+    "wiki_revision": 16037,
+    "wiki_image": "File:Trait All Ears Small.png"
   },
   {
     "id": "deadeye-scopesmith",
@@ -1226,7 +1304,8 @@
     "summary": "曾允许短瞄镜型号在射击后维持瞄镜视角。",
     "notes": "已移除的历史特质。\n效果已并入「瞄镜专家」。",
     "wiki_page": "Traits/Deadeye Scopesmith",
-    "wiki_revision": 15689
+    "wiki_revision": 15689,
+    "wiki_image": "File:Trait Deadeye Scopesmith Small.png"
   },
   {
     "id": "dewclaw",
@@ -1239,7 +1318,8 @@
     "summary": "曾强化猎弓的近战效果。",
     "notes": "已移除的历史特质。\n效果已并入「百手」。",
     "wiki_page": "Traits/Dewclaw",
-    "wiki_revision": 15690
+    "wiki_revision": 15690,
+    "wiki_image": "File:Trait Dewclaw Small.png"
   },
   {
     "id": "iron-devastator",
@@ -1252,7 +1332,8 @@
     "summary": "曾允许泵动霰弹枪在射击间隙维持机瞄视角。",
     "notes": "已移除的历史特质。\n效果已并入「铁眼」。",
     "wiki_page": "Traits/Iron Devastator",
-    "wiki_revision": 15691
+    "wiki_revision": 15691,
+    "wiki_image": "File:Trait Iron Devastator Small.png"
   },
   {
     "id": "iron-repeater",
@@ -1265,7 +1346,8 @@
     "summary": "曾允许杠杆步枪在射击后维持机瞄视角。",
     "notes": "已移除的历史特质。\n效果已并入「铁眼」。",
     "wiki_page": "Traits/Iron Repeater",
-    "wiki_revision": 15694
+    "wiki_revision": 15694,
+    "wiki_image": "File:Trait Iron Repeater Small.png"
   },
   {
     "id": "iron-sharpshooter",
@@ -1278,7 +1360,8 @@
     "summary": "曾允许栓动步枪在射击后维持机瞄视角。",
     "notes": "已移除的历史特质。\n效果已并入「铁眼」。",
     "wiki_page": "Traits/Iron Sharpshooter",
-    "wiki_revision": 15693
+    "wiki_revision": 15693,
+    "wiki_image": "File:Trait Iron Sharpshooter Small.png"
   },
   {
     "id": "marksman-scopesmith",
@@ -1291,7 +1374,8 @@
     "summary": "曾允许中瞄镜型号在射击后维持瞄镜视角。",
     "notes": "已移除的历史特质。\n效果已并入「瞄镜专家」。",
     "wiki_page": "Traits/Marksman Scopesmith",
-    "wiki_revision": 5420
+    "wiki_revision": 5420,
+    "wiki_image": "File:Trait Marksman Scopesmith Small.png"
   },
   {
     "id": "sniper-scopesmith",
@@ -1304,7 +1388,8 @@
     "summary": "曾允许长瞄镜型号在射击后维持瞄镜视角。",
     "notes": "已移除的历史特质。\n效果已并入「瞄镜专家」。",
     "wiki_page": "Traits/Sniper Scopesmith",
-    "wiki_revision": 15699
+    "wiki_revision": 15699,
+    "wiki_image": "File:Trait Sniper Scopesmith Small.png"
   },
   {
     "id": "steady-hand",
@@ -1317,7 +1402,8 @@
     "summary": "曾在使用手枪瞄镜时逐渐减轻游戏画面的晃动。",
     "notes": "已移除的历史特质。\n效果已并入「稳定瞄准」。",
     "wiki_page": "Traits/Steady Hand",
-    "wiki_revision": 15698
+    "wiki_revision": 15698,
+    "wiki_image": "File:Trait Steady Hand Small.png"
   },
   {
     "id": "tomahawk",
@@ -1330,7 +1416,8 @@
     "summary": "曾允许猎人投掷从场景中取得的近战道具。",
     "notes": "已移除的历史特质。\n效果已并入「强袭者」。",
     "wiki_page": "Traits/Tomahawk",
-    "wiki_revision": 15695
+    "wiki_revision": 15695,
+    "wiki_image": "File:Trait Tomahawk Small.png"
   },
   {
     "id": "traits",

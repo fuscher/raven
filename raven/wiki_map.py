@@ -179,6 +179,7 @@ class WikiMapCache(QObject):
         self._scaled: tuple[int, QPixmap] | None = None
         self._pageid = 0
         self._staged: dict | None = None
+        self.generation = 0
         self.load()
 
     @property
@@ -200,6 +201,18 @@ class WikiMapCache(QObject):
 
     def image_path(self) -> Path:
         return self.folder / f"{CACHE_NAME}-map.png"
+
+    def set_folder(self, folder: Path) -> None:
+        """Read map data from a new folder; late replies from the old one are ignored."""
+        self.generation += 1
+        self.folder = folder
+        self.data, self.pixmap, self._scaled = None, None, None
+        self._staged = None
+        self._pageid = 0
+        self.pending = False
+        self.error = ""
+        self.load()
+        self.changed.emit()
 
     def load(self) -> bool:
         try:
@@ -242,7 +255,14 @@ class WikiMapCache(QObject):
         request.setRawHeader(b"User-Agent", USER_AGENT)
         request.setTransferTimeout(timeout)
         reply = self.network.get(request)
-        reply.finished.connect(lambda: handler(reply))
+        generation = self.generation
+        reply.finished.connect(lambda: self._dispatch(reply, handler, generation))
+
+    def _dispatch(self, reply, handler, generation: int) -> None:
+        if generation != self.generation:
+            reply.deleteLater()
+            return
+        handler(reply)
 
     def _read_json(self, reply) -> object:
         if reply.error() != QNetworkReply.NetworkError.NoError:
