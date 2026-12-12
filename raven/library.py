@@ -1,0 +1,246 @@
+import json
+import logging
+from dataclasses import asdict, dataclass, replace
+from math import isfinite
+from pathlib import Path
+from unicodedata import normalize
+from uuid import uuid4
+
+from PySide6.QtCore import QByteArray, QFileDevice, QIODevice, QObject, QSaveFile, Signal
+
+from .hotkey import HOTKEY_LABEL, shortcut_codes
+
+logger = logging.getLogger(__name__)
+DEFAULT_MAP_ID = "stillwater"
+LEGACY_MAP_ID = "ashwater"
+
+
+def search_key(text: str) -> str:
+    return " ".join(normalize("NFKC", text).casefold().split())
+
+
+@dataclass(frozen=True)
+class Card:
+    id: str
+    section: str
+    name: str
+    english_name: str
+    aliases: list[str]
+    summary: str
+    notes: str
+    wiki_page: str
+    wiki_revision: int
+    wiki_anchor: str = ""
+    wiki_image: str = ""
+
+    @property
+    def filter_sections(self) -> tuple[str, ...]:
+        if self.section == "塔罗牌":
+            return self.section, "消耗品"
+        if self.wiki_page.startswith("Weapons/"):
+            return self.section, "武器"
+        return (self.section,)
+
+    @property
+    def wiki_key(self) -> str:
+        return f"{self.wiki_page}#{self.wiki_anchor}" if self.wiki_anchor else self.wiki_page
+
+    def matches(self, query: str) -> bool:
+        category = "首领 Boss" if self.section == "首领" else " ".join(self.filter_sections)
+        title = search_key(" ".join((self.name, self.english_name, category, *self.aliases)))
+        return all(word in title for word in search_key(query).split())
+
+
+def load_cards() -> list[Card]:
+    folder = Path(__file__).with_name("data")
+    return [
+        Card(**entry)
+        for name in ("catalog.json", "arsenal.json")
+        for entry in json.loads((folder / name).read_text(encoding="utf-8"))
+    ]
+
+
+def write_json(path: Path, data: dict) -> None:
+    payload = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    file = QSaveFile(str(path))
+    if not file.open(QIODevice.OpenModeFlag.WriteOnly):
+        raise OSError(file.errorString())
+    if file.write(payload) != len(payload) or file.error() != QFileDevice.FileError.NoError:
+        raise OSError(file.errorString())
+    if not file.commit():
+        raise OSError(file.errorString())
+
+
+@dataclass(frozen=True)
+class MapPin:
+    id: str
+    name: str
+    x: float
+    y: float
+    map_id: str = LEGACY_MAP_ID
+
+    @classmethod
+    def from_json(cls, value: object):
+        if not isinstance(value, dict):
+            return None
+        pin_id, name = value.get("id"), value.get("name")
+        x, y = value.get("x"), value.get("y")
+        if not isinstance(pin_id, str) or not pin_id or not isinstance(name, str) or not name.strip():
+            return None
+        if not all(type(point) in (int, float) and abs(point) <= 100_000 and isfinite(point)
+                   for point in (x, y)):
+            return None
+        map_id = value.get("map_id", LEGACY_MAP_ID)
+        if not isinstance(map_id, str) or not map_id:
+            return None
+        return cls(pin_id, name.strip()[:48], x, y, map_id)
+
+
+class Preferences(QObject):
+    translation_changed = Signal(str)
+    option_changed = Signal(str)
+    favorites_changed = Signal()
+    pins_changed = Signal()
+    save_failed = Signal(str)
+
+    def __init__(self, path: Path):
+        super().__init__()
+        self.path = path
+        self.options = dict(topmost=True, show_on_start=False,
+                            auto_cache=True, hotkey=HOTKEY_LABEL, map_id=DEFAULT_MAP_ID)
+        self.favorites: set[str] = set()
+        self.windows: dict[str, str] = {}
+        self.pins: dict[str, MapPin] = {}
+        self.translations: dict[str, dict] = {}
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("Expected a settings object")
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError):
+            logger.warning("Could not read %s; using defaults", path, exc_info=True)
+            return
+
+        options = data.get("options")
+        if isinstance(options, dict):
+            for key, default in self.options.items():
+                value = options.get(key)
+                if type(value) is type(default):
+                    if key == "hotkey":
+                        try:
+                            shortcut_codes(value)
+                        except ValueError:
+                            continue
+                    self.options[key] = value
+        favorites = data.get("favorites")
+        if isinstance(favorites, list):
+            self.favorites.update(item for item in favorites if isinstance(item, str))
+        windows = data.get("windows")
+        if isinstance(windows, dict):
+            self.windows.update(
+                (name, value) for name, value in windows.items() if isinstance(value, str)
+            )
+        pins = data.get("pins")
+        if isinstance(pins, list):
+            for entry in pins:
+                pin = MapPin.from_json(entry)
+                if pin is not None:
+                    self.pins[pin.id] = pin
+        translations = data.get("translations")
+        if isinstance(translations, dict):
+            for card_id, entry in translations.items():
+                if not isinstance(entry, dict):
+                    continue
+                summary, notes, revision = (entry.get(key) for key in ("summary", "notes", "wiki_revision"))
+                if self.valid_translation(summary, notes, revision):
+                    self.translations[card_id] = dict(summary=summary, notes=notes, wiki_revision=revision)
+
+    @staticmethod
+    def valid_translation(summary, notes, revision) -> bool:
+        return (isinstance(summary, str) and bool(summary.strip()) and isinstance(notes, str)
+                and type(revision) is int and revision > 0)
+
+    def translated_card(self, card: Card) -> Card:
+        changes = self.translations.get(card.id)
+        return replace(card, **changes) if changes else card
+
+    def save_translation(self, card: Card, summary: str, notes: str, revision: int) -> bool:
+        if not self.valid_translation(summary, notes, revision):
+            return False
+        return self.merge_translations({
+            card.id: dict(summary=summary.strip(), notes=notes.strip(), wiki_revision=revision)
+        })
+
+    def merge_translations(self, entries: dict[str, dict]) -> bool:
+        changed = {key: value for key, value in entries.items() if self.translations.get(key) != value}
+        if not changed:
+            return True
+        previous = self.translations
+        self.translations = {**previous, **changed}
+        if not self.save():
+            self.translations = previous
+            return False
+        for card_id in changed:
+            self.translation_changed.emit(card_id)
+        return True
+
+    def set_option(self, key, value) -> bool:
+        previous = self.options[key]
+        self.options[key] = value
+        if not self.save():
+            self.options[key] = previous
+            return False
+        self.option_changed.emit(key)
+        return True
+
+    def add_pin(self, name: str, x: float, y: float, map_id: str = LEGACY_MAP_ID) -> None:
+        pin = MapPin(uuid4().hex, name, x, y, map_id)
+        self.replace_pins({**self.pins, pin.id: pin})
+
+    def rename_pin(self, pin_id: str, name: str) -> None:
+        pin = self.pins[pin_id]
+        self.replace_pins({**self.pins, pin_id: replace(pin, name=name)})
+
+    def remove_pin(self, pin_id: str) -> None:
+        pins = self.pins.copy()
+        del pins[pin_id]
+        self.replace_pins(pins)
+
+    def replace_pins(self, pins: dict[str, MapPin]) -> None:
+        previous = self.pins
+        self.pins = pins
+        if self.save():
+            self.pins_changed.emit()
+        else:
+            self.pins = previous
+
+    def toggle_favorite(self, card_id: str) -> None:
+        if card_id in self.favorites:
+            self.favorites.remove(card_id)
+        else:
+            self.favorites.add(card_id)
+        self.favorites_changed.emit()
+        self.save()
+
+    def geometry(self, name: str) -> QByteArray:
+        return QByteArray.fromBase64(self.windows.get(name, "").encode("utf-8"))
+
+    def remember_window(self, name: str, geometry: QByteArray) -> None:
+        self.windows[name] = bytes(geometry.toBase64()).decode("ascii")
+
+    def save(self) -> bool:
+        try:
+            write_json(self.path, {
+                "favorites": sorted(self.favorites),
+                "options": self.options,
+                "windows": self.windows,
+                "pins": [asdict(pin) for pin in self.pins.values()],
+                "translations": self.translations,
+            })
+        except OSError as error:
+            logger.error("Could not save %s: %s", self.path, error)
+            self.save_failed.emit("本地设置保存失败，请检查用户数据目录的写入权限。")
+            return False
+        return True

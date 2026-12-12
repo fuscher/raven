@@ -1,0 +1,2658 @@
+[
+  {
+    "id": "butcher",
+    "section": "首领",
+    "name": "屠夫",
+    "english_name": "Butcher",
+    "aliases": [
+      "屠戶",
+      "屠户",
+      "The",
+      "Butcher"
+    ],
+    "summary": "免疫火焰伤害。窒息烟雾可灭火，遇火会立即复燃。",
+    "notes": "猪头人形的悬赏目标，火焰能点燃猎人和巢穴。生命值降至约 25% 时，屠夫进入第三次狂暴，头部会掉落在巢穴内。",
+    "wiki_page": "Targets/Butcher",
+    "wiki_revision": 9386
+  },
+  {
+    "id": "assassin",
+    "section": "首领",
+    "name": "刺客",
+    "english_name": "Assassin",
+    "aliases": [
+      "虫子"
+    ],
+    "summary": "能化作虫群沿墙移动，狂暴时会制造分身。",
+    "notes": "远距离攻击可引发严重流血。分身出现后，场内会同时出现多个形似本体的人影。",
+    "wiki_page": "Targets/Assassin",
+    "wiki_revision": 9385
+  },
+  {
+    "id": "bloodskin",
+    "section": "首领",
+    "name": "血皮",
+    "english_name": "Bloodskin",
+    "aliases": [
+      "血肤"
+    ],
+    "summary": "战斗过半时褪去重甲，开始借助血井移动。",
+    "notes": "前半段行动缓慢，以拳击和跳跃为主。后半段可在巢穴各处的血井之间穿梭，也能远距离抛洒鲜血。",
+    "wiki_page": "Targets/Bloodskin",
+    "wiki_revision": 17479
+  },
+  {
+    "id": "scrapbeak",
+    "section": "首领",
+    "name": "废料喙",
+    "english_name": "Scrapbeak",
+    "aliases": [
+      "鸟人",
+      "废料鸟"
+    ],
+    "summary": "巢穴周围的补给大都被它收进了背包。",
+    "notes": "每次狂暴时随机掉落三件物品，其中可能有补给或特质。",
+    "wiki_page": "Targets/Scrapbeak",
+    "wiki_revision": 10703
+  },
+  {
+    "id": "spider",
+    "section": "首领",
+    "name": "蜘蛛",
+    "english_name": "Spider",
+    "aliases": [],
+    "summary": "能沿墙和天花板爬行，扑击会把猎人撞倒。",
+    "notes": "攻击带毒，自身免疫毒素伤害。长腿与快速变向是它在室内的明显特征。",
+    "wiki_page": "Targets/Spider",
+    "wiki_revision": 14028
+  },
+  {
+    "id": "hellborn",
+    "section": "野外目标",
+    "name": "地狱火",
+    "english_name": "Hellborn",
+    "aliases": [
+      "火男"
+    ],
+    "summary": "出没在据点外的巨型自焚者，能连续抛出火球。",
+    "notes": "火焰会迅速烧毁生命条。击败后会掉落随机燃尽特质。",
+    "wiki_page": "Targets/Hellborn",
+    "wiki_revision": 15300
+  },
+  {
+    "id": "rotjaw",
+    "section": "野外目标",
+    "name": "腐颚",
+    "english_name": "Rotjaw",
+    "aliases": [
+      "鳄鱼"
+    ],
+    "summary": "栖息在水边的巨鳄，留下的电流会耗尽耐力。",
+    "notes": "活动地点位于据点之外，可能出现在地图上多个预设水域之一。",
+    "wiki_page": "Targets/Rotjaw",
+    "wiki_revision": 9857
+  },
+  {
+    "id": "grunt",
+    "section": "怪物",
+    "name": "行尸",
+    "english_name": "Grunt",
+    "aliases": [
+      "僵尸"
+    ],
+    "summary": "最常见的普通怪物。",
+    "notes": "部分行尸会在移动中冲入火场。Wiki 列出的基础击败奖励为 20 经验。",
+    "wiki_page": "Monsters/Grunt",
+    "wiki_revision": 16554
+  },
+  {
+    "id": "armored",
+    "section": "怪物",
+    "name": "装甲怪",
+    "english_name": "Armored",
+    "aliases": [
+      "铁皮"
+    ],
+    "summary": "蜂巢状的硬壳覆盖全身，耐受伤害的能力较强。",
+    "notes": "常见于据点周围。早期称为 Armored Grunt。",
+    "wiki_page": "Monsters/Armored",
+    "wiki_revision": 13857
+  },
+  {
+    "id": "brute",
+    "section": "怪物",
+    "name": "蛮兽",
+    "english_name": "Brute",
+    "aliases": [
+      "熊"
+    ],
+    "summary": "林地中游荡的单头熊形怪物。",
+    "notes": "一场任务中最多出现四只。与活动怪物死亡之熊相比，最容易辨认的区别是头的数量。",
+    "wiki_page": "Monsters/Brute",
+    "wiki_revision": 14814
+  },
+  {
+    "id": "firebreather",
+    "section": "怪物",
+    "name": "喷火者",
+    "english_name": "Firebreather",
+    "aliases": [],
+    "summary": "胸口发光，呼吸声像急促的喘气。",
+    "notes": "各地都有可能遇到。外形与行尸相似，可以结合声音和胸口的亮光辨认。",
+    "wiki_page": "Monsters/Firebreather",
+    "wiki_revision": 14784
+  },
+  {
+    "id": "hive",
+    "section": "怪物",
+    "name": "蜂巢女",
+    "english_name": "Hive",
+    "aliases": [
+      "蜂女"
+    ],
+    "summary": "放出追踪猎人的毒蜂群。",
+    "notes": "本体移动缓慢，尖叫声能传到较远处，其他猎人也能听见。",
+    "wiki_page": "Monsters/Hive",
+    "wiki_revision": 13859
+  },
+  {
+    "id": "immolator",
+    "section": "怪物",
+    "name": "自焚者",
+    "english_name": "Immolator",
+    "aliases": [
+      "火人"
+    ],
+    "summary": "被激怒后会快速追赶猎人的火焰人形怪物。",
+    "notes": "平时的快速挥击造成普通伤害，受到穿刺或切割伤害时会起火。",
+    "wiki_page": "Monsters/Immolator",
+    "wiki_revision": 13860
+  },
+  {
+    "id": "meathead",
+    "section": "怪物",
+    "name": "肉瘤怪",
+    "english_name": "Meathead",
+    "aliases": [
+      "肉山"
+    ],
+    "summary": "视力极弱，却能感知中毒的猎人。",
+    "notes": "经常带着水蛭在据点附近游荡。水蛭会爬向附近猎人，叮咬可导致中毒。",
+    "wiki_page": "Monsters/Meathead",
+    "wiki_revision": 14301
+  },
+  {
+    "id": "hellhound",
+    "section": "怪物",
+    "name": "地狱犬",
+    "english_name": "Hellhound",
+    "aliases": [
+      "狗"
+    ],
+    "summary": "通常两只或四只成群，撕咬会造成严重流血。",
+    "notes": "移动速度快，接近猎人后常伴随跳跃动作。",
+    "wiki_page": "Monsters/Hellhound",
+    "wiki_revision": 13862
+  },
+  {
+    "id": "water-devil",
+    "section": "怪物",
+    "name": "水魔",
+    "english_name": "Water Devil",
+    "aliases": [
+      "水鬼"
+    ],
+    "summary": "成群聚集在河流和湖泊中，水面可见环状波纹。",
+    "notes": "有猎人靠近时水面会冒泡，若继续停留在水中就会受到攻击。",
+    "wiki_page": "Monsters/Water Devil",
+    "wiki_revision": 13863
+  },
+  {
+    "id": "weaver",
+    "section": "怪物",
+    "name": "织网者",
+    "english_name": "Weaver",
+    "aliases": [
+      "小蜘蛛"
+    ],
+    "summary": "活动期间成群出没的小型蛛形怪物。",
+    "notes": "常藏在巢穴或被占据的据点里。触发后破卵而出，跳向附近的猎人。",
+    "wiki_page": "Monsters/Weaver",
+    "wiki_revision": 17353
+  },
+  {
+    "id": "ursa-mortis",
+    "section": "怪物",
+    "name": "死亡之熊",
+    "english_name": "Ursa Mortis",
+    "aliases": [
+      "双头熊"
+    ],
+    "summary": "长着两个头、四条手臂的活动怪物。",
+    "notes": "通常在马戏团及周边出现，受到惊扰后也可能离开马戏团。",
+    "wiki_page": "Monsters/Ursa Mortis",
+    "wiki_revision": 14811
+  },
+  {
+    "id": "stillwater-bayou",
+    "section": "地图",
+    "name": "静水河湾",
+    "english_name": "Stillwater Bayou",
+    "aliases": [
+      "静水湾"
+    ],
+    "summary": "游戏首张地图，部分据点有多个潜在巢穴。",
+    "notes": "2018 年 2 月随抢先体验开放，1896 更新后于 2024 年 9 月回归。",
+    "wiki_page": "Maps/Stillwater Bayou",
+    "wiki_revision": 9797
+  },
+  {
+    "id": "lawson-delta",
+    "section": "地图",
+    "name": "劳森三角洲",
+    "english_name": "Lawson Delta",
+    "aliases": [
+      "劳森"
+    ],
+    "summary": "第二张地图，部分据点内有多处可能的首领巢穴。",
+    "notes": "2018 年 11 月首次开放，2024 年 12 月随 2.2 版本回归。",
+    "wiki_page": "Maps/Lawson Delta",
+    "wiki_revision": 9845
+  },
+  {
+    "id": "desalle",
+    "section": "地图",
+    "name": "德萨尔",
+    "english_name": "DeSalle",
+    "aliases": [
+      "德萨勒"
+    ],
+    "summary": "以秋季小镇和周边产业区为特色。",
+    "notes": "第三张地图，2021 年 7 月推出。可见矿井、煤业设施、养殖场和渔场。",
+    "wiki_page": "Maps/DeSalle",
+    "wiki_revision": 8974
+  },
+  {
+    "id": "mammon's-gulch",
+    "section": "地图",
+    "name": "玛门峡谷",
+    "english_name": "Mammon's Gulch",
+    "aliases": [
+      "猛犸峡谷"
+    ],
+    "summary": "科罗拉多的岩石峡谷，地下有大范围矿道。",
+    "notes": "随 1896 更新于 2024 年 8 月推出。地表分布着矿工村、木材加工区和油田。",
+    "wiki_page": "Maps/Mammon's Gulch",
+    "wiki_revision": 12034
+  },
+  {
+    "id": "bounty-hunt",
+    "section": "游戏模式",
+    "name": "赏金猎杀",
+    "english_name": "Bounty Hunt",
+    "aliases": [
+      "赏金狩猎"
+    ],
+    "summary": "单人、双人或三人进入地图，追踪悬赏目标并撤离。",
+    "notes": "出发前选择猎人和配置。地图与时段随机，任务中可能有一个或两个首领目标。",
+    "wiki_page": "Game Modes/Bounty Hunt",
+    "wiki_revision": 15870
+  },
+  {
+    "id": "bounty-clash",
+    "section": "游戏模式",
+    "name": "赏金冲突",
+    "english_name": "Bounty Clash",
+    "aliases": [
+      "赏金乱斗"
+    ],
+    "summary": "围绕单个随机据点展开的快节奏悬赏模式。",
+    "notes": "最多四支队伍、合计十二名猎人参赛。各队在同一据点周围出生。",
+    "wiki_page": "Game Modes/Bounty Clash",
+    "wiki_revision": 16741
+  },
+  {
+    "id": "soul-survivor",
+    "section": "游戏模式",
+    "name": "灵魂幸存者",
+    "english_name": "Soul Survivor",
+    "aliases": [
+      "快速游戏",
+      "Quick",
+      "Play"
+    ],
+    "summary": "单人模式。寻找裂隙，激活泉源，最终仅一人生还。",
+    "notes": "从免费猎人中选择角色，局内搜集物资。每局最多有十一名对手。",
+    "wiki_page": "Game Modes/Soul Survivor",
+    "wiki_revision": 13482
+  },
+  {
+    "id": "tutorial",
+    "section": "游戏模式",
+    "name": "新手教程",
+    "english_name": "Tutorial",
+    "aliases": [],
+    "summary": "通过缩小版的赏金任务熟悉操作和敌人。",
+    "notes": "教程里不会出现敌对玩家。首次完成可获得猎币和经验等奖励。",
+    "wiki_page": "Game Modes/Tutorial",
+    "wiki_revision": 11781
+  },
+  {
+    "id": "shooting-range",
+    "section": "游戏模式",
+    "name": "训练场",
+    "english_name": "Shooting Range",
+    "aliases": [
+      "靶场"
+    ],
+    "summary": "可单独或与好友进入的练习场地。",
+    "notes": "位于劳森三角洲的卡米克堡周边，场内设有固定假人和移动的模拟猎人。",
+    "wiki_page": "Game Modes/Shooting Range",
+    "wiki_revision": 17495
+  },
+  {
+    "id": "assailant",
+    "section": "猎人特质",
+    "name": "强袭者",
+    "english_name": "Assailant",
+    "aliases": [
+      "袭击者"
+    ],
+    "summary": "提高投掷飞刀和飞斧作为游戏内近战装备时的效果。",
+    "notes": "常规特质 · 进攻类。\n这项特质也承接了旧版「战斧」可投掷场景近战道具的效果。",
+    "wiki_page": "Traits/Assailant",
+    "wiki_revision": 15464
+  },
+  {
+    "id": "berserker",
+    "section": "猎人特质",
+    "name": "狂战士",
+    "english_name": "Berserker",
+    "aliases": [],
+    "summary": "近战攻击的伤害翻倍。",
+    "notes": "稀有特质 · 进攻类。",
+    "wiki_page": "Traits/Berserker",
+    "wiki_revision": 17501
+  },
+  {
+    "id": "bolt-thrower",
+    "section": "猎人特质",
+    "name": "弩箭手",
+    "english_name": "Bolt Thrower",
+    "aliases": [
+      "弩手"
+    ],
+    "summary": "缩短弩、炸弹发射器和爆炸长矛的装填时间。",
+    "notes": "常规特质 · 进攻类。",
+    "wiki_page": "Traits/Bolt Thrower",
+    "wiki_revision": 15465
+  },
+  {
+    "id": "crack-shot",
+    "section": "猎人特质",
+    "name": "神射手",
+    "english_name": "Crack Shot",
+    "aliases": [],
+    "summary": "减轻装备在游戏画面中的晃动，并提高步枪和带枪托手枪的机瞄放大倍率。",
+    "notes": "稀有特质 · 进攻类。\n霰弹枪和锯短型号不受此效果影响。",
+    "wiki_page": "Traits/Crack Shot",
+    "wiki_revision": 17502
+  },
+  {
+    "id": "fanning",
+    "section": "猎人特质",
+    "name": "扇射",
+    "english_name": "Fanning",
+    "aliases": [
+      "速射"
+    ],
+    "summary": "提高单动手枪的射速。",
+    "notes": "常规特质 · 进攻类。\n适用于单手和双手持用的单动手枪。",
+    "wiki_page": "Traits/Fanning",
+    "wiki_revision": 15466
+  },
+  {
+    "id": "fast-fingers",
+    "section": "猎人特质",
+    "name": "快手",
+    "english_name": "Fast Fingers",
+    "aliases": [
+      "快指"
+    ],
+    "summary": "让游戏内符合条件的单发步枪装填更快。",
+    "notes": "常规特质 · 进攻类。\n不适用于这些步枪的手枪型号。",
+    "wiki_page": "Traits/Fast Fingers",
+    "wiki_revision": 15644
+  },
+  {
+    "id": "hundred-hands",
+    "section": "猎人特质",
+    "name": "百手",
+    "english_name": "Hundred Hands",
+    "aliases": [],
+    "summary": "猎弓拉满时伤害提高，瞄准晃动减轻。",
+    "notes": "常规特质 · 进攻类。\n游戏内还允许用箭执行近战动作。",
+    "wiki_page": "Traits/Hundred Hands",
+    "wiki_revision": 15468
+  },
+  {
+    "id": "iron-eye",
+    "section": "猎人特质",
+    "name": "铁眼",
+    "english_name": "Iron Eye",
+    "aliases": [
+      "机瞄专家"
+    ],
+    "summary": "使用栓动、杠杆或泵动武器时，射击间隙可以保持机瞄视角。",
+    "notes": "常规特质 · 进攻类。\n旧版三项分立的机瞄特质已合并到这里。",
+    "wiki_page": "Traits/Iron Eye",
+    "wiki_revision": 15591
+  },
+  {
+    "id": "levering",
+    "section": "猎人特质",
+    "name": "杠杆速射",
+    "english_name": "Levering",
+    "aliases": [
+      "杠杆手"
+    ],
+    "summary": "提高杠杆式武器在腰射状态下的射速。",
+    "notes": "常规特质 · 进攻类。\n腰射指游戏内第一阶段瞄准。",
+    "wiki_page": "Traits/Levering",
+    "wiki_revision": 15592
+  },
+  {
+    "id": "martialist",
+    "section": "猎人特质",
+    "name": "武术家",
+    "english_name": "Martialist",
+    "aliases": [
+      "武士"
+    ],
+    "summary": "为武士刀增加收鞘功能，下一次从鞘中出手时造成额外伤害。",
+    "notes": "常规特质 · 进攻类。\n每次收鞘后的加成只作用于一次攻击。",
+    "wiki_page": "Traits/Martialist",
+    "wiki_revision": 15602
+  },
+  {
+    "id": "pitcher",
+    "section": "猎人特质",
+    "name": "投手",
+    "english_name": "Pitcher",
+    "aliases": [],
+    "summary": "提高带有投掷辅助线的物品的投掷距离。",
+    "notes": "常规特质 · 进攻类。",
+    "wiki_page": "Traits/Pitcher",
+    "wiki_revision": 15603
+  },
+  {
+    "id": "scopesmith",
+    "section": "猎人特质",
+    "name": "瞄镜专家",
+    "english_name": "Scopesmith",
+    "aliases": [
+      "瞄准镜专家"
+    ],
+    "summary": "使用带瞄镜的武器时，射击后可以维持瞄镜视角。",
+    "notes": "常规特质 · 进攻类。\n旧版短镜、中镜和长镜三项特质已合并到这里。",
+    "wiki_page": "Traits/Scopesmith",
+    "wiki_revision": 15604
+  },
+  {
+    "id": "steady-aim",
+    "section": "猎人特质",
+    "name": "稳定瞄准",
+    "english_name": "Steady Aim",
+    "aliases": [
+      "稳瞄"
+    ],
+    "summary": "通过瞄镜或孔径瞄具持续瞄准时，游戏画面中的晃动会逐渐减轻。",
+    "notes": "常规特质 · 进攻类。",
+    "wiki_page": "Traits/Steady Aim",
+    "wiki_revision": 15697
+  },
+  {
+    "id": "adrenaline",
+    "section": "猎人特质",
+    "name": "肾上腺素",
+    "english_name": "Adrenaline",
+    "aliases": [],
+    "summary": "生命降至危险水平时获得少量耐力。",
+    "notes": "常规特质 · 防御类。",
+    "wiki_page": "Traits/Adrenaline",
+    "wiki_revision": 15618
+  },
+  {
+    "id": "bloodless",
+    "section": "猎人特质",
+    "name": "止血",
+    "english_name": "Bloodless",
+    "aliases": [
+      "无血"
+    ],
+    "summary": "轻度流血不会进一步恶化为中度或重度。",
+    "notes": "常规特质 · 防御类。\n已经处于流血状态时依然需要处理。",
+    "wiki_page": "Traits/Bloodless",
+    "wiki_revision": 15607
+  },
+  {
+    "id": "bulwark",
+    "section": "猎人特质",
+    "name": "堡垒",
+    "english_name": "Bulwark",
+    "aliases": [
+      "壁垒"
+    ],
+    "summary": "爆炸伤害降低 50%。",
+    "notes": "常规特质 · 防御类。\n显著缩短被闪光弹完全致盲的时间。",
+    "wiki_page": "Traits/Bulwark",
+    "wiki_revision": 15608
+  },
+  {
+    "id": "bruiser",
+    "section": "猎人特质",
+    "name": "斗士",
+    "english_name": "Bruiser",
+    "aliases": [
+      "格斗家"
+    ],
+    "summary": "降低近战动作的耐力消耗，减轻受伤时的硬直。",
+    "notes": "稀有特质 · 防御类。",
+    "wiki_page": "Traits/Bruiser",
+    "wiki_revision": 17497
+  },
+  {
+    "id": "dauntless",
+    "section": "猎人特质",
+    "name": "无畏",
+    "english_name": "Dauntless",
+    "aliases": [],
+    "summary": "可以在游戏中与已投出的爆炸物互动并将其解除。",
+    "notes": "常规特质 · 防御类。",
+    "wiki_page": "Traits/Dauntless",
+    "wiki_revision": 15609
+  },
+  {
+    "id": "doctor",
+    "section": "猎人特质",
+    "name": "医生",
+    "english_name": "Doctor",
+    "aliases": [],
+    "summary": "急救包恢复的生命值翻倍。",
+    "notes": "常规特质 · 防御类。\n效果针对急救包。",
+    "wiki_page": "Traits/Doctor",
+    "wiki_revision": 15610
+  },
+  {
+    "id": "hornskin",
+    "section": "猎人特质",
+    "name": "硬皮",
+    "english_name": "Hornskin",
+    "aliases": [
+      "角质皮肤"
+    ],
+    "summary": "受到的钝击伤害降低 25%。",
+    "notes": "常规特质 · 防御类。",
+    "wiki_page": "Traits/Hornskin",
+    "wiki_revision": 15611
+  },
+  {
+    "id": "mithridatist",
+    "section": "猎人特质",
+    "name": "耐毒",
+    "english_name": "Mithridatist",
+    "aliases": [
+      "抗毒"
+    ],
+    "summary": "显著缩短猎人从中毒状态恢复所需的时间。",
+    "notes": "常规特质 · 防御类。",
+    "wiki_page": "Traits/Mithridatist",
+    "wiki_revision": 16392
+  },
+  {
+    "id": "physician",
+    "section": "猎人特质",
+    "name": "医师",
+    "english_name": "Physician",
+    "aliases": [
+      "快包扎"
+    ],
+    "summary": "缩短包扎所需时间。",
+    "notes": "常规特质 · 防御类。\n效果只针对急救包。",
+    "wiki_page": "Traits/Physician",
+    "wiki_revision": 15613
+  },
+  {
+    "id": "salveskin",
+    "section": "猎人特质",
+    "name": "药膏皮肤",
+    "english_name": "Salveskin",
+    "aliases": [
+      "防火皮肤"
+    ],
+    "summary": "存活时减少火焰伤害，并阻止燃烧状态升级。",
+    "notes": "常规特质 · 防御类。\n也可避免首次被燃烧弹药击中时立即起火。",
+    "wiki_page": "Traits/Salveskin",
+    "wiki_revision": 15614
+  },
+  {
+    "id": "vigor",
+    "section": "猎人特质",
+    "name": "活力",
+    "english_name": "Vigor",
+    "aliases": [],
+    "summary": "使用黑暗视域时，生命与耐力恢复速度翻倍。",
+    "notes": "常规特质 · 防御类。",
+    "wiki_page": "Traits/Vigor",
+    "wiki_revision": 15615
+  },
+  {
+    "id": "gator-legs",
+    "section": "猎人特质",
+    "name": "鳄鱼腿",
+    "english_name": "Gator Legs",
+    "aliases": [
+      "鳄足"
+    ],
+    "summary": "在深水中行走和冲刺更快。",
+    "notes": "常规特质 · 移动类。\n蹲伏涉水时也更安静。",
+    "wiki_page": "Traits/Gator Legs",
+    "wiki_revision": 15619
+  },
+  {
+    "id": "greyhound",
+    "section": "猎人特质",
+    "name": "灰狗",
+    "english_name": "Greyhound",
+    "aliases": [
+      "灵缇"
+    ],
+    "summary": "延长全速冲刺时间。",
+    "notes": "常规特质 · 移动类。\nWiki 记录的全速冲刺时间约从 34 秒延长至 67 秒。",
+    "wiki_page": "Traits/Greyhound",
+    "wiki_revision": 15620
+  },
+  {
+    "id": "kiteskin",
+    "section": "猎人特质",
+    "name": "轻身",
+    "english_name": "Kiteskin",
+    "aliases": [
+      "风筝皮肤"
+    ],
+    "summary": "大幅降低坠落伤害。",
+    "notes": "常规特质 · 移动类。\n同时装备催化剂时，坠落不会使猎人死亡。",
+    "wiki_page": "Traits/Kiteskin",
+    "wiki_revision": 15704
+  },
+  {
+    "id": "lightfoot",
+    "section": "猎人特质",
+    "name": "轻足",
+    "english_name": "Lightfoot",
+    "aliases": [
+      "轻手轻脚"
+    ],
+    "summary": "翻越、落地与爬梯时保持安静，经过部分环境噪声陷阱时声音也会更轻。",
+    "notes": "常规特质 · 移动类。\n同时装备催化剂时，猎人不会踩断树枝。",
+    "wiki_page": "Traits/Lightfoot",
+    "wiki_revision": 16598
+  },
+  {
+    "id": "shadow-leap",
+    "section": "猎人特质",
+    "name": "暗影跳跃",
+    "english_name": "Shadow Leap",
+    "aliases": [
+      "影跃"
+    ],
+    "summary": "在黑暗视域中引导 50 米内符合条件的怪物，瞬移到其位置并将它消灭。",
+    "notes": "稀有特质 · 移动类。\n通常不适用于首领、野外目标、水魔、织网者、肉瘤怪、蛮兽和死亡之熊。催化剂会将肉瘤怪、蛮兽和死亡之熊加入可选范围。",
+    "wiki_page": "Traits/Shadow Leap",
+    "wiki_revision": 17503
+  },
+  {
+    "id": "surefoot",
+    "section": "猎人特质",
+    "name": "稳步",
+    "english_name": "Surefoot",
+    "aliases": [
+      "稳足"
+    ],
+    "summary": "手持已准备投掷的道具、急救包或注射剂时仍可冲刺。",
+    "notes": "常规特质 · 移动类。",
+    "wiki_page": "Traits/Surefoot",
+    "wiki_revision": 15624
+  },
+  {
+    "id": "ambidextrous",
+    "section": "猎人特质",
+    "name": "左右开弓",
+    "english_name": "Ambidextrous",
+    "aliases": [
+      "双巧手"
+    ],
+    "summary": "加快成对装备的手枪在游戏中的装填。",
+    "notes": "常规特质 · 辅助类。\n成对的半自动手枪还可使用相应的专用装填动作。",
+    "wiki_page": "Traits/Ambidextrous",
+    "wiki_revision": 15632
+  },
+  {
+    "id": "beastface",
+    "section": "猎人特质",
+    "name": "兽面",
+    "english_name": "Beastface",
+    "aliases": [
+      "兽脸"
+    ],
+    "summary": "缩小动物察觉猎人的范围。",
+    "notes": "常规特质 · 辅助类。\n对地狱犬等怪物无效。催化剂可让动物完全无视猎人。",
+    "wiki_page": "Traits/Beastface",
+    "wiki_revision": 16577
+  },
+  {
+    "id": "blademancer",
+    "section": "猎人特质",
+    "name": "御刃",
+    "english_name": "Blademancer",
+    "aliases": [
+      "控刃者"
+    ],
+    "summary": "使用黑暗视域时，正前方 100 米内可回收的弹药会自动回到物品栏。",
+    "notes": "稀有特质 · 辅助类。",
+    "wiki_page": "Traits/Blademancer",
+    "wiki_revision": 17504
+  },
+  {
+    "id": "blade-seer",
+    "section": "猎人特质",
+    "name": "刃视",
+    "english_name": "Blade Seer",
+    "aliases": [
+      "寻刃者"
+    ],
+    "summary": "在黑暗视域中，将可回收的弩矢、箭、鱼叉和投掷道具高亮到 75 米。",
+    "notes": "常规特质 · 辅助类。\n也适用于甲虫视角。此特质负责标记，自动回收属于「御刃」。",
+    "wiki_page": "Traits/Blade Seer",
+    "wiki_revision": 15634
+  },
+  {
+    "id": "blast-sense",
+    "section": "猎人特质",
+    "name": "爆响感知",
+    "english_name": "Blast Sense",
+    "aliases": [
+      "爆破感知"
+    ],
+    "summary": "使用黑暗视域时，可感知 200 米内的枪声、爆炸等巨响。",
+    "notes": "常规特质 · 辅助类。\n装有消音装置并使用亚音速弹药时发出的枪声不显示。",
+    "wiki_page": "Traits/Blast Sense",
+    "wiki_revision": 15635
+  },
+  {
+    "id": "bulletgrubber",
+    "section": "猎人特质",
+    "name": "惜弹",
+    "english_name": "Bulletgrubber",
+    "aliases": [
+      "子弹回收"
+    ],
+    "summary": "游戏内进行部分装填时可以回收原本会退出的未击发弹药。",
+    "notes": "常规特质 · 辅助类。",
+    "wiki_page": "Traits/Bulletgrubber",
+    "wiki_revision": 17020
+  },
+  {
+    "id": "catalyst",
+    "section": "猎人特质",
+    "name": "催化剂",
+    "english_name": "Catalyst",
+    "aliases": [],
+    "summary": "为已经装备的指定特质解锁额外效果。",
+    "notes": "稀有特质 · 辅助类。\n适用于兽面、轻身、警觉、痛觉感知、边疆人、轻足、秃鹫和暗影跳跃。部分组合另有单人条件。",
+    "wiki_page": "Traits/Catalyst",
+    "wiki_revision": 17505
+  },
+  {
+    "id": "chupacabra",
+    "section": "猎人特质",
+    "name": "卓柏卡布拉",
+    "english_name": "Chupacabra",
+    "aliases": [
+      "吸血怪"
+    ],
+    "summary": "与活马、牛或动物笼互动可恢复一格生命上限。",
+    "notes": "燃尽特质 · 辅助类。",
+    "wiki_page": "Traits/Chupacabra",
+    "wiki_revision": 17498
+  },
+  {
+    "id": "communion",
+    "section": "猎人特质",
+    "name": "共济",
+    "english_name": "Communion",
+    "aliases": [
+      "共融"
+    ],
+    "summary": "在黑暗视域中临时降低自己 15 点生命上限，为 25 米内的一名队友回复 75 点生命并解除负面状态。",
+    "notes": "稀有特质 · 辅助类。",
+    "wiki_page": "Traits/Communion",
+    "wiki_revision": 17499
+  },
+  {
+    "id": "conduit",
+    "section": "猎人特质",
+    "name": "导管",
+    "english_name": "Conduit",
+    "aliases": [
+      "传导"
+    ],
+    "summary": "队伍调查线索或关闭裂隙时获得生命与耐力增益。",
+    "notes": "常规特质 · 辅助类。\n单人调查线索时效果翻倍。",
+    "wiki_page": "Traits/Conduit",
+    "wiki_revision": 15706
+  },
+  {
+    "id": "corpse-seer",
+    "section": "猎人特质",
+    "name": "尸视",
+    "english_name": "Corpse Seer",
+    "aliases": [
+      "观尸者"
+    ],
+    "summary": "搜刮倒地的猎人时获得强化黑暗视域。",
+    "notes": "稀有特质 · 辅助类。",
+    "wiki_page": "Traits/Corpse Seer",
+    "wiki_revision": 16597
+  },
+  {
+    "id": "death-cheat",
+    "section": "猎人特质",
+    "name": "死里逃生",
+    "english_name": "Death Cheat",
+    "aliases": [
+      "免死"
+    ],
+    "summary": "撤离失败时保留猎人。",
+    "notes": "燃尽、稀有特质 · 辅助类。\n仍会失去装备和已经损失的生命格。",
+    "wiki_page": "Traits/Death Cheat",
+    "wiki_revision": 16845
+  },
+  {
+    "id": "decoy-supply",
+    "section": "猎人特质",
+    "name": "诱饵补给",
+    "english_name": "Decoy Supply",
+    "aliases": [],
+    "summary": "从弹药箱补充各类诱饵。",
+    "notes": "常规特质 · 辅助类。",
+    "wiki_page": "Traits/Decoy Supply",
+    "wiki_revision": 15642
+  },
+  {
+    "id": "determination",
+    "section": "猎人特质",
+    "name": "坚定",
+    "english_name": "Determination",
+    "aliases": [
+      "决心"
+    ],
+    "summary": "耐力更早开始恢复。",
+    "notes": "常规特质 · 辅助类。",
+    "wiki_page": "Traits/Determination",
+    "wiki_revision": 15643
+  },
+  {
+    "id": "frontiersman",
+    "section": "猎人特质",
+    "name": "边疆人",
+    "english_name": "Frontiersman",
+    "aliases": [
+      "拓荒者"
+    ],
+    "summary": "每种工具多一次使用机会。",
+    "notes": "常规特质 · 辅助类。\n单人且同时装备催化剂时，改为多两次。",
+    "wiki_page": "Traits/Frontiersman",
+    "wiki_revision": 15707
+  },
+  {
+    "id": "ghoul",
+    "section": "猎人特质",
+    "name": "食尸鬼",
+    "english_name": "Ghoul",
+    "aliases": [],
+    "summary": "消灭怪物时恢复少量生命。",
+    "notes": "常规特质 · 辅助类。",
+    "wiki_page": "Traits/Ghoul",
+    "wiki_revision": 15647
+  },
+  {
+    "id": "magpie",
+    "section": "猎人特质",
+    "name": "喜鹊",
+    "english_name": "Magpie",
+    "aliases": [],
+    "summary": "拾取赏金代币时，获得短时解毒、耐力和生命再生效果。",
+    "notes": "常规特质 · 辅助类。\n单人时强化黑暗视域的容量及各来源补充量翻倍。",
+    "wiki_page": "Traits/Magpie",
+    "wiki_revision": 15708
+  },
+  {
+    "id": "necromancer",
+    "section": "猎人特质",
+    "name": "死灵法师",
+    "english_name": "Necromancer",
+    "aliases": [
+      "死灵"
+    ],
+    "summary": "在黑暗视域中远程救起 25 米内倒地的队友。",
+    "notes": "燃尽特质 · 辅助类。\n燃尽特质。单人倒地可在等待 5 秒后自救，自救触发完全恢复。",
+    "wiki_page": "Traits/Necromancer",
+    "wiki_revision": 17506
+  },
+  {
+    "id": "packmule",
+    "section": "猎人特质",
+    "name": "驮马",
+    "english_name": "Packmule",
+    "aliases": [
+      "骡子"
+    ],
+    "summary": "搜刮猎人或打开工具箱时，若有可补充物品，会额外获得一件。",
+    "notes": "常规特质 · 辅助类。\n额外物品为工具或消耗品；马鞍包不享受该效果。",
+    "wiki_page": "Traits/Packmule",
+    "wiki_revision": 15651
+  },
+  {
+    "id": "pain-sense",
+    "section": "猎人特质",
+    "name": "痛觉感知",
+    "english_name": "Pain Sense",
+    "aliases": [
+      "痛觉"
+    ],
+    "summary": "在黑暗视域或甲虫视角显示 150 米内流血、中毒或燃烧的猎人。",
+    "notes": "常规特质 · 辅助类。\n催化剂还会显示耐力耗尽的猎人。",
+    "wiki_page": "Traits/Pain Sense",
+    "wiki_revision": 15710
+  },
+  {
+    "id": "poacher",
+    "section": "猎人特质",
+    "name": "偷猎者",
+    "english_name": "Poacher",
+    "aliases": [],
+    "summary": "布置和拆除陷阱时声音更小。",
+    "notes": "常规特质 · 辅助类。",
+    "wiki_page": "Traits/Poacher",
+    "wiki_revision": 15653
+  },
+  {
+    "id": "poltergeist",
+    "section": "猎人特质",
+    "name": "骚灵",
+    "english_name": "Poltergeist",
+    "aliases": [
+      "捣蛋鬼"
+    ],
+    "summary": "在黑暗视域中远程操作 50 米内的场景物品，或惊动动物。",
+    "notes": "常规特质 · 辅助类。\n也适用于甲虫视角。",
+    "wiki_page": "Traits/Poltergeist",
+    "wiki_revision": 15654
+  },
+  {
+    "id": "quartermaster",
+    "section": "猎人特质",
+    "name": "军需官",
+    "english_name": "Quartermaster",
+    "aliases": [
+      "军需"
+    ],
+    "summary": "猎人的武器容量增加 1 格。",
+    "notes": "常规特质 · 辅助类。",
+    "wiki_page": "Traits/Quartermaster",
+    "wiki_revision": 15655
+  },
+  {
+    "id": "rampage",
+    "section": "猎人特质",
+    "name": "狂暴",
+    "english_name": "Rampage",
+    "aliases": [
+      "暴走"
+    ],
+    "summary": "终结敌方猎人时，若自己至少有一个空的生命格，触发完全恢复。",
+    "notes": "燃尽、稀有特质 · 辅助类。",
+    "wiki_page": "Traits/Rampage",
+    "wiki_revision": 17507
+  },
+  {
+    "id": "relentless",
+    "section": "猎人特质",
+    "name": "不屈",
+    "english_name": "Relentless",
+    "aliases": [
+      "不懈"
+    ],
+    "summary": "猎人倒地时不会失去通常因倒地损失的生命格。",
+    "notes": "燃尽、稀有特质 · 辅助类。",
+    "wiki_page": "Traits/Relentless",
+    "wiki_revision": 17508
+  },
+  {
+    "id": "remedy",
+    "section": "猎人特质",
+    "name": "救济",
+    "english_name": "Remedy",
+    "aliases": [
+      "疗愈"
+    ],
+    "summary": "在黑暗视域中与 25 米内的特质符互动，为队伍触发完全恢复。",
+    "notes": "燃尽、稀有特质 · 辅助类。\n也适用于甲虫视角。",
+    "wiki_page": "Traits/Remedy",
+    "wiki_revision": 17509
+  },
+  {
+    "id": "resilience",
+    "section": "猎人特质",
+    "name": "韧性",
+    "english_name": "Resilience",
+    "aliases": [
+      "坚韧"
+    ],
+    "summary": "被队友救起时，仍保有的生命格全部补满。",
+    "notes": "常规特质 · 辅助类。\n不会补回已丢失的生命格；Wiki 标注对单人自救无额外效果。",
+    "wiki_page": "Traits/Resilience",
+    "wiki_revision": 15660
+  },
+  {
+    "id": "serpent",
+    "section": "猎人特质",
+    "name": "蛇形",
+    "english_name": "Serpent",
+    "aliases": [
+      "蛇手"
+    ],
+    "summary": "在黑暗视域中远程调查线索、关闭裂隙、放逐可互动的目标或拾取遗落的赏金代币。",
+    "notes": "常规特质 · 辅助类。\n基础距离 25 米，单人 50 米。甲虫视角也可互动，赏金代币除外。",
+    "wiki_page": "Traits/Serpent",
+    "wiki_revision": 15711
+  },
+  {
+    "id": "shadow",
+    "section": "猎人特质",
+    "name": "暗影",
+    "english_name": "Shadow",
+    "aliases": [
+      "影子"
+    ],
+    "summary": "怪物看不到猎人，也不会主动攻击；它们仍能听见声音。",
+    "notes": "稀有特质 · 辅助类。",
+    "wiki_page": "Traits/Shadow",
+    "wiki_revision": 17510
+  },
+  {
+    "id": "silent-killer",
+    "section": "猎人特质",
+    "name": "无声杀手",
+    "english_name": "Silent Killer",
+    "aliases": [],
+    "summary": "降低近战动作的噪声。",
+    "notes": "常规特质 · 辅助类。",
+    "wiki_page": "Traits/Silent Killer",
+    "wiki_revision": 15664
+  },
+  {
+    "id": "siphon",
+    "section": "猎人特质",
+    "name": "虹吸",
+    "english_name": "Siphon",
+    "aliases": [],
+    "summary": "搜刮敌方猎人时可以取得一项稀有特质，并把虹吸留在对方身上。",
+    "notes": "燃尽、稀有特质 · 辅助类。\n优先取得「死里逃生」。单人若未取得该特质，还会优先考虑来自组队玩家的「死灵法师」。",
+    "wiki_page": "Traits/Siphon",
+    "wiki_revision": 17500
+  },
+  {
+    "id": "vigilant",
+    "section": "猎人特质",
+    "name": "警觉",
+    "english_name": "Vigilant",
+    "aliases": [
+      "警戒"
+    ],
+    "summary": "在黑暗视域或甲虫视角中高亮 25 米内的陷阱和活动甲虫。",
+    "notes": "常规特质 · 辅助类。\n装备催化剂时，黑暗视域中的高亮距离翻倍。",
+    "wiki_page": "Traits/Vigilant",
+    "wiki_revision": 15712
+  },
+  {
+    "id": "vulture",
+    "section": "猎人特质",
+    "name": "秃鹫",
+    "english_name": "Vulture",
+    "aliases": [],
+    "summary": "搜刮猎人时总会得到猎币。",
+    "notes": "常规特质 · 辅助类。\n同时装备催化剂可从倒地猎人身上获得部分弹药。",
+    "wiki_page": "Traits/Vulture",
+    "wiki_revision": 16578
+  },
+  {
+    "id": "whispersmith",
+    "section": "猎人特质",
+    "name": "低语匠",
+    "english_name": "Whispersmith",
+    "aliases": [
+      "静默换装"
+    ],
+    "summary": "选用或切换装备时声音更小。",
+    "notes": "常规特质 · 辅助类。",
+    "wiki_page": "Traits/Whispersmith",
+    "wiki_revision": 15667
+  },
+  {
+    "id": "witness",
+    "section": "猎人特质",
+    "name": "见证者",
+    "english_name": "Witness",
+    "aliases": [
+      "目击者"
+    ],
+    "summary": "在黑暗视域或甲虫视角中看见 75 米内死亡的猎人和怪物。",
+    "notes": "常规特质 · 辅助类。\n大部分怪物的标记会随时间消失。",
+    "wiki_page": "Traits/Witness",
+    "wiki_revision": 15668
+  },
+  {
+    "id": "acolyte",
+    "section": "活动特质",
+    "name": "侍僧",
+    "english_name": "Acolyte",
+    "aliases": [
+      "信徒"
+    ],
+    "summary": "自己或队伍调查线索时，获得随机特质和一些猎币。",
+    "notes": "活动限定。可用性以对应活动为准。",
+    "wiki_page": "Traits/Acolyte",
+    "wiki_revision": 15674
+  },
+  {
+    "id": "blazeborne",
+    "section": "活动特质",
+    "name": "焰生",
+    "english_name": "Blazeborne",
+    "aliases": [
+      "火焰之子"
+    ],
+    "summary": "在火焰中生命恢复显著加快，猎人不会进入燃烧状态。",
+    "notes": "活动限定。可用性以对应活动为准。",
+    "wiki_page": "Traits/Blazeborne",
+    "wiki_revision": 15673
+  },
+  {
+    "id": "final-gasp",
+    "section": "活动特质",
+    "name": "最后一息",
+    "english_name": "Final Gasp",
+    "aliases": [
+      "最后喘息"
+    ],
+    "summary": "搜刮猎人时为自己触发完全恢复。",
+    "notes": "活动限定。可用性以对应活动为准。\n使用一次后特质燃尽。",
+    "wiki_page": "Traits/Final Gasp",
+    "wiki_revision": 15678
+  },
+  {
+    "id": "fire-eater",
+    "section": "活动特质",
+    "name": "噬火者",
+    "english_name": "Fire Eater",
+    "aliases": [
+      "食火者"
+    ],
+    "summary": "一个生命格被烧尽时，消耗 1 枚誓约印记立刻恢复该格。",
+    "notes": "活动限定。可用性以对应活动为准。",
+    "wiki_page": "Traits/Fire Eater",
+    "wiki_revision": 15679
+  },
+  {
+    "id": "flame-touched",
+    "section": "活动特质",
+    "name": "触焰",
+    "english_name": "Flame Touched",
+    "aliases": [
+      "焰触"
+    ],
+    "summary": "持有 4 枚誓约印记时，存活或倒地均不会进入燃烧状态。",
+    "notes": "活动限定。可用性以对应活动为准。\n身处火焰仍会烧损生命格，只是速度较慢。",
+    "wiki_page": "Traits/Flame Touched",
+    "wiki_revision": 15680
+  },
+  {
+    "id": "gunrunner",
+    "section": "活动特质",
+    "name": "军火贩",
+    "english_name": "Gunrunner",
+    "aliases": [
+      "枪械贩子"
+    ],
+    "summary": "同一猎人可同时装备两件大型武器。",
+    "notes": "活动限定。可用性以对应活动为准。",
+    "wiki_page": "Traits/Gunrunner",
+    "wiki_revision": 15681
+  },
+  {
+    "id": "indomitable",
+    "section": "活动特质",
+    "name": "百折不屈",
+    "english_name": "Indomitable",
+    "aliases": [
+      "坚毅"
+    ],
+    "summary": "持有 4 枚誓约印记时，生命会持续恢复，直至填满。",
+    "notes": "活动限定。可用性以对应活动为准。",
+    "wiki_page": "Traits/Indomitable",
+    "wiki_revision": 15682
+  },
+  {
+    "id": "instinct",
+    "section": "活动特质",
+    "name": "本能",
+    "english_name": "Instinct",
+    "aliases": [
+      "直觉"
+    ],
+    "summary": "使用黑暗视域时，感知 75 米内是否有敌方猎人。",
+    "notes": "活动限定。可用性以对应活动为准。",
+    "wiki_page": "Traits/Instinct",
+    "wiki_revision": 15683
+  },
+  {
+    "id": "mariner",
+    "section": "活动特质",
+    "name": "水手",
+    "english_name": "Mariner",
+    "aliases": [
+      "航海者"
+    ],
+    "summary": "在水中显著提高生命与耐力恢复速度。",
+    "notes": "活动限定。可用性以对应活动为准。\n暴露在大雨中也会获得较小的恢复加成。",
+    "wiki_page": "Traits/Mariner",
+    "wiki_revision": 15684
+  },
+  {
+    "id": "peacekeeper",
+    "section": "活动特质",
+    "name": "和平使者",
+    "english_name": "Peacekeeper",
+    "aliases": [
+      "维和者"
+    ],
+    "summary": "搜刮猎人可恢复一格生命上限。",
+    "notes": "活动限定。可用性以对应活动为准。\n这里记录 Wiki 详情页所列的效果；早期活动另有队友复活条件。",
+    "wiki_page": "Traits/Peacekeeper",
+    "wiki_revision": 15685
+  },
+  {
+    "id": "shadow-crush",
+    "section": "活动特质",
+    "name": "暗影碾压",
+    "english_name": "Shadow Crush",
+    "aliases": [
+      "暗影重击"
+    ],
+    "summary": "在黑暗视域中对 25 米内的一只怪物或一个悬赏目标造成一次伤害。",
+    "notes": "活动限定。可用性以对应活动为准。",
+    "wiki_page": "Traits/Shadow Crush",
+    "wiki_revision": 15686
+  },
+  {
+    "id": "signee",
+    "section": "活动特质",
+    "name": "签约者",
+    "english_name": "Signee",
+    "aliases": [
+      "签署者"
+    ],
+    "summary": "活动积分收益增加 10%。",
+    "notes": "活动限定。可用性以对应活动为准。\nWiki 记录活动结束后会收回该特质并退还投入的升级点。",
+    "wiki_page": "Traits/Signee",
+    "wiki_revision": 15687
+  },
+  {
+    "id": "all-ears",
+    "section": "历史特质",
+    "name": "侧耳倾听",
+    "english_name": "All Ears",
+    "aliases": [
+      "洗耳恭听"
+    ],
+    "summary": "曾在使用黑暗视域时减弱自身的视域噪声，并放大面朝方向的敌方猎人声音。",
+    "notes": "已移除的历史特质。\n在 2.7.0.3 移除。",
+    "wiki_page": "Traits/All Ears",
+    "wiki_revision": 16037
+  },
+  {
+    "id": "deadeye-scopesmith",
+    "section": "历史特质",
+    "name": "短镜专家",
+    "english_name": "Deadeye Scopesmith",
+    "aliases": [
+      "短瞄镜专家"
+    ],
+    "summary": "曾允许短瞄镜型号在射击后维持瞄镜视角。",
+    "notes": "已移除的历史特质。\n效果已并入「瞄镜专家」。",
+    "wiki_page": "Traits/Deadeye Scopesmith",
+    "wiki_revision": 15689
+  },
+  {
+    "id": "dewclaw",
+    "section": "历史特质",
+    "name": "副爪",
+    "english_name": "Dewclaw",
+    "aliases": [
+      "露爪"
+    ],
+    "summary": "曾强化猎弓的近战效果。",
+    "notes": "已移除的历史特质。\n效果已并入「百手」。",
+    "wiki_page": "Traits/Dewclaw",
+    "wiki_revision": 15690
+  },
+  {
+    "id": "iron-devastator",
+    "section": "历史特质",
+    "name": "泵动机瞄专家",
+    "english_name": "Iron Devastator",
+    "aliases": [
+      "铁毁灭者"
+    ],
+    "summary": "曾允许泵动霰弹枪在射击间隙维持机瞄视角。",
+    "notes": "已移除的历史特质。\n效果已并入「铁眼」。",
+    "wiki_page": "Traits/Iron Devastator",
+    "wiki_revision": 15691
+  },
+  {
+    "id": "iron-repeater",
+    "section": "历史特质",
+    "name": "杠杆机瞄专家",
+    "english_name": "Iron Repeater",
+    "aliases": [
+      "铁连发"
+    ],
+    "summary": "曾允许杠杆步枪在射击后维持机瞄视角。",
+    "notes": "已移除的历史特质。\n效果已并入「铁眼」。",
+    "wiki_page": "Traits/Iron Repeater",
+    "wiki_revision": 15694
+  },
+  {
+    "id": "iron-sharpshooter",
+    "section": "历史特质",
+    "name": "栓动机瞄专家",
+    "english_name": "Iron Sharpshooter",
+    "aliases": [
+      "铁神枪手"
+    ],
+    "summary": "曾允许栓动步枪在射击后维持机瞄视角。",
+    "notes": "已移除的历史特质。\n效果已并入「铁眼」。",
+    "wiki_page": "Traits/Iron Sharpshooter",
+    "wiki_revision": 15693
+  },
+  {
+    "id": "marksman-scopesmith",
+    "section": "历史特质",
+    "name": "中镜专家",
+    "english_name": "Marksman Scopesmith",
+    "aliases": [
+      "中瞄镜专家"
+    ],
+    "summary": "曾允许中瞄镜型号在射击后维持瞄镜视角。",
+    "notes": "已移除的历史特质。\n效果已并入「瞄镜专家」。",
+    "wiki_page": "Traits/Marksman Scopesmith",
+    "wiki_revision": 5420
+  },
+  {
+    "id": "sniper-scopesmith",
+    "section": "历史特质",
+    "name": "长镜专家",
+    "english_name": "Sniper Scopesmith",
+    "aliases": [
+      "长瞄镜专家"
+    ],
+    "summary": "曾允许长瞄镜型号在射击后维持瞄镜视角。",
+    "notes": "已移除的历史特质。\n效果已并入「瞄镜专家」。",
+    "wiki_page": "Traits/Sniper Scopesmith",
+    "wiki_revision": 15699
+  },
+  {
+    "id": "steady-hand",
+    "section": "历史特质",
+    "name": "稳手",
+    "english_name": "Steady Hand",
+    "aliases": [
+      "稳定之手"
+    ],
+    "summary": "曾在使用手枪瞄镜时逐渐减轻游戏画面的晃动。",
+    "notes": "已移除的历史特质。\n效果已并入「稳定瞄准」。",
+    "wiki_page": "Traits/Steady Hand",
+    "wiki_revision": 15698
+  },
+  {
+    "id": "tomahawk",
+    "section": "历史特质",
+    "name": "战斧",
+    "english_name": "Tomahawk",
+    "aliases": [
+      "投斧"
+    ],
+    "summary": "曾允许猎人投掷从场景中取得的近战道具。",
+    "notes": "已移除的历史特质。\n效果已并入「强袭者」。",
+    "wiki_page": "Traits/Tomahawk",
+    "wiki_revision": 15695
+  },
+  {
+    "id": "traits",
+    "section": "基础机制",
+    "name": "特质系统",
+    "english_name": "Traits",
+    "aliases": [
+      "技能"
+    ],
+    "summary": "每名猎人最多同时携带 15 项特质。",
+    "notes": "赏金模式可提前配置特质。灵魂幸存者模式中，每关闭一个裂隙就会获得一个随机特质。",
+    "wiki_page": "Traits",
+    "wiki_revision": 17496
+  },
+  {
+    "id": "hunters",
+    "section": "基础机制",
+    "name": "猎人",
+    "english_name": "Hunters",
+    "aliases": [
+      "角色"
+    ],
+    "summary": "玩家在任务中操控的角色。",
+    "notes": "赏金猎杀和赏金冲突需要先招募猎人，再选择要带入任务的角色。",
+    "wiki_page": "Hunters",
+    "wiki_revision": 17485
+  },
+  {
+    "id": "bloodline",
+    "section": "基础机制",
+    "name": "血统",
+    "english_name": "Bloodline",
+    "aliases": [
+      "等级"
+    ],
+    "summary": "账号的主要成长系统，等级从 1 到 100。",
+    "notes": "累积血统经验可逐级解锁内容，达到 100 级后可选择声望晋升。",
+    "wiki_page": "Bloodline",
+    "wiki_revision": 17388
+  },
+  {
+    "id": "prestige",
+    "section": "基础机制",
+    "name": "声望",
+    "english_name": "Prestige",
+    "aliases": [
+      "转生"
+    ],
+    "summary": "血统达到 100 级后开放的进阶成长系统。",
+    "notes": "声望独立记录长期进度，晋升后需要重新提升血统等级。",
+    "wiki_page": "Prestige",
+    "wiki_revision": 14215
+  },
+  {
+    "id": "dark-sight",
+    "section": "基础机制",
+    "name": "黑暗视域",
+    "english_name": "Dark Sight",
+    "aliases": [
+      "黑暗视野",
+      "黑视"
+    ],
+    "summary": "所有猎人都能使用的感知能力。",
+    "notes": "可帮助追踪线索、裂隙、悬赏目标和赏金代币，部分特质也需在黑暗视域中使用。",
+    "wiki_page": "Dark Sight",
+    "wiki_revision": 15129
+  },
+  {
+    "id": "currency",
+    "section": "基础机制",
+    "name": "货币",
+    "english_name": "Currency",
+    "aliases": [
+      "猎币",
+      "血债券",
+      "Hunt",
+      "Dollars",
+      "Blood",
+      "Bonds"
+    ],
+    "summary": "猎币是招募猎人和购置装备的主要货币。",
+    "notes": "出售非违禁装备和搜寻钱袋都可以获得猎币。猎币与血债券分别计数。",
+    "wiki_page": "Currency",
+    "wiki_revision": 15066
+  },
+  {
+    "id": "noise-traps",
+    "section": "基础机制",
+    "name": "噪声陷阱",
+    "english_name": "Noise Traps",
+    "aliases": [
+      "声音",
+      "乌鸦"
+    ],
+    "summary": "触发后可能暴露位置，也可能惊动怪物。",
+    "notes": "分为动物和环境两类。一次响动还可能引发附近其他噪声陷阱。",
+    "wiki_page": "Noise Traps",
+    "wiki_revision": 17350
+  },
+  {
+    "id": "tool-blank-fire-decoys",
+    "section": "工具",
+    "name": "枪声诱饵",
+    "english_name": "Blank Fire Decoys",
+    "aliases": [
+      "空包弹诱饵",
+      "枪响诱饵"
+    ],
+    "summary": "落地时模拟一声枪响，可误导怪物和其他猎人。",
+    "notes": "默认携带 6 个；「诱饵补给」允许从弹药箱补充。",
+    "wiki_page": "Tools/Blank Fire Decoys",
+    "wiki_revision": 16863
+  },
+  {
+    "id": "tool-decoys",
+    "section": "工具",
+    "name": "响声诱饵",
+    "english_name": "Decoys",
+    "aliases": [
+      "普通诱饵",
+      "诱饵"
+    ],
+    "summary": "抛出后在落点发出声响，用于转移注意。",
+    "notes": "默认携带 12 个；可配合「诱饵补给」补充。",
+    "wiki_page": "Tools/Decoys",
+    "wiki_revision": 16865
+  },
+  {
+    "id": "tool-decoy-fuses",
+    "section": "工具",
+    "name": "引信诱饵",
+    "english_name": "Decoy Fuses",
+    "aliases": [
+      "假炸药",
+      "假引信"
+    ],
+    "summary": "模仿爆炸物被点燃的声音，可打破游戏内关闭的门或窗板。",
+    "notes": "默认携带 3 个。枪声诱饵模拟的是开火声。",
+    "wiki_page": "Tools/Decoy Fuses",
+    "wiki_revision": 17250
+  },
+  {
+    "id": "tool-first-aid-kit",
+    "section": "工具",
+    "name": "急救包",
+    "english_name": "First Aid Kit",
+    "aliases": [
+      "医疗包",
+      "绷带",
+      "Medkit"
+    ],
+    "summary": "每次基础回复 50 点生命并止血，默认可用 3 次。",
+    "notes": "「医生」提高回复量，「医师」缩短包扎时间。与放置后互动的「便携医疗包」分属两类。",
+    "wiki_page": "Tools/First Aid Kit",
+    "wiki_revision": 17378
+  },
+  {
+    "id": "tool-flare-pistol",
+    "section": "工具",
+    "name": "信号枪",
+    "english_name": "Flare Pistol",
+    "aliases": [
+      "照明枪",
+      "信号弹枪"
+    ],
+    "summary": "发射照明弹，照亮游戏内暗处，并能点燃可燃游戏物件。",
+    "notes": "归入工具栏，与手持照明棒是不同条目。",
+    "wiki_page": "Tools/Flare Pistol",
+    "wiki_revision": 16869
+  },
+  {
+    "id": "tool-fusees",
+    "section": "工具",
+    "name": "照明棒",
+    "english_name": "Fusees",
+    "aliases": [
+      "照明弹",
+      "信号棒"
+    ],
+    "summary": "投出的照明棒可照亮暗处，也能点燃游戏内可燃物。",
+    "notes": "默认携带 5 根；游戏内持续照明约 5 分钟。",
+    "wiki_page": "Tools/Fusees",
+    "wiki_revision": 16871
+  },
+  {
+    "id": "tool-dusters",
+    "section": "工具",
+    "name": "指虎",
+    "english_name": "Dusters",
+    "aliases": [
+      "铜指虎",
+      "拳套"
+    ],
+    "summary": "提供钝击类型的近战伤害。",
+    "notes": "归入工具栏，伤害类型与小刀的穿刺不同。",
+    "wiki_page": "Tools/Dusters",
+    "wiki_revision": 17612
+  },
+  {
+    "id": "tool-heavy-knife",
+    "section": "工具",
+    "name": "重刀",
+    "english_name": "Heavy Knife",
+    "aliases": [
+      "重型小刀",
+      "砍刀"
+    ],
+    "summary": "以挥砍为主的近战工具。",
+    "notes": "与普通「小刀」的攻击动作和伤害类型不同。",
+    "wiki_page": "Tools/Heavy Knife",
+    "wiki_revision": 17563
+  },
+  {
+    "id": "tool-knife",
+    "section": "工具",
+    "name": "小刀",
+    "english_name": "Knife",
+    "aliases": [
+      "猎刀",
+      "匕首"
+    ],
+    "summary": "通用近战工具，包含穿刺动作，可造成流血。",
+    "notes": "",
+    "wiki_page": "Tools/Knife",
+    "wiki_revision": 17564
+  },
+  {
+    "id": "tool-knuckle-knife",
+    "section": "工具",
+    "name": "指虎刀",
+    "english_name": "Knuckle Knife",
+    "aliases": [
+      "拳刃",
+      "拳刀"
+    ],
+    "summary": "轻击属于钝击，重击属于穿刺。",
+    "notes": "在一个游戏工具栏位内提供两类近战伤害。",
+    "wiki_page": "Tools/Knuckle Knife",
+    "wiki_revision": 17615
+  },
+  {
+    "id": "tool-throwing-axes",
+    "section": "工具",
+    "name": "投掷斧",
+    "english_name": "Throwing Axes",
+    "aliases": [
+      "飞斧"
+    ],
+    "summary": "可投掷的近战工具，命中后能够在游戏中回收。",
+    "notes": "默认 2 把，支持回收后重复使用。",
+    "wiki_page": "Tools/Throwing Axes",
+    "wiki_revision": 17617
+  },
+  {
+    "id": "tool-throwing-knives",
+    "section": "工具",
+    "name": "投掷飞刀",
+    "english_name": "Throwing Knives",
+    "aliases": [
+      "飞刀",
+      "投掷刀"
+    ],
+    "summary": "投出时声音较小，命中后可在游戏中回收。",
+    "notes": "默认可携带 8 把。",
+    "wiki_page": "Tools/Throwing Knives",
+    "wiki_revision": 17332
+  },
+  {
+    "id": "tool-throwing-spear",
+    "section": "工具",
+    "name": "投掷长矛",
+    "english_name": "Throwing Spear",
+    "aliases": [
+      "投矛",
+      "长矛"
+    ],
+    "summary": "兼具近战和投掷动作，落地后可回收。",
+    "notes": "默认只带 1 支，占用工具栏位。",
+    "wiki_page": "Tools/Throwing Spear",
+    "wiki_revision": 17057
+  },
+  {
+    "id": "tool-derringer-pennyshot",
+    "section": "工具",
+    "name": "硬币弹德林杰",
+    "english_name": "Derringer Pennyshot",
+    "aliases": [
+      "钱币弹德林杰",
+      "硬币德林杰"
+    ],
+    "summary": "使用硬币弹的游戏内备用手枪，占用工具栏位。",
+    "notes": "基础弹容量为 2 发。",
+    "wiki_page": "Tools/Derringer Pennyshot",
+    "wiki_revision": 17338
+  },
+  {
+    "id": "tool-quad-derringer",
+    "section": "工具",
+    "name": "四管德林杰",
+    "english_name": "Quad Derringer",
+    "aliases": [
+      "四发德林杰",
+      "四管手枪"
+    ],
+    "summary": "占用工具栏位的小型备用手枪。",
+    "notes": "基础弹容量为 4 发，与硬币弹和长弹型德林杰分列。",
+    "wiki_page": "Tools/Quad Derringer",
+    "wiki_revision": 17448
+  },
+  {
+    "id": "tool-long-derringer",
+    "section": "工具",
+    "name": "长弹德林杰",
+    "english_name": "Long Derringer",
+    "aliases": [
+      "长管德林杰",
+      "长弹手枪"
+    ],
+    "summary": "使用长弹药的单发备用手枪，占用工具栏位。",
+    "notes": "在「Blood Testament」社区活动中首次推出，Wiki 列入现行工具。",
+    "wiki_page": "Tools/Long Derringer",
+    "wiki_revision": 17577
+  },
+  {
+    "id": "tool-alert-trip-mines",
+    "section": "工具",
+    "name": "警报绊雷",
+    "english_name": "Alert Trip Mines",
+    "aliases": [
+      "报警绊雷",
+      "信号绊雷"
+    ],
+    "summary": "触发时发出明显声响并产生小型闪光，用来提示游戏内有动静。",
+    "notes": "默认携带 4 个。",
+    "wiki_page": "Tools/Alert Trip Mines",
+    "wiki_revision": 16891
+  },
+  {
+    "id": "tool-concertina-trip-mines",
+    "section": "工具",
+    "name": "铁丝网绊雷",
+    "english_name": "Concertina Trip Mines",
+    "aliases": [
+      "铁丝绊雷",
+      "蛇腹铁丝网绊雷"
+    ],
+    "summary": "触发后展开一小团铁丝网，造成流血并阻碍移动。",
+    "notes": "默认携带 2 个；与消耗品「铁丝网炸弹」分开。",
+    "wiki_page": "Tools/Concertina Trip Mines",
+    "wiki_revision": 16927
+  },
+  {
+    "id": "tool-poison-trip-mines",
+    "section": "工具",
+    "name": "毒气绊雷",
+    "english_name": "Poison Trip Mines",
+    "aliases": [
+      "毒绊雷",
+      "中毒绊雷"
+    ],
+    "summary": "触发后生成毒雾，使进入雾区的猎人中毒。",
+    "notes": "默认携带 2 个。",
+    "wiki_page": "Tools/Poison Trip Mines",
+    "wiki_revision": 16928
+  },
+  {
+    "id": "tool-bear-traps",
+    "section": "工具",
+    "name": "捕熊夹",
+    "english_name": "Bear Traps",
+    "aliases": [
+      "捕兽夹",
+      "兽夹"
+    ],
+    "summary": "触发时发出夹合声，造成流血并短暂限制移动。",
+    "notes": "工具版默认携带 2 个。",
+    "wiki_page": "Tools/Bear Traps",
+    "wiki_revision": 17610
+  },
+  {
+    "id": "tool-choke-bombs",
+    "section": "工具",
+    "name": "窒息弹",
+    "english_name": "Choke Bombs",
+    "aliases": [
+      "窒息炸弹",
+      "灭火弹"
+    ],
+    "summary": "生成窒息烟云，熄灭火焰、暂时阻止新火焰，并使进入的猎人咳嗽。",
+    "notes": "默认携带 2 枚，烟云约持续 60 秒。",
+    "wiki_page": "Tools/Choke Bombs",
+    "wiki_revision": 17404
+  },
+  {
+    "id": "tool-spyglass",
+    "section": "工具",
+    "name": "单筒望远镜",
+    "english_name": "Spyglass",
+    "aliases": [
+      "望远镜",
+      "单筒镜"
+    ],
+    "summary": "放大远处景物，便于观察远处的游戏场景。",
+    "notes": "使用时标记，可显示到标记点的距离。",
+    "wiki_page": "Tools/Spyglass",
+    "wiki_revision": 16996
+  },
+  {
+    "id": "tool-multitool",
+    "section": "工具",
+    "name": "多功能工具",
+    "english_name": "Multitool",
+    "aliases": [
+      "多用工具",
+      "Hammerjack"
+    ],
+    "summary": "早期原型曾允许猎人剪断铁丝、开启上锁的门和解除陷阱。",
+    "notes": "已移除的历史工具。",
+    "wiki_page": "Tools/Multitool",
+    "wiki_revision": 13088
+  },
+  {
+    "id": "tool-electric-lamp",
+    "section": "工具",
+    "name": "电灯",
+    "english_name": "Electric Lamp",
+    "aliases": [
+      "肩灯",
+      "手电筒"
+    ],
+    "summary": "旧版肩挂电灯可照亮夜间环境，也曾有近距离致目眩效果。",
+    "notes": "在 2.0 更新中移除。",
+    "wiki_page": "Tools/Electric Lamp",
+    "wiki_revision": 10079
+  },
+  {
+    "id": "consumable-ammo-box",
+    "section": "消耗品",
+    "name": "弹药箱",
+    "english_name": "Ammo Box",
+    "aliases": [
+      "补弹箱",
+      "备弹箱"
+    ],
+    "summary": "补充部分武器备弹，也能补充特殊弹药。",
+    "notes": "不同弹种的补给量有所不同。每名猎人可对同一个弹药箱使用一次。",
+    "wiki_page": "Consumables/Ammo Box",
+    "wiki_revision": 17093
+  },
+  {
+    "id": "consumable-tool-box",
+    "section": "消耗品",
+    "name": "工具箱",
+    "english_name": "Tool Box",
+    "aliases": [
+      "补给工具箱"
+    ],
+    "summary": "补充已消耗的工具次数。",
+    "notes": "从 2.8 起，工具箱不再补给消耗品。",
+    "wiki_page": "Consumables/Tool Box",
+    "wiki_revision": 16929
+  },
+  {
+    "id": "consumable-fire-bomb",
+    "section": "消耗品",
+    "name": "燃烧瓶",
+    "english_name": "Fire Bomb",
+    "aliases": [
+      "燃烧弹",
+      "火焰瓶"
+    ],
+    "summary": "撞击后在地面形成持续燃烧的区域。",
+    "notes": "与爆燃的「地狱火炸弹」及可在水面燃烧的「液态燃烧瓶」分列。",
+    "wiki_page": "Consumables/Fire Bomb",
+    "wiki_revision": 16905
+  },
+  {
+    "id": "consumable-hellfire-bomb",
+    "section": "消耗品",
+    "name": "地狱火炸弹",
+    "english_name": "Hellfire Bomb",
+    "aliases": [
+      "地狱火瓶",
+      "爆燃瓶"
+    ],
+    "summary": "撞击时产生一团火球，造成即时火焰伤害。",
+    "notes": "效果侧重瞬间爆燃。",
+    "wiki_page": "Consumables/Hellfire Bomb",
+    "wiki_revision": 16930
+  },
+  {
+    "id": "consumable-liquid-fire-bomb",
+    "section": "消耗品",
+    "name": "液态燃烧瓶",
+    "english_name": "Liquid Fire Bomb",
+    "aliases": [
+      "水面燃烧瓶",
+      "液体燃烧弹"
+    ],
+    "summary": "撞击后形成燃烧区域，火焰也能留在水面上。",
+    "notes": "适用于游戏中的水面火焰机制。",
+    "wiki_page": "Consumables/Liquid Fire Bomb",
+    "wiki_revision": 16909
+  },
+  {
+    "id": "consumable-dynamite-stick",
+    "section": "消耗品",
+    "name": "单根炸药",
+    "english_name": "Dynamite Stick",
+    "aliases": [
+      "炸药棒"
+    ],
+    "summary": "投掷后造成范围爆炸伤害的一次性消耗品。",
+    "notes": "Wiki 将它与成束型号及防水型号分别列出。",
+    "wiki_page": "Consumables/Dynamite Stick",
+    "wiki_revision": 17273
+  },
+  {
+    "id": "consumable-dynamite-bundle",
+    "section": "消耗品",
+    "name": "炸药束",
+    "english_name": "Dynamite Bundle",
+    "aliases": [
+      "炸药捆"
+    ],
+    "summary": "比单根炸药更强的范围爆炸消耗品。",
+    "notes": "为普通炸药束，与巨型炸药束分列。",
+    "wiki_page": "Consumables/Dynamite Bundle",
+    "wiki_revision": 17586
+  },
+  {
+    "id": "consumable-waxed-dynamite-stick",
+    "section": "消耗品",
+    "name": "防水炸药",
+    "english_name": "Waxed Dynamite Stick",
+    "aliases": [
+      "蜡封炸药",
+      "涂蜡炸药"
+    ],
+    "summary": "与普通炸药相比，可在游戏内水中或窒息烟云中起爆。",
+    "notes": "",
+    "wiki_page": "Consumables/Waxed Dynamite Stick",
+    "wiki_revision": 17274
+  },
+  {
+    "id": "consumable-big-dynamite-bundle",
+    "section": "消耗品",
+    "name": "巨型炸药束",
+    "english_name": "Big Dynamite Bundle",
+    "aliases": [
+      "大型炸药束",
+      "大捆炸药"
+    ],
+    "summary": "高威力的范围爆炸消耗品。",
+    "notes": "与普通炸药束拥有独立的条目。",
+    "wiki_page": "Consumables/Big Dynamite Bundle",
+    "wiki_revision": 17580
+  },
+  {
+    "id": "consumable-sticky-bomb",
+    "section": "消耗品",
+    "name": "黏性炸弹",
+    "english_name": "Sticky Bomb",
+    "aliases": [
+      "粘性炸弹",
+      "黏弹"
+    ],
+    "summary": "接触时可附着在游戏目标或场景物体上，随后爆炸。",
+    "notes": "触发等待比普通单根炸药更长。",
+    "wiki_page": "Consumables/Sticky Bomb",
+    "wiki_revision": 17380
+  },
+  {
+    "id": "consumable-frag-bomb",
+    "section": "消耗品",
+    "name": "破片炸弹",
+    "english_name": "Frag Bomb",
+    "aliases": [
+      "碎片炸弹",
+      "手雷"
+    ],
+    "summary": "爆炸产生破片，对附近猎人造成撕裂和流血。",
+    "notes": "Wiki 区分了它与炸药的场景效果：它不会摧毁门或铁丝网。",
+    "wiki_page": "Consumables/Frag Bomb",
+    "wiki_revision": 17592
+  },
+  {
+    "id": "consumable-dark-dynamite-satchel",
+    "section": "消耗品",
+    "name": "黑暗炸药包",
+    "english_name": "Dark Dynamite Satchel",
+    "aliases": [
+      "暗视炸药包",
+      "遥控炸药包"
+    ],
+    "summary": "在游戏中放置后，通过黑暗视域遥控触发。",
+    "notes": "属于可放置的消耗品。",
+    "wiki_page": "Consumables/Dark Dynamite Satchel",
+    "wiki_revision": 16921
+  },
+  {
+    "id": "consumable-hive-bomb",
+    "section": "消耗品",
+    "name": "蜂群炸弹",
+    "english_name": "Hive Bomb",
+    "aliases": [
+      "蜂巢炸弹",
+      "毒蜂罐"
+    ],
+    "summary": "释放追踪猎人的毒蜂群，使其受到骚扰并中毒。",
+    "notes": "Wiki 标注蜂群对怪物无效。",
+    "wiki_page": "Consumables/Hive Bomb",
+    "wiki_revision": 16959
+  },
+  {
+    "id": "consumable-poison-bomb",
+    "section": "消耗品",
+    "name": "毒气炸弹",
+    "english_name": "Poison Bomb",
+    "aliases": [
+      "毒雾弹",
+      "毒气弹"
+    ],
+    "summary": "在落点形成持续的毒气云，进入云中的角色会中毒。",
+    "notes": "",
+    "wiki_page": "Consumables/Poison Bomb",
+    "wiki_revision": 17596
+  },
+  {
+    "id": "consumable-chaos-bomb",
+    "section": "消耗品",
+    "name": "混乱炸弹",
+    "english_name": "Chaos Bomb",
+    "aliases": [
+      "混乱弹",
+      "枪声炸弹"
+    ],
+    "summary": "连续模拟枪声等噪声，干扰附近猎人的听觉判断。",
+    "notes": "模拟声响约持续 30 秒。",
+    "wiki_page": "Consumables/Chaos Bomb",
+    "wiki_revision": 17372
+  },
+  {
+    "id": "consumable-antidote-shot",
+    "section": "消耗品",
+    "name": "解毒针",
+    "english_name": "Antidote Shot",
+    "aliases": [
+      "抗毒针",
+      "强效解毒针"
+    ],
+    "summary": "立刻解除中毒，并在 10 分钟内防止再次中毒。",
+    "notes": "与中毒攻击一同造成的物理伤害仍可能生效。",
+    "wiki_page": "Consumables/Antidote Shot",
+    "wiki_revision": 16957
+  },
+  {
+    "id": "consumable-antidote-shot-weak",
+    "section": "消耗品",
+    "name": "弱效解毒针",
+    "english_name": "Antidote Shot (Weak)",
+    "aliases": [
+      "小解毒针",
+      "Weak Antidote Shot"
+    ],
+    "summary": "立刻解除中毒，并在 5 分钟内防止再次中毒。",
+    "notes": "作用与普通版相同，持续时间较短。",
+    "wiki_page": "Consumables/Antidote Shot (Weak)",
+    "wiki_revision": 16958
+  },
+  {
+    "id": "consumable-regeneration-shot",
+    "section": "消耗品",
+    "name": "再生针",
+    "english_name": "Regeneration Shot",
+    "aliases": [
+      "生命再生针",
+      "大再生针"
+    ],
+    "summary": "使猎人持续恢复生命，持续 7 分钟。",
+    "notes": "受伤后有短暂停顿再开始恢复。持续再生与活力针的一次性回复不同。",
+    "wiki_page": "Consumables/Regeneration Shot",
+    "wiki_revision": 17567
+  },
+  {
+    "id": "consumable-regeneration-shot-weak",
+    "section": "消耗品",
+    "name": "弱效再生针",
+    "english_name": "Regeneration Shot (Weak)",
+    "aliases": [
+      "小再生针",
+      "Weak Regeneration Shot"
+    ],
+    "summary": "使猎人持续恢复生命，持续 4 分钟。",
+    "notes": "持续时间短于普通版。",
+    "wiki_page": "Consumables/Regeneration Shot (Weak)",
+    "wiki_revision": 17600
+  },
+  {
+    "id": "consumable-stamina-shot",
+    "section": "消耗品",
+    "name": "耐力针",
+    "english_name": "Stamina Shot",
+    "aliases": [
+      "体力针",
+      "大体力针"
+    ],
+    "summary": "立即补满耐力，随后 7 分钟内不消耗耐力。",
+    "notes": "",
+    "wiki_page": "Consumables/Stamina Shot",
+    "wiki_revision": 17347
+  },
+  {
+    "id": "consumable-stamina-shot-weak",
+    "section": "消耗品",
+    "name": "弱效耐力针",
+    "english_name": "Stamina Shot (Weak)",
+    "aliases": [
+      "小体力针",
+      "Weak Stamina Shot"
+    ],
+    "summary": "立即补满耐力，随后 4 分钟内不消耗耐力。",
+    "notes": "",
+    "wiki_page": "Consumables/Stamina Shot (Weak)",
+    "wiki_revision": 16942
+  },
+  {
+    "id": "consumable-medical-pack",
+    "section": "消耗品",
+    "name": "便携医疗包",
+    "english_name": "Medical Pack",
+    "aliases": [
+      "放置医疗包",
+      "医疗套件"
+    ],
+    "summary": "放置后可互动，每名猎人可使用一次以恢复 100 点生命。",
+    "notes": "属于可放置消耗品，与随身急救包分开。",
+    "wiki_page": "Consumables/Medical Pack",
+    "wiki_revision": 17594
+  },
+  {
+    "id": "consumable-vitality-shot",
+    "section": "消耗品",
+    "name": "活力针",
+    "english_name": "Vitality Shot",
+    "aliases": [
+      "大血针",
+      "强效治疗针"
+    ],
+    "summary": "立刻补满仍保有的生命格。",
+    "notes": "恢复的是现有生命值。恢复已失去的生命格使用「恢复针」。",
+    "wiki_page": "Consumables/Vitality Shot",
+    "wiki_revision": 17566
+  },
+  {
+    "id": "consumable-vitality-shot-weak",
+    "section": "消耗品",
+    "name": "弱效活力针",
+    "english_name": "Vitality Shot (Weak)",
+    "aliases": [
+      "小血针",
+      "弱效治疗针",
+      "Weak Vitality Shot"
+    ],
+    "summary": "立刻恢复 75 点生命值。",
+    "notes": "受猎人当前生命上限限制。",
+    "wiki_page": "Consumables/Vitality Shot (Weak)",
+    "wiki_revision": 17608
+  },
+  {
+    "id": "consumable-recovery-shot",
+    "section": "消耗品",
+    "name": "恢复针",
+    "english_name": "Recovery Shot",
+    "aliases": [
+      "复原针",
+      "补血格针"
+    ],
+    "summary": "恢复一格已失去的生命上限。",
+    "notes": "Wiki 记载自 2.6 起，恢复的生命格带有 24 点烧灼。",
+    "wiki_page": "Consumables/Recovery Shot",
+    "wiki_revision": 17598
+  },
+  {
+    "id": "consumable-stalker-beetle",
+    "section": "消耗品",
+    "name": "潜行甲虫",
+    "english_name": "Stalker Beetle",
+    "aliases": [
+      "追踪甲虫",
+      "侦察甲虫"
+    ],
+    "summary": "可遥控飞行，以甲虫视角观察场景，并可产生小范围爆炸。",
+    "notes": "与窒息、火焰两个版本的效果不同。",
+    "wiki_page": "Consumables/Stalker Beetle",
+    "wiki_revision": 17604
+  },
+  {
+    "id": "consumable-choke-beetle",
+    "section": "消耗品",
+    "name": "窒息甲虫",
+    "english_name": "Choke Beetle",
+    "aliases": [
+      "灭火甲虫"
+    ],
+    "summary": "可遥控观察场景，引爆后生成窒息烟云。",
+    "notes": "烟云约持续 60 秒，沿用灭火和诱发咳嗽的游戏效果。",
+    "wiki_page": "Consumables/Choke Beetle",
+    "wiki_revision": 17605
+  },
+  {
+    "id": "consumable-fire-beetle",
+    "section": "消耗品",
+    "name": "火焰甲虫",
+    "english_name": "Fire Beetle",
+    "aliases": [
+      "燃烧甲虫"
+    ],
+    "summary": "可遥控观察场景，在游戏中爆开后散布火焰。",
+    "notes": "",
+    "wiki_page": "Consumables/Fire Beetle",
+    "wiki_revision": 17606
+  },
+  {
+    "id": "consumable-concertina-bomb",
+    "section": "消耗品",
+    "name": "铁丝网炸弹",
+    "english_name": "Concertina Bomb",
+    "aliases": [
+      "铁丝网弹",
+      "蛇腹铁丝网炸弹"
+    ],
+    "summary": "落地后展开一大团铁丝网，阻碍移动并可引发流血。",
+    "notes": "与范围较小的工具「铁丝网绊雷」分开。",
+    "wiki_page": "Consumables/Concertina Bomb",
+    "wiki_revision": 17425
+  },
+  {
+    "id": "consumable-flash-bomb",
+    "section": "消耗品",
+    "name": "闪光弹",
+    "english_name": "Flash Bomb",
+    "aliases": [
+      "闪光炸弹"
+    ],
+    "summary": "爆发强光，使近处的猎人暂时致盲。",
+    "notes": "防御特质「堡垒」可缩短完全致盲的时间。",
+    "wiki_page": "Consumables/Flash Bomb",
+    "wiki_revision": 16967
+  },
+  {
+    "id": "consumable-wormseed-shot",
+    "section": "消耗品",
+    "name": "虫籽针",
+    "english_name": "Wormseed Shot",
+    "aliases": [
+      "虫种针"
+    ],
+    "summary": "曾使自己和队友在当局获得的活动积分增加 25%，效果可以叠加。",
+    "notes": "来自旧版「All Hallow's Eve」活动，已移除。",
+    "wiki_page": "Consumables/Wormseed Shot",
+    "wiki_revision": 12087
+  },
+  {
+    "id": "consumable-iron-reliquary",
+    "section": "消耗品",
+    "name": "铁圣匣",
+    "english_name": "Iron Reliquary",
+    "aliases": [
+      "铁遗物匣"
+    ],
+    "summary": "曾使自己和队友获得额外 20% 活动积分，并随机送出一份奖励。",
+    "notes": "「As the Crow Flies」限定消耗品，已移除。",
+    "wiki_page": "Consumables/Iron Reliquary",
+    "wiki_revision": 12096
+  },
+  {
+    "id": "consumable-silver-reliquary",
+    "section": "消耗品",
+    "name": "银圣匣",
+    "english_name": "Silver Reliquary",
+    "aliases": [
+      "银遗物匣"
+    ],
+    "summary": "曾使自己和队友获得额外 50% 活动积分，并为三名随机玩家送出奖励。",
+    "notes": "「As the Crow Flies」限定消耗品，已移除。",
+    "wiki_page": "Consumables/Silver Reliquary",
+    "wiki_revision": 12097
+  },
+  {
+    "id": "consumable-ivory-reliquary",
+    "section": "消耗品",
+    "name": "象牙圣匣",
+    "english_name": "Ivory Reliquary",
+    "aliases": [
+      "象牙遗物匣"
+    ],
+    "summary": "曾使自己和队友获得额外 100% 活动积分，并向本场玩家赠送奖励。",
+    "notes": "「As the Crow Flies」限定消耗品，已移除。",
+    "wiki_page": "Consumables/Ivory Reliquary",
+    "wiki_revision": 12098
+  },
+  {
+    "id": "consumable-15-proof-vapours",
+    "section": "消耗品",
+    "name": "15 度蒸气剂",
+    "english_name": "15-Proof Vapours",
+    "aliases": [
+      "15度蒸汽剂",
+      "15 度药雾"
+    ],
+    "summary": "曾增加 15% 活动积分，并让黑暗视域探查活动物件的距离增加 5 米。",
+    "notes": "「Light the Shadow」限定消耗品，已移除。",
+    "wiki_page": "Consumables/15-Proof Vapours",
+    "wiki_revision": 12114
+  },
+  {
+    "id": "consumable-25-proof-vapours",
+    "section": "消耗品",
+    "name": "25 度蒸气剂",
+    "english_name": "25-Proof Vapours",
+    "aliases": [
+      "25度蒸汽剂",
+      "25 度药雾"
+    ],
+    "summary": "曾增加 25% 活动积分，并让黑暗视域探查活动物件的距离增加 10 米。",
+    "notes": "「Light the Shadow」限定消耗品，已移除。",
+    "wiki_page": "Consumables/25-Proof Vapours",
+    "wiki_revision": 12115
+  },
+  {
+    "id": "consumable-50-proof-vapours",
+    "section": "消耗品",
+    "name": "50 度蒸气剂",
+    "english_name": "50-Proof Vapours",
+    "aliases": [
+      "50度蒸汽剂",
+      "50 度药雾"
+    ],
+    "summary": "曾增加 50% 活动积分，并让黑暗视域探查活动物件的距离增加 15 米。",
+    "notes": "「Light the Shadow」限定消耗品，已移除。",
+    "wiki_page": "Consumables/50-Proof Vapours",
+    "wiki_revision": 12113
+  },
+  {
+    "id": "consumable-bronze-wormseed-shot",
+    "section": "消耗品",
+    "name": "铜级虫籽针",
+    "english_name": "Bronze Wormseed Shot",
+    "aliases": [
+      "铜虫籽针"
+    ],
+    "summary": "曾增加 15% 活动积分，并让黑暗视域探查活动物件的距离增加 5 米。",
+    "notes": "「The Harvest」限定消耗品，已移除。",
+    "wiki_page": "Consumables/Bronze Wormseed Shot",
+    "wiki_revision": 12112
+  },
+  {
+    "id": "consumable-silver-wormseed-shot",
+    "section": "消耗品",
+    "name": "银级虫籽针",
+    "english_name": "Silver Wormseed Shot",
+    "aliases": [
+      "银虫籽针"
+    ],
+    "summary": "曾增加 25% 活动积分，并让黑暗视域探查活动物件的距离增加 10 米。",
+    "notes": "「The Harvest」限定消耗品，已移除。",
+    "wiki_page": "Consumables/Silver Wormseed Shot",
+    "wiki_revision": 12111
+  },
+  {
+    "id": "consumable-gold-wormseed-shot",
+    "section": "消耗品",
+    "name": "金级虫籽针",
+    "english_name": "Gold Wormseed Shot",
+    "aliases": [
+      "金虫籽针"
+    ],
+    "summary": "曾增加 50% 活动积分，并让黑暗视域探查活动物件的距离增加 15 米。",
+    "notes": "「The Harvest」限定消耗品，已移除。",
+    "wiki_page": "Consumables/Gold Wormseed Shot",
+    "wiki_revision": 12110
+  },
+  {
+    "id": "tarot-atlas",
+    "section": "塔罗牌",
+    "name": "地图集",
+    "english_name": "The Atlas",
+    "aliases": [
+      "阿特拉斯",
+      "图册"
+    ],
+    "summary": "显示地图上所有隐藏地点。",
+    "notes": "在「Blood Testament」第二章的社区活动中推出。",
+    "wiki_page": "Consumables/The Atlas",
+    "wiki_revision": 17328,
+    "wiki_image": "File:Consumable Tarot Card The Atlas.png"
+  },
+  {
+    "id": "tarot-chariot",
+    "section": "塔罗牌",
+    "name": "战车",
+    "english_name": "The Chariot",
+    "aliases": [],
+    "summary": "互换所有队伍可用与锁定的撤离点，并为己方揭示隐藏撤离点。",
+    "notes": "仅适用于赏金猎杀。使用会失去一格生命上限，触发 5 分钟全局冷却，任务最后 5 分钟无法使用。",
+    "wiki_page": "Consumables/The Chariot",
+    "wiki_revision": 16994,
+    "wiki_image": "File:Tarot Card The Chariot.png"
+  },
+  {
+    "id": "tarot-devil",
+    "section": "塔罗牌",
+    "name": "恶魔",
+    "english_name": "The Devil",
+    "aliases": [
+      "魔鬼"
+    ],
+    "summary": "降低非霰弹枪在游戏中的瞄准晃动与散布，效果持续到猎人倒地。",
+    "notes": "倒地时会额外失去一格生命上限。",
+    "wiki_page": "Consumables/The Devil",
+    "wiki_revision": 16997,
+    "wiki_image": "File:Tarot Card The Devil.png"
+  },
+  {
+    "id": "tarot-empress",
+    "section": "塔罗牌",
+    "name": "女皇",
+    "english_name": "The Empress",
+    "aliases": [
+      "皇后",
+      "女帝"
+    ],
+    "summary": "依次获得催化剂、死灵法师和一项随机燃尽或稀有特质。",
+    "notes": "按上述顺序填入特质栏，受猎人特质数量上限限制。",
+    "wiki_page": "Consumables/The Empress",
+    "wiki_revision": 16998,
+    "wiki_image": "File:Tarot Card The Empress.png"
+  },
+  {
+    "id": "tarot-fool",
+    "section": "塔罗牌",
+    "name": "愚者",
+    "english_name": "The Fool",
+    "aliases": [
+      "傻瓜"
+    ],
+    "summary": "重复本场任务中自己上一次使用的塔罗牌效果。",
+    "notes": "需要本场有一张已经使用过的牌作为复制对象。",
+    "wiki_page": "Consumables/The Fool",
+    "wiki_revision": 17000,
+    "wiki_image": "File:Tarot Card The Fool.png"
+  },
+  {
+    "id": "tarot-garden",
+    "section": "塔罗牌",
+    "name": "花园",
+    "english_name": "The Garden",
+    "aliases": [
+      "庭园"
+    ],
+    "summary": "为自己和队友回复生命，并清除流血、燃烧和中毒。",
+    "notes": "会补满现存的生命格。已经失去的生命格不会恢复。",
+    "wiki_page": "Consumables/The Garden",
+    "wiki_revision": 17002,
+    "wiki_image": "File:Tarot Card The Garden.png"
+  },
+  {
+    "id": "tarot-hanged-man",
+    "section": "塔罗牌",
+    "name": "倒吊人",
+    "english_name": "The Hanged Man",
+    "aliases": [
+      "倒悬者",
+      "吊人"
+    ],
+    "summary": "短时间旁观距离最近的敌方猎人。",
+    "notes": "被旁观的猎人事后会听见提示。",
+    "wiki_page": "Consumables/The Hanged Man",
+    "wiki_revision": 17004,
+    "wiki_image": "File:Tarot Card The Hanged Man.png"
+  },
+  {
+    "id": "tarot-high-priestess",
+    "section": "塔罗牌",
+    "name": "女祭司",
+    "english_name": "The High Priestess",
+    "aliases": [
+      "女教皇",
+      "大祭司"
+    ],
+    "summary": "在 30 秒内指示最近一名敌方猎人的方向。",
+    "notes": "效果提供方向线索。该牌随 2.7 更新加入。",
+    "wiki_page": "Consumables/The High Priestess",
+    "wiki_revision": 17006,
+    "wiki_image": "File:Tarot Card The High Priestess.png"
+  },
+  {
+    "id": "tarot-judgement",
+    "section": "塔罗牌",
+    "name": "审判",
+    "english_name": "The Judgement",
+    "aliases": [
+      "Judgment"
+    ],
+    "summary": "将当前增益的剩余时间翻倍，同时把猎人的生命值降至 1。",
+    "notes": "效果作用于使用时已有的增益。",
+    "wiki_page": "Consumables/The Judgement",
+    "wiki_revision": 17007,
+    "wiki_image": "File:Tarot Card The Judgement.png"
+  },
+  {
+    "id": "tarot-magician",
+    "section": "塔罗牌",
+    "name": "魔术师",
+    "english_name": "The Magician",
+    "aliases": [
+      "魔法师"
+    ],
+    "summary": "在当前位置放置黑暗视域诱饵，使用时自己进入重度流血。",
+    "notes": "诱饵可让敌方的线索和首领警示变红；在敌方强化黑暗视域中看起来像猎人。可通过与诱饵互动将其驱散。",
+    "wiki_page": "Consumables/The Magician",
+    "wiki_revision": 17008,
+    "wiki_image": "File:Tarot Card The Magician.png"
+  },
+  {
+    "id": "tarot-moon",
+    "section": "塔罗牌",
+    "name": "月亮",
+    "english_name": "The Moon",
+    "aliases": [
+      "月"
+    ],
+    "summary": "获得 2 秒强化黑暗视域。",
+    "notes": "随 2.5 更新加入。",
+    "wiki_page": "Consumables/The Moon",
+    "wiki_revision": 17463,
+    "wiki_image": "File:Tarot Card The Moon.png"
+  },
+  {
+    "id": "tarot-pathfinder",
+    "section": "塔罗牌",
+    "name": "探路者",
+    "english_name": "The Pathfinder",
+    "aliases": [
+      "寻路者",
+      "开路者"
+    ],
+    "summary": "短时间在自己的地图上标出已被任意猎人调查过的线索。",
+    "notes": "随 2.7 更新加入。",
+    "wiki_page": "Consumables/The Pathfinder",
+    "wiki_revision": 17012,
+    "wiki_image": "File:Tarot Card The Pathfinder.png"
+  },
+  {
+    "id": "tarot-sun",
+    "section": "塔罗牌",
+    "name": "太阳",
+    "english_name": "The Sun",
+    "aliases": [],
+    "summary": "获得持续 90 秒的强化生命再生。",
+    "notes": "可跳过平时的生命再生等待时间。2.7 更新将持续时间从 60 秒延长到 90 秒。",
+    "wiki_page": "Consumables/The Sun",
+    "wiki_revision": 17428,
+    "wiki_image": "File:Tarot Card The Sun.png"
+  },
+  {
+    "id": "tarot-temperance",
+    "section": "塔罗牌",
+    "name": "节制",
+    "english_name": "The Temperance",
+    "aliases": [
+      "调和",
+      "Temperance"
+    ],
+    "summary": "恢复自己在本场任务中最近失去的一项特质。",
+    "notes": "除了消耗掉的燃尽特质，也能恢复因虹吸（Siphon）失去的特质。",
+    "wiki_page": "Consumables/The Temperance",
+    "wiki_revision": 17327,
+    "wiki_image": "File:Consumable Tarot Card The Temperance.png"
+  },
+  {
+    "id": "tarot-tower",
+    "section": "塔罗牌",
+    "name": "高塔",
+    "english_name": "The Tower",
+    "aliases": [
+      "塔"
+    ],
+    "summary": "消灭 65 米范围内的怪物和野外目标，并对范围内的首领造成伤害。",
+    "notes": "使用后自己的猎人会着火。",
+    "wiki_page": "Consumables/The Tower",
+    "wiki_revision": 17014,
+    "wiki_image": "File:Tarot Card The Tower.png"
+  },
+  {
+    "id": "tarot-world",
+    "section": "塔罗牌",
+    "name": "世界",
+    "english_name": "The World",
+    "aliases": [],
+    "summary": "揭示所有首领目标，每揭示一个目标就结算一次线索奖励及效果。",
+    "notes": "可触发与线索相关的特质效果，例如导管（Conduit）。",
+    "wiki_page": "Consumables/The World",
+    "wiki_revision": 17017,
+    "wiki_image": "File:Tarot Card The World.png"
+  }
+]
