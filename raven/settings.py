@@ -3,7 +3,7 @@ from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryFile
 
-from PySide6.QtCore import Qt, QSize, Signal, QSignalBlocker
+from PySide6.QtCore import QEvent, Qt, QSize, Signal, QSignalBlocker
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QButtonGroup, QSizePolicy,
@@ -20,6 +20,18 @@ from .theme import PALETTES, glyph, wordmark
 from .translation_editor import TranslationPanel
 
 NAV_ICONS = {"常规": "sliders", "快捷键": "keyboard", "离线资料": "layers", "中文资料": "book"}
+
+
+class ShortcutEdit(QKeySequenceEdit):
+    """QKeySequenceEdit 把 Tab 当成切换焦点的键，这里改成录成快捷键。"""
+
+    def event(self, event):
+        if (event.type() == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Tab
+                and not event.modifiers()):
+            self.setKeySequence(QKeySequence(Qt.Key.Key_Tab))
+            event.accept()
+            return True
+        return super().event(event)
 
 
 class SettingsPage(QWidget):
@@ -122,7 +134,8 @@ class SettingsPage(QWidget):
         self.add_shortcut_editor(keys, "overlay_hotkey", "显示或隐藏悬浮图层")
         self.editor = self.shortcut_editors["hotkey"]
         self.feedback = self.shortcut_feedback["hotkey"]
-        hint = QLabel("点击输入框，按下新组合后点「应用」。支持 F1–F11，或 Ctrl / Alt 加字母、数字，可搭配 Shift。")
+        hint = QLabel("点击输入框，按下新快捷键后点「应用」。支持 F1–F11、Ctrl / Alt 加字母或数字（可搭配 Shift），"
+                      "也支持 A–Z、0–9、Tab 单键。单键不会独占，游戏里仍能输入该键；在渡鸦的输入框里打字不会触发。")
         hint.setWordWrap(True)
         hint.setObjectName("subtitle")
         keys.addWidget(hint)
@@ -293,7 +306,7 @@ class SettingsPage(QWidget):
         caption = QLabel(title)
         caption.setObjectName("groupLabel")
         layout.addWidget(caption)
-        editor = QKeySequenceEdit(QKeySequence(self.preferences.options[key]))
+        editor = ShortcutEdit(QKeySequence(self.preferences.options[key]))
         editor.setAccessibleName(f"{title}的全局快捷键")
         editor.setMaximumSequenceLength(1)
         self.shortcut_editors[key] = editor

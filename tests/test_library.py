@@ -1,21 +1,24 @@
+import ctypes
 import json
 import os
+import sys
 import tempfile
 import unittest
+from ctypes import wintypes
 from dataclasses import replace
 from unittest.mock import Mock, patch
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsEllipseItem, QMessageBox
+from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsEllipseItem, QLineEdit, QMessageBox
 from PySide6.QtCore import QBuffer, QIODevice, QPoint, QPointF, QRect, QRectF, Qt, QUrl
 from PySide6.QtGui import QImage, QKeySequence, QPixmap
 from PySide6.QtNetwork import QNetworkReply
 from PySide6.QtTest import QTest
 
 from raven.cache_panel import CachePanel
-from raven.hotkey import HOTKEY_LABEL, shortcut_codes
+from raven.hotkey import HOTKEY_LABEL, HotkeyReceiver, KeyboardHookEvent, hooked_key, shortcut_codes
 from raven.images import ImageCache, image_info_url, image_url, png_bytes
 from raven.library import CATEGORY_TREE, Preferences, load_cards
 from raven.map_page import MAP_BOUNDS, MapPage
@@ -283,11 +286,62 @@ class LibraryTests(unittest.TestCase):
         main.close()
         mini.close()
 
+    def test_single_key_listening(self):
+        """裸键走键盘钩子：滤掉注入和长按重复，输入框聚焦时不切图层。"""
+        if sys.platform != "win32":
+            self.skipTest("单键监听依赖 Win32 键盘钩子")
+        pressed = []
+        receiver = HotkeyReceiver(lambda: pressed.append(1))
+        self.addCleanup(receiver.deleteLater)
+        receiver.user32 = ctypes.WinDLL("user32", use_last_error=True)
+        call_next = receiver.user32.CallNextHookEx
+        call_next.argtypes = (wintypes.HHOOK, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+        call_next.restype = ctypes.c_ssize_t
+        receiver.hook_key = ord("M")
+
+        def tap(flags=0, message=receiver.WM_KEYDOWN):
+            event = KeyboardHookEvent(ord("M"), 0, flags, 0, 0)
+            receiver._on_key(0, message, ctypes.addressof(event))
+
+        def pump():
+            QTest.qWait(60)
+
+        tap(flags=receiver.KEY_INJECTED)
+        pump()
+        self.assertEqual(pressed, [], "注入事件不应触发")
+        tap()
+        tap()
+        pump()
+        self.assertEqual(pressed, [1], "长按的重复消息只触发一次")
+        tap(message=receiver.WM_KEYUP)
+        tap()
+        pump()
+        self.assertEqual(pressed, [1, 1])
+
+        edit = QLineEdit()
+        edit.show()
+        edit.setFocus()
+        self.addCleanup(edit.deleteLater)
+        pump()
+        self.assertTrue(receiver.typing(), "输入框应拿到焦点")
+        receiver.pressed.clear()
+        tap()
+        pump()
+        self.assertEqual(pressed, [1, 1], "输入框聚焦时不应触发")
+        edit.close()
+
     def test_shortcuts(self):
         self.assertEqual(shortcut_codes(HOTKEY_LABEL), (3, 0x78))
         self.assertEqual(shortcut_codes("Ctrl+Shift+K"), (6, ord("K")))
         self.assertEqual(shortcut_codes("F8"), (0, 0x77))
-        for label in ("", "A", "Shift+R", "F12", "Ctrl+K, Ctrl+S", "Meta+J"):
+        self.assertEqual(shortcut_codes("M"), (0, ord("M")))
+        self.assertEqual(shortcut_codes("7"), (0, ord("7")))
+        self.assertEqual(shortcut_codes("Tab"), (0, 0x09))
+        self.assertTrue(hooked_key(*shortcut_codes("M")))
+        self.assertTrue(hooked_key(*shortcut_codes("Tab")))
+        self.assertFalse(hooked_key(*shortcut_codes("F8")))
+        self.assertFalse(hooked_key(*shortcut_codes("Ctrl+M")))
+        for label in ("", "Shift+R", "F12", "Ctrl+K, Ctrl+S", "Meta+J", "Ctrl+Tab"):
             with self.assertRaises(ValueError, msg=label):
                 shortcut_codes(label)
 
@@ -316,10 +370,18 @@ class LibraryTests(unittest.TestCase):
         page.shortcut_requested.connect(requested.append)
         page.editor.setKeySequence(QKeySequence("Ctrl+Shift+K"))
         page.apply()
-        page.editor.setKeySequence(QKeySequence("A"))
+        page.editor.setKeySequence(QKeySequence("Shift+R"))
         page.apply()
         page.reset()
         self.assertEqual(requested, ["Ctrl+Shift+K", HOTKEY_LABEL])
+        # Tab 原本会被拿去切换焦点，录入框需要把它当成快捷键录下来。
+        page.editor.setFocus()
+        focused = page.editor.hasFocus()
+        QTest.keyClick(page.editor, Qt.Key.Key_Tab)
+        self.assertEqual(page.editor.keySequence().toString(), "Tab")
+        self.assertEqual(page.editor.hasFocus(), focused)
+        page.apply()
+        self.assertEqual(requested[-1], "Tab")
         overlay_requested = []
         page.overlay_shortcut_requested.connect(overlay_requested.append)
         overlay_editor = page.shortcut_editors["overlay_hotkey"]
