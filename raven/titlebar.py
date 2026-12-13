@@ -1,22 +1,14 @@
-from PySide6.QtCore import QEvent, QPoint, QRect, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QSizeGrip, QWidget
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QPushButton, QSizeGrip, QTabBar, QWidget
+
+from .theme import keyed_mark
 
 
 def transparent_icon(source: QImage) -> QIcon:
     # Extract the copper silhouette once, before Qt scales it for each window and the taskbar.
-    if source.isNull():
-        return QIcon()
-    image = QImage(source.size(), QImage.Format.Format_ARGB32_Premultiplied)
-    background = source.pixelColor(0, 0).red()
-    copper = QColor("#c68f6d")
-    contrast = max(1, copper.red() - background)
-    for y in range(source.height()):
-        for x in range(source.width()):
-            coverage = (source.pixelColor(x, y).red() - background) / contrast
-            copper.setAlphaF(min(1.0, max(0.0, (coverage - 0.04) / 0.92)))
-            image.setPixelColor(x, y, copper)
-    return QIcon(QPixmap.fromImage(image))
+    pixmap = keyed_mark(source, "#c68f6d")
+    return QIcon(pixmap) if not pixmap.isNull() else QIcon()
 
 
 class CornerGrip(QSizeGrip):
@@ -62,30 +54,33 @@ class CaptionButton(QPushButton):
             painter.drawRect(QRect(-5, -5, 10, 10))
 
 
-class TitleBar(QWidget):
+class HeaderBar(QWidget):
+    """窗口最上方的单行外壳：品牌、页签、操作和窗口按钮共用一行。"""
+
     maximized_changed = Signal(bool)
 
     def __init__(self, window: QWidget, close_label: str):
         super().__init__(window)
         self.owner = window
         self.drag_origin: QPoint | None = None
-        self.setObjectName("titleBar")
+        self.brand: QWidget | None = None
+        self.actions: QWidget | None = None
+        self.setObjectName("headerBar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 0, 0, 0)
-        layout.setSpacing(0)
-        if not window.windowIcon().isNull():
-            emblem = QLabel()
-            emblem.setObjectName("titleEmblem")
-            emblem.setPixmap(window.windowIcon().pixmap(18, 18))
-            emblem.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-            layout.addWidget(emblem)
-            layout.addSpacing(6)
-        title = QLabel(window.windowTitle())
-        title.setObjectName("titleBarLabel")
-        title.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        layout.addWidget(title)
-        layout.addStretch()
+        self.box = QHBoxLayout(self)
+        self.box.setContentsMargins(12, 0, 0, 0)
+        self.box.setSpacing(0)
+
+        self.tabs = QTabBar()
+        self.tabs.setAccessibleName("页面")
+        self.tabs.setDrawBase(False)
+        self.tabs.setExpanding(False)
+        self.tabs.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.tabs.setIconSize(QSize(16, 16))
+        self.tabs.setUsesScrollButtons(True)
+        self.tabs.setElideMode(Qt.TextElideMode.ElideRight)
+        self.box.addWidget(self.tabs, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.box.addStretch(1)
 
         self.minimize = CaptionButton("minimize", "最小化")
         self.maximize = CaptionButton("maximize", "最大化")
@@ -94,8 +89,23 @@ class TitleBar(QWidget):
         self.maximize.clicked.connect(self.toggle_maximized)
         self.close_button.clicked.connect(window.close)
         for button in (self.minimize, self.maximize, self.close_button):
-            layout.addWidget(button)
+            self.box.addWidget(button)
         window.installEventFilter(self)
+
+    def set_brand(self, widget: QWidget) -> None:
+        if self.brand is not None:
+            self.box.removeWidget(self.brand)
+            self.brand.deleteLater()
+        self.brand = widget
+        self.box.insertWidget(0, widget, 0, Qt.AlignmentFlag.AlignVCenter)
+
+    def set_actions(self, widget: QWidget) -> None:
+        if self.actions is not None:
+            self.box.removeWidget(self.actions)
+            self.actions.deleteLater()
+        self.actions = widget
+        self.box.insertWidget(self.box.indexOf(self.minimize), widget, 0,
+                              Qt.AlignmentFlag.AlignVCenter)
 
     def toggle_maximized(self) -> None:
         if self.owner.isMaximized():
