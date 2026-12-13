@@ -16,7 +16,7 @@ from PySide6.QtTest import QTest
 
 from raven.cache_panel import CachePanel
 from raven.hotkey import HOTKEY_LABEL, shortcut_codes
-from raven.images import ImageCache, image_info_url, image_url
+from raven.images import ImageCache, image_info_url, image_url, png_bytes
 from raven.library import CATEGORY_TREE, Preferences, load_cards
 from raven.map_page import MAP_BOUNDS, MapPage
 from raven.map_overlay import MapOverlay, default_overlay_geometry
@@ -108,6 +108,35 @@ class LibraryTests(unittest.TestCase):
         self.assertTrue(self.cards[0].matches("ＢＯＳＳ 屠戶"))
         self.assertEqual([card.id for card in self.cards if card.matches("腐鳄")], ["rotjaw"])
 
+    def test_target_stats_and_variants(self):
+        targets = [card for card in self.cards
+                   if card.section in ("首领", "野外目标", "怪物")]
+        self.assertEqual(len(targets), 21)
+        self.assertTrue(all(card.health > 0 for card in targets))
+        self.assertTrue(all(card.xp or card.banish_xp for card in targets))
+        self.assertFalse(any(card.section in ("首领", "野外目标") and not card.banish_xp
+                             for card in targets))
+        # Every artwork-bearing target shares at most one image per variant pair,
+        # and the Leech has no dedicated artwork.
+        illustrated = [card for card in targets if card.wiki_image]
+        self.assertEqual(len(illustrated), 20)
+        self.assertEqual(sum(card.id == "leech" for card in targets), 1)
+        self.assertFalse(next(card for card in targets if card.id == "leech").wiki_image)
+
+        butcher = next(card for card in targets if card.id == "butcher")
+        self.assertEqual((butcher.health, butcher.banish_xp), (2000, 350))
+        self.assertEqual(butcher.multipliers,
+                         {"head": 0, "chest": 0.75, "arms": 0.5, "legs": 0.5})
+
+        variants = {card.id: card for card in targets
+                    if card.id in ("bileweaver", "bloodweaver")}
+        self.assertEqual(set(variants), {"bileweaver", "bloodweaver"})
+        self.assertEqual(variants["bileweaver"].wiki_key, "Monsters/Weaver#Bileweaver")
+        self.assertEqual(variants["bloodweaver"].wiki_key, "Monsters/Weaver#Bloodweaver")
+        for card in variants.values():
+            self.assertEqual(card.multipliers, {})
+            self.assertEqual((card.health, card.xp), (30, 10))
+
     def test_category_menu(self):
         self.assertEqual([label for label, _ in CATEGORY_TREE],
                          ["武器", "弹药", "装备", "目标", "特质", "基础机制"])
@@ -146,7 +175,7 @@ class LibraryTests(unittest.TestCase):
             "近战武器": 6, "组合武器": 7, "特殊武器": 4,
             "弹药": 43,
             "全部装备": 80, "工具": 24, "消耗品": 40, "塔罗牌": 16,
-            "全部目标": 18, "首领": 5, "野外目标": 2, "怪物": 11,
+            "全部目标": 21, "首领": 5, "野外目标": 2, "怪物": 14,
             "全部特质": 87, "猎人特质": 65, "活动特质": 12, "历史特质": 10,
             "基础机制": 7,
         }
@@ -542,6 +571,60 @@ Additional information.
         self.assertEqual(data["items"]["Ammo#Compact_Ammo"]["text"], "* Compact game effect")
         self.assertEqual(data["items"]["Ammo#Medium_Ammo"]["text"], "* Medium game effect")
 
+    def test_variant_anchors_keep_page_introduction(self):
+        group = [card for card in self.cache.groups["怪物"]
+                 if card.id in ("bileweaver", "bloodweaver", "leech")]
+        pages = [{"title": card.wiki_page, "revisions": [{
+            "revid": card.wiki_revision,
+            "slots": {"main": {"content": "Weavers are little spider-like creatures found at the nest."}},
+        }]} for card in group]
+        data = extract({"query": {"pages": pages}}, group)
+        validate(data, group)
+        self.assertEqual(len(data["items"]), 3)
+        for card in group:
+            self.assertEqual(data["items"][card.wiki_key]["text"],
+                             "Weavers are little spider-like creatures found at the nest.")
+
+    def test_target_stats_render_in_both_languages(self):
+        prefs = Preferences(self.folder / "stats-preferences.json")
+        window = ReferenceWindow(self.cards, prefs, cache=self.cache)
+        window.show()
+        window.section.set_category("首领")
+        window.search.setText("屠夫")
+        self.app.processEvents()
+        self.assertEqual(window.active_card.id, "butcher")
+        text = window.reader.toPlainText()
+        self.assertIn("基础数据", text)
+        self.assertIn("生命值", text)
+        self.assertIn("2,000", text)
+        self.assertIn("驱逐 350", text)
+        self.assertIn("头部 ×0 · 胸部 ×0.75 · 手臂 ×0.5 · 腿部 ×0.5", text)
+
+        window.english.click()
+        self.app.processEvents()
+        text = window.reader.toPlainText()
+        self.assertIn("HP", text)
+        self.assertIn("Banish 350", text)
+        self.assertIn("Head ×0 · Chest ×0.75 · Arms ×0.5 · Legs ×0.5", text)
+        next(button for button in window.english.group().buttons()
+             if button.text() == "中文").click()
+        self.app.processEvents()
+        window.section.set_category("全部目标")
+
+        window.search.setText("肉瘤怪")
+        self.app.processEvents()
+        self.assertEqual(window.active_card.id, "meathead")
+        self.assertIn("头部 —", window.reader.toPlainText())
+        window.search.setText("胆汁织网者")
+        self.app.processEvents()
+        self.assertEqual(window.active_card.id, "bileweaver")
+        text = window.reader.toPlainText()
+        self.assertIn("生命值", text)
+        self.assertIn("30", text)
+        self.assertNotIn("头部", text)
+        self.assertNotIn("手臂", text)
+        window.close()
+
     def test_partial_and_corrupt_cache(self):
         group = self.cache.groups["首领"]
         pages = [{"title": c.wiki_page, "revisions": [{
@@ -654,8 +737,8 @@ Additional information.
         window.reset_filters.click()
         self.assertEqual(window.matches, self.cards)
         self.assertTrue(window.search.hasFocus())
-        self.assertTrue(window.preview.isHidden())
-        self.assertTrue(window.preview_column.isHidden())
+        self.assertFalse(window.preview.isHidden())
+        self.assertFalse(window.preview_column.isHidden())
 
     def test_windows(self):
         prefs = Preferences(self.folder / "preferences.json")
@@ -726,6 +809,12 @@ Additional information.
         self.assertIn("iiurlwidth=240", info_url)
         self.assertIn("File%3ATarot+Card+The+Fool.png", info_url)
         self.assertEqual(image_url(payload, card.wiki_image), thumb)
+        jpeg_payload = {"query": {"pages": [{"title": card.wiki_image, "imageinfo": [{
+            "mime": "image/jpeg",
+            "thumburl": thumb,
+            "url": "https://huntshowdown.wiki.gg/images/Target.jpg",
+        }]}]}}
+        self.assertEqual(image_url(jpeg_payload, card.wiki_image), thumb)
 
         invalid = [
             {"query": {"pages": [{"title": card.wiki_image, "missing": True}]}},
@@ -745,6 +834,13 @@ Additional information.
         image.save(buffer, "PNG")
         png = bytes(buffer.data())
         buffer.close()
+        jpeg_buffer = QBuffer()
+        jpeg_buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        self.assertTrue(image.save(jpeg_buffer, "JPEG"))
+        jpeg = bytes(jpeg_buffer.data())
+        jpeg_buffer.close()
+        self.assertTrue(jpeg.startswith(b"\xff\xd8"))
+        self.assertTrue(png_bytes(jpeg).startswith(b"\x89PNG"))
 
         images = ImageCache(self.folder / "images")
         self.assertFalse(images.has(card))
@@ -773,6 +869,19 @@ Additional information.
         images._image_finished(image_reply, card)
         self.assertEqual(changed, [card.id])
         self.assertEqual(failed, [])
+        self.assertTrue(images.has(card))
+
+        images.path(card).unlink()
+        images.pixmaps.clear()
+        changed.clear()
+        jpeg_reply = Mock()
+        jpeg_reply.error.return_value = QNetworkReply.NetworkError.NoError
+        jpeg_reply.url.return_value = QUrl(thumb)
+        jpeg_reply.readAll.return_value = jpeg
+        images.pending.add(card.id)
+        images._image_finished(jpeg_reply, card)
+        self.assertEqual(changed, [card.id])
+        self.assertTrue(images.path(card).read_bytes().startswith(b"\x89PNG"))
         self.assertTrue(images.has(card))
 
         images.path(card).unlink()
@@ -849,6 +958,29 @@ Additional information.
             self.assertEqual(group, "traits")
             self.assertEqual(len(cards), 87)
             self.assertTrue(all(card.wiki_image for card in cards))
+        window.close()
+
+    def test_target_image_batch_click(self):
+        empty = ImageCache(self.folder / "target-images")
+        prefs = Preferences(self.folder / "target-preferences.json")
+        window = ReferenceWindow(self.cards, prefs, cache=self.cache, images=empty)
+        window.show()
+        window.section.set_category("全部目标")
+        window.search.setText("屠夫")
+        self.app.processEvents()
+        self.assertEqual(window.active_card.id, "butcher")
+        self.assertFalse(window.preview.isHidden())
+        self.assertEqual(window.preview.text(), "点击获取全部目标图像")
+        self.assertEqual(window.preview.mapTo(window, QPoint(0, 0)).y(),
+                         window.reader.mapTo(window, QPoint(0, 0)).y())
+        with patch.object(empty, "request_group") as request_group:
+            window.preview.clicked.emit()
+            request_group.assert_called_once()
+            cards, group = request_group.call_args.args
+            self.assertEqual(group, "target")
+            self.assertEqual(len(cards), 20)
+            self.assertTrue(all(card.wiki_image for card in cards))
+            self.assertNotIn("leech", {card.id for card in cards})
         window.close()
 
     def test_image_batch_cache(self):

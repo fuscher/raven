@@ -5,8 +5,8 @@ import re
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
-from PySide6.QtCore import QFileDevice, QIODevice, QObject, QSaveFile, Signal, QUrl
-from PySide6.QtGui import QPixmap
+from PySide6.QtCore import QBuffer, QFileDevice, QIODevice, QObject, QSaveFile, Signal, QUrl
+from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 from .library import Card
@@ -17,6 +17,7 @@ USER_AGENT = b"RAVEN/0.1 (+https://github.com/fuscher/raven)"
 THUMBNAIL_WIDTH = 240
 MAX_BYTES = 2 * 1024 * 1024
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+ALLOWED_MIME = ("image/png", "image/jpeg")
 MAX_PARALLEL = 4
 
 
@@ -33,7 +34,7 @@ def image_url(data: dict, title: str) -> str:
         info = data["query"]["pages"][0]["imageinfo"][0]
     except (KeyError, IndexError, TypeError) as error:
         raise ValueError("No image information") from error
-    if info.get("mime") != "image/png":
+    if info.get("mime") not in ALLOWED_MIME:
         raise ValueError("Unexpected image type")
     url = info.get("thumburl") or info.get("url")
     parts = urlsplit(url or "")
@@ -55,6 +56,19 @@ def image_stem(card: Card) -> str:
 
 def is_png(data: bytes) -> bool:
     return len(data) > len(PNG_SIGNATURE) and data.startswith(PNG_SIGNATURE)
+
+
+def png_bytes(data: bytes) -> bytes:
+    """Keep the cache PNG-only even when the wiki serves a JPEG artwork."""
+    if is_png(data):
+        return data
+    image = QImage.fromData(data)
+    if image.isNull():
+        raise ValueError("Response is not a supported image")
+    buffer = QBuffer()
+    if not buffer.open(QIODevice.OpenModeFlag.WriteOnly) or not image.save(buffer, "PNG"):
+        raise ValueError("Could not convert image to PNG")
+    return bytes(buffer.data())
 
 
 class ImageCache(QObject):
@@ -230,7 +244,7 @@ class ImageCache(QObject):
             final = urlsplit(reply.url().toString())
             if final.scheme != "https" or final.hostname != HOST:
                 raise ValueError("Unexpected image address")
-            data = bytes(reply.readAll())
+            data = png_bytes(bytes(reply.readAll()))
             if not is_png(data):
                 raise ValueError("Response is not a PNG image")
             if len(data) > MAX_BYTES:
