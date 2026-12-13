@@ -116,12 +116,13 @@ class LibraryTests(unittest.TestCase):
         self.assertTrue(all(card.xp or card.banish_xp for card in targets))
         self.assertFalse(any(card.section in ("首领", "野外目标") and not card.banish_xp
                              for card in targets))
-        # Every artwork-bearing target shares at most one image per variant pair,
-        # and the Leech has no dedicated artwork.
+        # Every target except the Leech has its own wiki artwork; the Leech is
+        # illustrated locally because the wiki has no image for it.
         illustrated = [card for card in targets if card.wiki_image]
         self.assertEqual(len(illustrated), 20)
-        self.assertEqual(sum(card.id == "leech" for card in targets), 1)
-        self.assertFalse(next(card for card in targets if card.id == "leech").wiki_image)
+        self.assertEqual(len({card.wiki_image for card in illustrated}), 20)
+        leech = next(card for card in targets if card.id == "leech")
+        self.assertFalse(leech.wiki_image)
 
         butcher = next(card for card in targets if card.id == "butcher")
         self.assertEqual((butcher.health, butcher.banish_xp), (2000, 350))
@@ -129,10 +130,15 @@ class LibraryTests(unittest.TestCase):
                          {"head": 0, "chest": 0.75, "arms": 0.5, "legs": 0.5})
 
         variants = {card.id: card for card in targets
-                    if card.id in ("bileweaver", "bloodweaver")}
-        self.assertEqual(set(variants), {"bileweaver", "bloodweaver"})
+                    if card.id in ("weaver", "bileweaver", "bloodweaver")}
+        self.assertEqual(set(variants), {"weaver", "bileweaver", "bloodweaver"})
         self.assertEqual(variants["bileweaver"].wiki_key, "Monsters/Weaver#Bileweaver")
         self.assertEqual(variants["bloodweaver"].wiki_key, "Monsters/Weaver#Bloodweaver")
+        self.assertEqual(set(card.wiki_image for card in variants.values()), {
+            "File:Wallpaper Web of the Empress Bileweaver Swarm.jpg",
+            "File:Lore Bileweavers Mastery.jpg",
+            "File:Wallpaper Flame Rifle Bileweavers.jpg",
+        })
         for card in variants.values():
             self.assertEqual(card.multipliers, {})
             self.assertEqual((card.health, card.xp), (30, 10))
@@ -598,14 +604,18 @@ Additional information.
         self.assertIn("生命值", text)
         self.assertIn("2,000", text)
         self.assertIn("驱逐 350", text)
-        self.assertIn("头部 ×0 · 胸部 ×0.75 · 手臂 ×0.5 · 腿部 ×0.5", text)
+        self.assertIn("头部 ×0\n胸部 ×0.75\n手臂 ×0.5\n腿部 ×0.5", text)
+        self.assertEqual(ReferenceWindow.stat_lines(window.active_card)[-4:],
+                         ["头部 ×0", "胸部 ×0.75", "手臂 ×0.5", "腿部 ×0.5"])
 
         window.english.click()
         self.app.processEvents()
         text = window.reader.toPlainText()
         self.assertIn("HP", text)
         self.assertIn("Banish 350", text)
-        self.assertIn("Head ×0 · Chest ×0.75 · Arms ×0.5 · Legs ×0.5", text)
+        self.assertIn("Head ×0\nChest ×0.75\nArms ×0.5\nLegs ×0.5", text)
+        self.assertEqual(ReferenceWindow.stat_lines(window.active_card, True)[-4:],
+                         ["Head ×0", "Chest ×0.75", "Arms ×0.5", "Legs ×0.5"])
         next(button for button in window.english.group().buttons()
              if button.text() == "中文").click()
         self.app.processEvents()
@@ -981,6 +991,29 @@ Additional information.
             self.assertEqual(len(cards), 20)
             self.assertTrue(all(card.wiki_image for card in cards))
             self.assertNotIn("leech", {card.id for card in cards})
+        window.close()
+
+    def test_leech_uses_local_artwork(self):
+        empty = ImageCache(self.folder / "leech-images")
+        prefs = Preferences(self.folder / "leech-preferences.json")
+        window = ReferenceWindow(self.cards, prefs, cache=self.cache, images=empty)
+        window.show()
+        window.section.set_category("全部目标")
+        window.search.setText("水蛭")
+        self.app.processEvents()
+        self.assertEqual(window.active_card.id, "leech")
+        self.assertFalse(window.preview.isHidden())
+        self.assertIsNotNone(window.preview.original)
+        self.assertFalse(window.preview.pixmap().isNull())
+        self.assertEqual(window.preview.text(), "")
+        self.assertIn("本地示意图", window.preview.toolTip())
+        self.assertIn("本地示意图", window.artwork.text())
+        self.assertNotIn("<a", window.artwork.text())
+        with patch.object(empty, "request_group") as request_group, \
+                patch.object(empty, "request") as request:
+            window.preview.clicked.emit()
+            request_group.assert_not_called()
+            request.assert_not_called()
         window.close()
 
     def test_image_batch_cache(self):

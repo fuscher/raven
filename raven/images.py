@@ -1,12 +1,15 @@
 import hashlib
 import json
 import logging
+import math
 import re
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
-from PySide6.QtCore import QBuffer, QFileDevice, QIODevice, QObject, QSaveFile, Signal, QUrl
-from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtCore import QBuffer, QFileDevice, QIODevice, QObject, QPointF, QSaveFile, Qt, Signal, QUrl
+from PySide6.QtGui import (
+    QColor, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient,
+)
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 from .library import Card
@@ -19,6 +22,136 @@ MAX_BYTES = 2 * 1024 * 1024
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 ALLOWED_MIME = ("image/png", "image/jpeg")
 MAX_PARALLEL = 4
+
+_LOCAL_ART: dict[str, QPixmap] = {}
+
+
+def local_pixmap(card: Card) -> QPixmap | None:
+    """Original RAVEN artwork for cards that have no wiki image.
+
+    The Leech is documented on the wiki but has no artwork there, so its card
+    is illustrated with a drawing made locally instead of third-party art.
+    """
+    if card.wiki_image or card.id != "leech":
+        return None
+    pixmap = _LOCAL_ART.get(card.id)
+    if pixmap is None:
+        pixmap = _paint_leech()
+        _LOCAL_ART[card.id] = pixmap
+    return pixmap
+
+
+def _paint_leech() -> QPixmap:
+    width, height = 480, 270
+    pixmap = QPixmap(width, height)
+    pixmap.fill(QColor("#0c1210"))
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+    backdrop = QLinearGradient(0, 0, 0, height)
+    backdrop.setColorAt(0.0, QColor("#152019"))
+    backdrop.setColorAt(1.0, QColor("#070a09"))
+    painter.fillRect(0, 0, width, height, backdrop)
+
+    # Faint webbing keeps the frame in the Hunt mood without borrowing artwork.
+    painter.setPen(QPen(QColor(206, 214, 204, 20), 1.0))
+    for y, bend in ((22, 90), (48, 150), (76, 210)):
+        web = QPainterPath(QPointF(0, y))
+        web.quadTo(width * 0.55, bend, width, y + 44)
+        painter.drawPath(web)
+
+    halo = QRadialGradient(width * 0.5, height * 0.6, width * 0.55)
+    halo.setColorAt(0.0, QColor(150, 174, 150, 26))
+    halo.setColorAt(1.0, QColor(0, 0, 0, 0))
+    painter.fillRect(0, 0, width, height, halo)
+
+    vignette = QRadialGradient(width * 0.5, height * 0.5, width * 0.62)
+    vignette.setColorAt(0.58, QColor(0, 0, 0, 0))
+    vignette.setColorAt(1.0, QColor(0, 0, 0, 170))
+    painter.fillRect(0, 0, width, height, vignette)
+
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(0, 0, 0, 140))
+    painter.drawEllipse(QPointF(248, 207), 150, 17)
+
+    spine = QPainterPath()
+    spine.moveTo(74, 180)
+    spine.cubicTo(156, 102, 246, 222, 402, 116)
+
+    steps = 112
+    rings = []
+    top, bottom = [], []
+    for index in range(steps + 1):
+        t = index / steps
+        point = spine.pointAtPercent(t)
+        angle = spine.angleAtPercent(t)
+        radians = math.radians(angle)
+        nx, ny = -math.sin(radians), math.cos(radians)
+        radius = (6.0 + 33.0 * math.sin(math.pi * t) ** 0.6) * (
+            1.0 + 0.045 * math.sin(t * math.pi * 11))
+        rings.append((point, nx, ny, radius, angle))
+        top.append(QPointF(point.x() + nx * radius, point.y() + ny * radius))
+        bottom.append(QPointF(point.x() - nx * radius, point.y() - ny * radius))
+
+    body = QPainterPath()
+    body.moveTo(top[0])
+    for point in top[1:]:
+        body.lineTo(point)
+    for point in reversed(bottom):
+        body.lineTo(point)
+    body.closeSubpath()
+
+    skin = QLinearGradient(0, 70, 0, 235)
+    skin.setColorAt(0.0, QColor("#7b3d36"))
+    skin.setColorAt(0.42, QColor("#542225"))
+    skin.setColorAt(1.0, QColor("#1d0b0f"))
+    painter.setBrush(skin)
+    painter.setPen(QPen(QColor(132, 58, 52, 230), 1.6))
+    painter.drawPath(body)
+
+    painter.setPen(QPen(QColor(20, 7, 9, 165), 1.7))
+    for index in range(8, steps - 6, 6):
+        point, nx, ny, radius, _ = rings[index]
+        painter.drawLine(
+            QPointF(point.x() - nx * radius, point.y() - ny * radius),
+            QPointF(point.x() + nx * radius * 0.62, point.y() + ny * radius * 0.62),
+        )
+
+    sheen = QPainterPath()
+    for index in range(18, 88):
+        point, _nx, _ny, radius, _ = rings[index]
+        spot = QPointF(point.x(), point.y() - radius * 0.42)
+        if index == 18:
+            sheen.moveTo(spot)
+        else:
+            sheen.lineTo(spot)
+    sheen_pen = QPen(QColor(255, 205, 180, 62), 3.0)
+    sheen_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    painter.setPen(sheen_pen)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawPath(sheen)
+
+    for index, size in ((steps - 3, 11.0), (3, 8.0)):
+        point, _nx, _ny, _radius, angle = rings[index]
+        painter.save()
+        painter.translate(point)
+        painter.rotate(angle)
+        painter.setPen(QPen(QColor(150, 74, 66, 220), 1.4))
+        painter.setBrush(QColor("#2a0f13"))
+        painter.drawEllipse(QPointF(0, 0), size, size * 0.72)
+        painter.setBrush(QColor("#5d2628"))
+        painter.drawEllipse(QPointF(0, 0), size * 0.46, size * 0.34)
+        painter.restore()
+
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(150, 32, 38, 235))
+    painter.drawEllipse(QPointF(417, 136), 4.2, 6.0)
+    painter.setBrush(QColor(198, 78, 74, 210))
+    painter.drawEllipse(QPointF(416, 141), 1.5, 2.2)
+
+    painter.end()
+    return pixmap
+
 
 
 def image_info_url(wiki_image: str, width: int = THUMBNAIL_WIDTH) -> str:

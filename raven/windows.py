@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 
 from .catalog_view import EntryBanner, EntryDelegate
 from .theme import PALETTES, glyph, stylesheet
-from .images import ImageCache
+from .images import ImageCache, local_pixmap
 from .library import CATEGORY_TREE, Card, Preferences
 from .map_page import MapPage
 from .settings import SettingsPage
@@ -747,16 +747,13 @@ class ReferenceWindow(QWidget):
         elif card.xp:
             lines.append(f"{'XP' if english else '经验'}　{card.xp:,}")
         if card.multipliers:
-            parts = []
             for key, label_en, label_zh in (("head", "Head", "头部"), ("chest", "Chest", "胸部"),
                                             ("arms", "Arms", "手臂"), ("legs", "Legs", "腿部")):
                 if key not in card.multipliers:
                     continue
                 value = card.multipliers[key]
                 shown = "—" if value is None else f"×{value:g}"
-                parts.append(f"{label_en if english else label_zh} {shown}")
-            if parts:
-                lines.append(" · ".join(parts))
+                lines.append(f"{label_en if english else label_zh} {shown}")
         return lines
 
     def render(self, card):
@@ -769,12 +766,17 @@ class ReferenceWindow(QWidget):
         if not self.compact:
             colors = PALETTES[self.theme]
             page = "https://huntshowdown.wiki.gg/wiki/" + quote(card.wiki_page)
-            self.artwork.setVisible(bool(card.wiki_image))
+            local_art = local_pixmap(card)
+            self.artwork.setVisible(bool(card.wiki_image) or local_art is not None)
             if card.wiki_image:
                 image_path = quote(card.wiki_image.replace(" ", "_"), safe=":")
                 _label, noun = self.group_text(self.image_group(card))
                 self.artwork.setText(f'<a style="color:{colors.accent}" '
                                      f'href="https://huntshowdown.wiki.gg/wiki/{image_path}">Wiki {noun} ↗</a>')
+                self.artwork.setToolTip("在浏览器打开 Wiki 图片页及其版权说明")
+            elif local_art is not None:
+                self.artwork.setText(f'<span style="color:{colors.muted}">本地示意图 · 无 Wiki 图像</span>')
+                self.artwork.setToolTip("由 RAVEN 本地绘制，未使用第三方图像素材")
             anchor = f"#{quote(card.wiki_anchor)}" if card.wiki_anchor else ""
             item = self.cache.cached_item(card) if self.cache else None
             english_url = page + anchor
@@ -829,12 +831,19 @@ class ReferenceWindow(QWidget):
     def show_image(self, card: Card) -> None:
         if self.compact:
             return
-        if self.images is None or not card.wiki_image:
+        local = local_pixmap(card)
+        if local is None and (self.images is None or not card.wiki_image):
             self.preview.hide()
             self.preview_column.hide()
             return
         self.preview_column.show()
         self.preview.show()
+        if local is not None:
+            self.preview.show_pixmap(local)
+            self.preview.setCursor(Qt.CursorShape.ArrowCursor)
+            self.preview.setToolTip("本地示意图：由 RAVEN 绘制，未使用第三方图像素材")
+            self.set_preview_cached(True)
+            return
         group = self.image_group(card)
         label, noun = self.group_text(group) if group else ("", "牌面")
         if group and self.images.is_batching(group):
