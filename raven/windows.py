@@ -77,7 +77,11 @@ class SettingsButton(QPushButton):
 
 class ImagePreview(QLabel):
     clicked = Signal()
+    width_changed = Signal(int)
     PLACEHOLDER_HEIGHT = 180
+    IMAGE_WIDTH = 140
+    WIDE_IMAGE_WIDTH = 248
+    PADDING = 16
 
     def __init__(self):
         super().__init__()
@@ -85,25 +89,50 @@ class ImagePreview(QLabel):
         self.setAccessibleName("卡面预览")
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setWordWrap(True)
-        self.setFixedWidth(156)
+        self.content_width = self.IMAGE_WIDTH
+        self.setFixedWidth(self.content_width + self.PADDING)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.desired_height = self.PLACEHOLDER_HEIGHT
         self.setFixedHeight(self.PLACEHOLDER_HEIGHT)
         self.original = None
+        self.wide_allowed = True
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
+    def set_wide_allowed(self, allowed: bool) -> None:
+        """Give landscape artwork a wider column only when the window has room."""
+        if allowed == self.wide_allowed:
+            return
+        self.wide_allowed = allowed
+        if self.original is not None:
+            self.show_pixmap(self.original)
+
     def clear(self):
         self.original = None
+        self.set_content_width(self.IMAGE_WIDTH)
         self.set_desired_height(self.PLACEHOLDER_HEIGHT)
         super().clear()
 
+    @staticmethod
+    def is_wide(pixmap) -> bool:
+        return pixmap.width() >= pixmap.height() * 1.2
+
     def show_pixmap(self, pixmap):
         self.original = pixmap
-        width = min(140, max(1, pixmap.width() * 2))
+        wide = self.wide_allowed and self.is_wide(pixmap)
+        self.set_content_width(self.WIDE_IMAGE_WIDTH if wide else self.IMAGE_WIDTH)
+        width = min(self.content_width, max(1, pixmap.width() * 2))
         height = round(width * pixmap.height() / max(1, pixmap.width()))
         self.set_desired_height(max(96, min(280, height + 18)))
         self.fit_image()
+
+    def set_content_width(self, width):
+        if width == self.content_width:
+            return
+        self.content_width = width
+        total = width + self.PADDING
+        self.setFixedWidth(total)
+        self.width_changed.emit(total)
 
     def set_desired_height(self, height):
         self.desired_height = height
@@ -116,7 +145,7 @@ class ImagePreview(QLabel):
     def fit_image(self):
         if self.original is not None:
             self.setPixmap(self.original.scaled(
-                min(140, self.original.width() * 2), max(1, self.height() - 18),
+                min(self.content_width, self.original.width() * 2), max(1, self.height() - 18),
                 Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation,
             ))
 
@@ -144,6 +173,7 @@ class PreviewColumn(QWidget):
         super().__init__()
         self.preview = preview
         self.setFixedWidth(preview.width())
+        preview.width_changed.connect(self.setFixedWidth)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Ignored)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -649,6 +679,8 @@ class ReferenceWindow(QWidget):
         dense = self.theme == "signal"
         tight = self.height() < 580
         narrow = self.width() < 860
+        if hasattr(self, "preview"):
+            self.preview.set_wide_allowed(not narrow)
         self.index_panel.setFixedWidth(max(196, min(276, self.width() // 4)))
         self.article.setSpacing(6 if tight else 10)
         margin = 12 if tight else (16 if narrow else 24)

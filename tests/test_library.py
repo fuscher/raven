@@ -30,7 +30,7 @@ from raven.wiki_map import (
     map_identity,
     parse_markers,
 )
-from raven.windows import ReferenceWindow, STYLE
+from raven.windows import ImagePreview, ReferenceWindow, STYLE
 from raven.theme import stylesheet
 from raven.translation_editor import ImportConfirmation, TranslationDialog, TranslationPanel, read_translation_backup
 
@@ -917,6 +917,7 @@ Additional information.
         self.app.processEvents()
         self.assertFalse(window.preview.isHidden())
         self.assertFalse(window.preview.pixmap().isNull())
+        self.assertEqual(window.preview.width(), 156)
         self.assertEqual(window.preview.mapTo(window, QPoint(0, 0)).y(),
                          window.reader.mapTo(window, QPoint(0, 0)).y())
         window.close()
@@ -991,6 +992,29 @@ Additional information.
             self.assertEqual(len(cards), 20)
             self.assertTrue(all(card.wiki_image for card in cards))
             self.assertNotIn("leech", {card.id for card in cards})
+        window.close()
+
+    def test_wide_target_preview_gets_a_larger_column(self):
+        card = next(card for card in self.cards if card.id == "butcher")
+        images = ImageCache(self.folder / "wide-target-images")
+        images.path(card).parent.mkdir(parents=True, exist_ok=True)
+        images.path(card).write_bytes(make_png(240, 135))
+        prefs = Preferences(self.folder / "wide-target-preferences.json")
+        window = ReferenceWindow(self.cards, prefs, cache=self.cache, images=images)
+        window.resize(1120, 740)
+        window.show()
+        window.section.set_category("全部目标")
+        window.search.setText("屠夫")
+        self.app.processEvents()
+        self.assertEqual(window.active_card.id, "butcher")
+        self.assertFalse(window.preview.pixmap().isNull())
+        self.assertEqual(window.preview.content_width, ImagePreview.WIDE_IMAGE_WIDTH)
+        self.assertEqual(window.preview_column.width(), window.preview.width())
+        self.assertEqual(window.preview.pixmap().width(), ImagePreview.WIDE_IMAGE_WIDTH)
+        window.resize(window.minimumSize())
+        self.app.processEvents()
+        self.assertEqual(window.preview.content_width, ImagePreview.IMAGE_WIDTH)
+        self.assertEqual(window.preview_column.width(), window.preview.width())
         window.close()
 
     def test_leech_uses_local_artwork(self):
