@@ -9,7 +9,7 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsEllipseItem, QMessageBox
-from PySide6.QtCore import QBuffer, QIODevice, QPointF, QRectF, Qt, QUrl
+from PySide6.QtCore import QBuffer, QIODevice, QPoint, QPointF, QRect, QRectF, Qt, QUrl
 from PySide6.QtGui import QImage, QKeySequence, QPixmap
 from PySide6.QtNetwork import QNetworkReply
 from PySide6.QtTest import QTest
@@ -19,7 +19,7 @@ from raven.hotkey import HOTKEY_LABEL, shortcut_codes
 from raven.images import ImageCache, image_info_url, image_url
 from raven.library import CATEGORY_TREE, Preferences, load_cards
 from raven.map_page import MAP_BOUNDS, MapPage
-from raven.map_overlay import MapOverlay
+from raven.map_overlay import MapOverlay, default_overlay_geometry
 from raven.map_preview import MapPreview, calibration_transform
 from raven.wiki import WikiCache, extract, introduction, validate
 from raven.wiki_map import (
@@ -31,6 +31,7 @@ from raven.wiki_map import (
     parse_markers,
 )
 from raven.windows import ReferenceWindow, STYLE
+from raven.theme import stylesheet
 from raven.translation_editor import ImportConfirmation, TranslationDialog, TranslationPanel, read_translation_backup
 
 
@@ -586,6 +587,76 @@ Additional information.
         self.assertIn(window.active_card.summary, window.reader.toPlainText())
         window.close()
 
+    def test_appearance_persists_and_preserves_selection(self):
+        path = self.folder / "preferences.json"
+        path.write_text('{"options": {"theme": "unknown"}}', encoding="utf-8")
+        prefs = Preferences(path)
+        self.assertEqual(prefs.options["theme"], "copper")
+        self.addCleanup(self.app.setStyleSheet, STYLE)
+        prefs.option_changed.connect(
+            lambda key: self.app.setStyleSheet(stylesheet(prefs.options[key])) if key == "theme" else None
+        )
+        main = ReferenceWindow(self.cards, prefs, cache=self.cache)
+        mini = ReferenceWindow(self.cards, prefs, compact=True)
+        for window in (main, mini):
+            self.addCleanup(window.close)
+            window.resize(window.minimumSize())
+            window.show()
+            window.search.setText("Boss")
+            window.navigate(1)
+        self.app.processEvents()
+        card = main.active_card
+        main.favorite_button.click()
+        heights = {}
+        for key in ("atlas", "signal", "copper"):
+            main.settings.themes[key].click()
+            self.app.processEvents()
+            self.assertEqual(Preferences(path).options["theme"], key)
+            heights[key] = main.entries.sizeHintForRow(0)
+            for window in (main, mini):
+                self.assertEqual(window.theme, key)
+                self.assertEqual(window.search.text(), "Boss")
+                self.assertEqual(window.active_card, card)
+                self.assertTrue(window.favorite_button.isChecked())
+                self.assertIn(card.name, window.banner.accessibleName())
+                self.assertGreater(window.reader.height(), 50)
+                self.assertFalse(window.grab().isNull())
+        self.assertLess(heights["signal"], heights["atlas"])
+
+    def test_search_navigation_and_reset(self):
+        prefs = Preferences(self.folder / "preferences.json")
+        window = ReferenceWindow(self.cards, prefs, images=ImageCache(self.folder / "images"))
+        self.addCleanup(window.close)
+        window.resize(window.minimumSize())
+        window.show()
+        self.app.processEvents()
+        QTest.keyClick(window, Qt.Key.Key_K, Qt.KeyboardModifier.ControlModifier)
+        self.assertTrue(window.search.hasFocus())
+        window.search.setText("Boss")
+        first = window.active_card
+        QTest.keyClick(window.search, Qt.Key.Key_Down)
+        self.assertNotEqual(first, window.active_card)
+        QTest.keyClick(window.search, Qt.Key.Key_Up)
+        self.assertEqual(first, window.active_card)
+        QTest.keyClick(window.search, Qt.Key.Key_Escape)
+        self.assertFalse(window.search.text())
+        window.section.set_category("塔罗牌")
+        self.app.processEvents()
+        self.assertTrue(window.preview.isVisible())
+        top = window.preview.mapTo(window, QPoint(0, 0)).y()
+        self.assertEqual(top, window.reader.mapTo(window, QPoint(0, 0)).y())
+        self.assertLessEqual(window.preview.height(), window.reader.height())
+        self.assertLess(top + window.preview.height(),
+                        window.sources.mapTo(window, QPoint(0, 0)).y())
+        window.favorites_only.click()
+        window.search.setText("无结果")
+        self.assertTrue(window.reset_filters.isVisible())
+        window.reset_filters.click()
+        self.assertEqual(window.matches, self.cards)
+        self.assertTrue(window.search.hasFocus())
+        self.assertTrue(window.preview.isHidden())
+        self.assertTrue(window.preview_column.isHidden())
+
     def test_windows(self):
         prefs = Preferences(self.folder / "preferences.json")
         main = ReferenceWindow(self.cards, prefs, cache=self.cache)
@@ -727,6 +798,8 @@ Additional information.
         self.app.processEvents()
         self.assertFalse(window.preview.isHidden())
         self.assertFalse(window.preview.pixmap().isNull())
+        self.assertEqual(window.preview.mapTo(window, QPoint(0, 0)).y(),
+                         window.reader.mapTo(window, QPoint(0, 0)).y())
         window.close()
 
         empty = ImageCache(self.folder / "empty-images")
@@ -737,6 +810,8 @@ Additional information.
         self.app.processEvents()
         self.assertFalse(placeholder.preview.isHidden())
         self.assertEqual(placeholder.preview.text(), "点击获取全部塔罗牌牌面")
+        self.assertEqual(placeholder.preview.mapTo(placeholder, QPoint(0, 0)).y(),
+                         placeholder.reader.mapTo(placeholder, QPoint(0, 0)).y())
         with patch.object(empty, "request_group") as request_group:
             placeholder.preview.clicked.emit()
             request_group.assert_called_once()
@@ -765,6 +840,8 @@ Additional information.
         self.assertEqual(window.active_card.id, "doctor")
         self.assertFalse(window.preview.isHidden())
         self.assertEqual(window.preview.text(), "点击获取全部特质图标")
+        self.assertEqual(window.preview.mapTo(window, QPoint(0, 0)).y(),
+                         window.reader.mapTo(window, QPoint(0, 0)).y())
         with patch.object(empty, "request_group") as request_group:
             window.preview.clicked.emit()
             request_group.assert_called_once()
@@ -1033,6 +1110,10 @@ Additional information.
         with patch.object(MapOverlay, "start_alignment") as start:
             self.assertTrue(page.toggle_map_overlay())
         start.assert_called_once()
+        self.assertEqual(
+            start.call_args.args[0],
+            default_overlay_geometry(page.screen().geometry()),
+        )
         overlay = page.overlay
         self.addCleanup(overlay.close)
         with patch.object(overlay, "toggle_visibility") as toggle:
@@ -1048,6 +1129,74 @@ Additional information.
         page.selector.setCurrentIndex(page.selector.findData("lawson"))
         self.assertFalse(overlay.has_layer())
         self.assertFalse(page.toggle_map_overlay())
+
+    def test_overlay_reset_restores_default_geometry_and_zoom(self):
+        folder = self.folder / "reset-overlay-maps"
+        folder.mkdir()
+        cache = WikiMapCache(folder)
+        cache.image_path().write_bytes(make_png())
+        cache.data_path().write_text(json.dumps({
+            "schema": 1, "revision": 1, "markers": {"Compounds": [[450, 350, {"label": "Alice Farm"}]]},
+        }), encoding="utf-8")
+        self.assertTrue(cache.load())
+        prefs = Preferences(self.folder / "reset-overlay-preferences.json")
+        page = MapPage(prefs, False, maps=cache)
+        self.addCleanup(page.close)
+        self.assertTrue(page.toggle_map_overlay())
+        overlay = page.get_overlay()
+        self.addCleanup(overlay.close)
+        default = default_overlay_geometry(overlay.screen().geometry())
+        self.assertEqual(overlay.geometry(), default)
+
+        overlay.resize(320, 320)
+        overlay.move(default.x() + 40, default.y() + 60)
+        overlay.zoom_factor = 2.5
+        overlay.offset = QPointF(30, -12)
+        overlay.reset_layout()
+        self.assertEqual(overlay.geometry(), default)
+        self.assertEqual(overlay.zoom_factor, 1.0)
+        self.assertEqual(overlay.offset, QPointF())
+
+        area = QRect(120, 90, 420, 380)
+        overlay.set_layer(QPixmap.fromImage(QImage(40, 40, QImage.Format.Format_ARGB32)), area)
+        overlay.resize(200, 200)
+        overlay.move(0, 0)
+        overlay.zoom_factor = 1.8
+        overlay.reset_layout()
+        self.assertEqual(overlay.geometry(), area)
+        self.assertEqual(overlay.zoom_factor, 1.0)
+
+    def test_default_overlay_geometry_follows_the_in_game_map_frame(self):
+        self.assertEqual(
+            default_overlay_geometry(QRect(0, 0, 1920, 1080)),
+            QRect(591, 149, 740, 740),
+        )
+        self.assertEqual(
+            default_overlay_geometry(QRect(0, 0, 2560, 1440)),
+            QRect(788, 199, 987, 987),
+        )
+        self.assertEqual(
+            default_overlay_geometry(QRect(0, 0, 3840, 2160)),
+            QRect(1182, 298, 1480, 1480),
+        )
+        self.assertEqual(
+            default_overlay_geometry(QRect(0, 0, 3440, 1440)),
+            QRect(1228, 199, 987, 987),
+        )
+        self.assertEqual(
+            default_overlay_geometry(QRect(0, 0, 1920, 1200)),
+            QRect(550, 166, 822, 822),
+        )
+        self.assertEqual(
+            default_overlay_geometry(QRect(1920, 0, 1920, 1080)),
+            QRect(2511, 149, 740, 740),
+        )
+        for width, height in ((1366, 768), (1600, 900), (1920, 1080), (2560, 1600), (3840, 2160)):
+            screen = QRect(0, 0, width, height)
+            geometry = default_overlay_geometry(screen)
+            self.assertEqual(geometry.width(), geometry.height())
+            self.assertTrue(screen.contains(geometry), (screen, geometry))
+            self.assertLess(geometry.width(), width)
 
     def test_screenshot_preview_clips_and_toggles_projected_markers(self):
         path = self.folder / "map-preview.png"

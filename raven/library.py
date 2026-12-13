@@ -14,6 +14,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_MAP_ID = "stillwater"
 LEGACY_MAP_ID = "ashwater"
 MAP_LABEL_LANGUAGES = {"zh": "中文", "bilingual": "中英双语", "en": "英文"}
+THEMES = {"copper": "暮铜渡鸦", "atlas": "雾白图志", "signal": "深海信号"}
 
 
 def search_key(text: str) -> str:
@@ -142,7 +143,7 @@ class Preferences(QObject):
     def __init__(self, path: Path):
         super().__init__()
         self.path = path
-        self.options = dict(topmost=True, show_on_start=False,
+        self.options = dict(theme="copper", topmost=True, show_on_start=False,
                             auto_cache=True, hotkey=HOTKEY_LABEL, overlay_hotkey=OVERLAY_HOTKEY_LABEL, map_id=DEFAULT_MAP_ID,
                             cache_dir="", map_layers=["Compounds"], map_label_language="zh")
         self.favorites: set[str] = set()
@@ -165,6 +166,8 @@ class Preferences(QObject):
                 value = options.get(key)
                 if type(value) is type(default):
                     if key == "map_label_language" and value not in MAP_LABEL_LANGUAGES:
+                        continue
+                    if key == "theme" and value not in THEMES:
                         continue
                     if key in ("hotkey", "overlay_hotkey"):
                         try:

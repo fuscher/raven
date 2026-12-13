@@ -1,0 +1,281 @@
+"""Shared Qt palette, widget styles and scalable interface glyphs.
+
+The palettes keep the three established RAVEN identities -- copper, atlas and
+signal -- but expose a small set of semantic tokens so widgets never have to
+invent one-off colours.  ``radius`` remains the default card radius; the
+``radius_sm`` / ``radius_lg`` pair gives controls and large surfaces their own
+step in the same scale.
+"""
+from dataclasses import dataclass, asdict
+from functools import lru_cache
+from string import Template
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QIcon, QPainter, QPixmap
+from PySide6.QtSvg import QSvgRenderer
+
+
+@dataclass(frozen=True)
+class Palette:
+    bg: str
+    panel: str
+    field: str
+    line: str
+    text: str
+    muted: str
+    accent: str
+    selected: str
+    hover: str
+    ink: str
+    radius: int
+    # Semantic additions.  Defaults keep the dataclass backwards compatible
+    # with the original eleven-field positional definition.
+    panel_alt: str = "#16181b"
+    sunken: str = "#101214"
+    line_strong: str = "#44484d"
+    accent_soft: str = "#2a2118"
+    danger: str = "#cf6f62"
+    radius_sm: int = 4
+    radius_lg: int = 10
+
+
+PALETTES = {
+    "copper": Palette(
+        bg="#0f1113", panel="#17191c", field="#1f2226", line="#2f3338",
+        text="#f2ece2", muted="#9b9d9f", accent="#e2ad71", selected="#3a2c1e",
+        hover="#232629", ink="#1c1308", radius=7,
+        panel_alt="#131518", sunken="#121416", line_strong="#45494f",
+        accent_soft="#2b2218", danger="#cf6f62", radius_sm=4, radius_lg=10,
+    ),
+    "atlas": Palette(
+        bg="#ecebe5", panel="#fbfaf6", field="#f4f2eb", line="#d7d6cc",
+        text="#1e2b28", muted="#5f6f69", accent="#13695c", selected="#d9ece4",
+        hover="#e8ece5", ink="#ffffff", radius=9,
+        panel_alt="#f6f4ed", sunken="#f0eee6", line_strong="#b7bcb2",
+        accent_soft="#e2efe9", danger="#a5453b", radius_sm=5, radius_lg=13,
+    ),
+    "signal": Palette(
+        bg="#070d17", panel="#0e1725", field="#142134", line="#22374a",
+        text="#e3f2fb", muted="#90a9c1", accent="#4fd8c6", selected="#10333c",
+        hover="#162a3d", ink="#04201f", radius=3,
+        panel_alt="#0b1420", sunken="#0a111d", line_strong="#34516a",
+        accent_soft="#0d2c30", danger="#e0786b", radius_sm=2, radius_lg=6,
+    ),
+}
+
+_QSS = Template("""
+/* ---------- base ---------- */
+QWidget { background: $bg; color: $text; font-family: "Microsoft YaHei UI"; font-size: 14px;
+          selection-background-color: $accent; selection-color: $ink; }
+QDialog { background: $bg; }
+QLabel, QCheckBox, QRadioButton, QTabBar { background: transparent; }
+QFrame#rule { background: $line; border: none; max-height: 1px; }
+QFrame#titleBarDivider { background: $line; border: none; }
+
+/* ---------- window chrome ---------- */
+QWidget#titleBar { background: $panel; border-bottom: 1px solid $line; }
+QLabel#titleBarLabel { color: $muted; font-size: 12px; font-weight: bold; }
+QLabel#wordmark { background: $sunken; border: 1px solid $line;
+                  border-radius: ${radius_sm}px; padding: 7px; }
+QFrame#appHeader { background: $bg; border-bottom: 1px solid $line; }
+QLabel#brandName { font-size: 17px; font-weight: bold; }
+QLabel#brandTag { color: $muted; font-size: 11px; }
+QLabel#headerMeta { color: $muted; font-size: 11px; }
+
+/* ---------- type ---------- */
+QLabel#name { font-size: 20px; font-weight: bold; }
+QLabel#pageTitle { font-size: 17px; font-weight: bold; }
+QLabel#mapTitle, QLabel#indexTitle { font-weight: bold; }
+QLabel#indexTitle { font-size: 13px; }
+QLabel#groupLabel { color: $muted; font-size: 12px; font-weight: bold; }
+QLabel#sectionLabel { color: $text; font-size: 13px; font-weight: bold; }
+QLabel#subtitle, QLabel#shortcut, QLabel#details, QLabel#indexCount,
+QLabel#entrySources, QLabel#fieldHint, QLabel#pageDescription { color: $muted; }
+QLabel#shortcut, QLabel#indexCount, QLabel#entrySources, QLabel#fieldHint { font-size: 12px; }
+QLabel#pageDescription { font-size: 13px; }
+QLabel#status { color: $accent; font-size: 12px; }
+QLabel#emptyTitle { font-size: 15px; font-weight: bold; }
+QLabel#emptyHint { color: $muted; font-size: 12px; }
+QLabel#badge { background: $accent_soft; color: $accent; border: 1px solid $accent;
+               border-radius: ${radius_sm}px; padding: 1px 7px; font-size: 11px; font-weight: bold; }
+QLabel#artworkPreview { border: 1px dashed $line_strong; border-radius: ${radius_sm}px;
+                        color: $muted; font-size: 12px; padding: 6px; }
+QLabel#artworkPreview[cached="true"] { border-style: solid; border-color: $line; }
+QLabel#artworkPreview:focus { border-color: $accent; }
+
+/* ---------- buttons ---------- */
+QPushButton, QToolButton, QLineEdit, QComboBox, QPlainTextEdit, QKeySequenceEdit {
+    background: $field; border: 1px solid $line; border-radius: ${radius_sm}px; padding: 6px 11px; }
+QLineEdit { placeholder-text-color: $muted; }
+QPushButton:hover, QToolButton:hover, QComboBox:hover, QLineEdit:hover,
+QPlainTextEdit:hover, QKeySequenceEdit:hover { background: $hover; border-color: $line_strong; }
+QPushButton:pressed, QToolButton:pressed { background: $sunken; }
+QPushButton:checked, QToolButton:checked { background: $accent_soft; color: $accent; border-color: $accent; }
+QPushButton:focus, QLineEdit:focus, QPlainTextEdit:focus, QToolButton:focus,
+QComboBox:focus, QKeySequenceEdit:focus { border-color: $accent; }
+QPushButton:disabled, QToolButton:disabled, QLineEdit:disabled, QComboBox:disabled {
+    color: $muted; background: $sunken; border-color: $line; }
+
+QPushButton#toggle, QPushButton#primary { background: $accent; color: $ink;
+    border: 1px solid $accent; font-weight: bold; }
+QPushButton#toggle:hover, QPushButton#primary:hover { border-color: $text; }
+QPushButton#toggle:focus, QPushButton#primary:focus { border-color: $text; }
+QPushButton#toggle:pressed, QPushButton#primary:pressed { border-color: $ink; }
+
+QPushButton#quietButton, QToolButton#quietButton { background: transparent; border-color: transparent;
+    color: $muted; padding: 4px 7px; }
+QPushButton#quietButton:hover, QToolButton#quietButton:hover { background: $hover; color: $text; }
+QPushButton#quietButton:checked, QToolButton#quietButton:checked { background: $accent_soft;
+    color: $accent; border-color: transparent; }
+
+QPushButton#dangerButton { background: transparent; border-color: $line; color: $danger; }
+QPushButton#dangerButton:hover { border-color: $danger; background: $sunken; }
+
+QPushButton#settingsButton, QPushButton#pagerButton { padding: 0; }
+QPushButton#pagerButton { font-size: 17px; border-color: transparent; background: transparent; }
+QPushButton#pagerButton:hover { background: $hover; border-color: $line; }
+QPushButton#themeChoice { padding: 0; background: $panel; border: 1px solid $line;
+    border-radius: ${radius}px; color: $muted; font-size: 12px; }
+QPushButton#themeChoice:hover { border-color: $line_strong; background: $panel; }
+QPushButton#themeChoice:checked { border: 2px solid $accent; color: $text; font-weight: bold; }
+QLabel#themeLabel { color: $muted; font-size: 12px; }
+QLabel#themeLabel[active="true"] { color: $accent; font-weight: bold; }
+QPushButton#articleLanguage { padding: 3px 9px; background: transparent; border-color: transparent;
+    color: $muted; }
+QPushButton#articleLanguage:hover { background: $hover; color: $text; }
+QPushButton#articleLanguage:checked { background: $accent_soft; color: $accent; font-weight: bold; }
+QPushButton#articleLanguage:focus { border-color: $accent; }
+QPushButton#saveEntry { padding: 4px 10px; }
+QToolButton#compactCategory { min-width: 0; padding: 3px 6px; }
+QToolButton#mapLegendDisclosure { padding: 0; margin: 2px 0; }
+QPushButton#captionButton, QPushButton#captionClose {
+    background: transparent; border: 1px solid transparent; border-radius: 0; padding: 0; }
+QPushButton#captionButton:hover { background: $hover; }
+QPushButton#captionClose:hover { background: #af3342; color: white; }
+QPushButton#captionButton:focus, QPushButton#captionClose:focus { border-color: $accent; }
+
+/* ---------- popups ---------- */
+QToolTip, QMenu { color: $text; background: $panel_alt; border: 1px solid $line; padding: 5px; }
+QMenu::item { padding: 7px 28px 7px 11px; border-radius: ${radius_sm}px; }
+QMenu::item:selected { background: $selected; color: $accent; }
+QMenu::item:disabled { color: $muted; }
+QMenu::separator { height: 1px; background: $line; margin: 4px 6px; }
+
+/* ---------- tabs ---------- */
+QTabWidget::pane { border: 0; top: 0; }
+QTabWidget::tab-bar { left: 0; }
+QTabBar { background: transparent; }
+QTabBar::tab { color: $muted; background: transparent; padding: 8px 14px; margin-right: 2px;
+    border: none; border-bottom: 2px solid transparent; }
+QTabBar::tab:hover { color: $text; }
+QTabBar::tab:selected { color: $text; font-weight: bold; border-bottom-color: $accent; }
+
+/* ---------- inputs & lists ---------- */
+QComboBox { min-width: 86px; }
+QComboBox QAbstractItemView { background: $panel_alt; border: 1px solid $line;
+    selection-background-color: $selected; selection-color: $accent; padding: 4px; outline: 0; }
+QCheckBox { spacing: 9px; }
+QCheckBox::indicator { width: 15px; height: 15px; border: 1px solid $line_strong;
+    border-radius: ${radius_sm}px; background: $field; }
+QCheckBox::indicator:hover { border-color: $accent; }
+QCheckBox::indicator:checked { background: $accent; border-color: $accent; }
+
+QTextBrowser { background: transparent; border: 0; }
+QTextBrowser#reader { font-size: 16px; }
+QTextBrowser#translationComparison { background: $panel; border: 1px solid $line;
+    border-radius: ${radius}px; }
+
+QListWidget, QListView#mapSuggestions, QTreeWidget#mapLegend, QTableView {
+    background: $panel; border: 1px solid $line; border-radius: ${radius}px; outline: 0; }
+QListWidget#results { border: none; background: transparent; }
+QListWidget#index { background: transparent; border: none; padding: 4px; }
+QListWidget#entries { background: transparent; border: none; }
+QListWidget#entries::item { padding: 8px 11px; border-radius: ${radius_sm}px; }
+QListWidget#entries::item:hover:!selected { background: $hover; }
+QListWidget::item, QListView#mapSuggestions::item, QTreeWidget#mapLegend::item { padding: 5px 7px; }
+QListWidget::item:selected, QListView#mapSuggestions::item:selected, QTreeWidget#mapLegend::item:selected {
+    background: $selected; color: $accent; }
+
+QListWidget#settingsNav { background: transparent; border: none; padding: 0; }
+QListWidget#settingsNav::item { color: $muted; padding: 8px 10px; margin: 1px 0;
+    border-radius: ${radius_sm}px; }
+QListWidget#settingsNav::item:hover { background: $hover; color: $text; }
+QListWidget#settingsNav::item:selected { background: $selected; color: $accent; font-weight: bold; }
+
+QHeaderView::section { background: $panel_alt; color: $muted; border: none;
+    border-bottom: 1px solid $line; padding: 6px 8px; font-size: 12px; }
+QTableWidget#translationConflicts { selection-background-color: $selected; selection-color: $accent; }
+QTableWidget#translationConflicts::indicator { width: 14px; height: 14px; border: 1px solid $muted;
+    border-radius: 3px; }
+QTableWidget#translationConflicts::indicator:checked { background: $accent; border: 3px solid $selected;
+    width: 10px; height: 10px; }
+
+QFrame#index, QWidget#mapTools { background: $panel; border: 1px solid $line;
+    border-radius: ${radius}px; }
+QGraphicsView#mapView { background: $sunken; border: 1px solid $line;
+    border-radius: ${radius}px; }
+QFrame#card { background: transparent; border: none; }
+QFrame#panel { background: $panel; border: 1px solid $line; border-radius: ${radius}px; }
+
+QProgressBar { background: $sunken; border: 1px solid $line; border-radius: 3px;
+    min-height: 6px; max-height: 6px; }
+QProgressBar::chunk { background: $accent; border-radius: 2px; }
+
+/* ---------- scrollbars ---------- */
+QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; }
+QScrollBar::handle:vertical { background: $line_strong; min-height: 28px; border-radius: 3px; }
+QScrollBar::handle:vertical:hover { background: $muted; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px; }
+QScrollBar::handle:horizontal { background: $line_strong; min-width: 28px; border-radius: 3px; }
+QScrollBar::handle:horizontal:hover { background: $muted; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: none; }
+QAbstractScrollArea::corner { background: transparent; }
+QSizeGrip { background: transparent; }
+""")
+
+
+def stylesheet(key: str) -> str:
+    return _QSS.substitute(asdict(PALETTES[key]))
+
+
+_PATHS = {
+    "book": "M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21",
+    "map": "M3 6L9 3L15 6L21 3V18L15 21L9 18L3 21ZM9 3V18M15 6V21",
+    "search": "M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15L21 21",
+    "star": "M12 2L15 8.5L22 9.5L17 14.4L18.2 21.5L12 18L5.8 21.5L7 14.4L2 9.5L9 8.5Z",
+    "window": "M3 4H21V20H3ZM10 10H21V20H10Z",
+    "boss": "M8 21V18Q2 17 3 10Q4 3 12 3Q20 3 21 10Q22 17 16 18V21ZM7 10L10 12L7 13ZM17 10L14 12L17 13ZM12 18V21",
+    "beast": "M3 4L9 7H15L21 4L19 14L12 21L5 14ZM8 11L10 13M16 11L14 13M10 16H14L12 18Z",
+    "trait": "M2 12Q12-2 22 12Q12 26 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0",
+    "item": "M12 2L22 7V17L12 22L2 17V7ZM2 7L12 12L22 7M12 12V22M7 5L17 10",
+    "diamond": "M12 2L21 12L12 22L3 12ZM12 8L15 12L12 16L9 12Z",
+    "layers": "M12 3L22 8L12 13L2 8ZM2 12L12 17L22 12M2 16L12 21L22 16",
+    "pin": "M12 21S5 14.2 5 9a7 7 0 0 1 14 0c0 5.2-7 12-7 12ZM14.6 9a2.6 2.6 0 1 1-5.2 0a2.6 2.6 0 0 1 5.2 0",
+    "camera": "M3 7h4l2-3h6l2 3h4v13H3ZM16 13.5a4 4 0 1 1-8 0a4 4 0 0 1 8 0",
+    "compass": "M12 2a10 10 0 1 1 0 20a10 10 0 0 1 0-20M15.5 8.5L13 13l-4.5 2.5L11 11Z",
+    "chevron": "M9 5l7 7-7 7",
+    "close": "M6 6l12 12M18 6L6 18",
+    "plus": "M12 5v14M5 12h14",
+    "minus": "M5 12h14",
+    "sliders": "M4 7h10M18 7h2M4 17h4M12 17h8M16 4v6M9 14v6",
+    "keyboard": "M3 6h18v12H3ZM7 10h2M11 10h2M15 10h2M7 14h10",
+}
+
+
+@lru_cache(maxsize=96)
+def glyph(name: str, color: str, filled: bool = False) -> QIcon:
+    fill = color if filled else "none"
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
+           f'<path d="{_PATHS[name]}" fill="{fill}" stroke="{color}" stroke-width="1.65" '
+           'stroke-linecap="round" stroke-linejoin="round"/></svg>')
+    icon = QIcon()
+    renderer = QSvgRenderer(svg.encode())
+    for size in (16, 18, 20, 24, 32, 40, 48):
+        pixmap = QPixmap(size, size)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        renderer.render(painter)
+        painter.end()
+        icon.addPixmap(pixmap)
+    return icon

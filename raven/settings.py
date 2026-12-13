@@ -3,19 +3,23 @@ from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryFile
 
-from PySide6.QtCore import Qt, Signal, QSignalBlocker
-from PySide6.QtGui import QKeySequence, QPixmap
+from PySide6.QtCore import Qt, QSize, Signal, QSignalBlocker
+from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
+    QButtonGroup, QSizePolicy,
     QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QKeySequenceEdit, QLabel, QListWidget, QMessageBox,
     QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from . import ASSETS_DIR
 from .cache_files import cache_entry_exists, cache_paths, copy_cache_files
 from .cache_panel import CachePanel
+from .catalog_view import EntryBanner
 from .hotkey import HOTKEY_LABEL, OVERLAY_HOTKEY_LABEL, shortcut_codes
-from .library import MAP_LABEL_LANGUAGES
+from .library import MAP_LABEL_LANGUAGES, THEMES
+from .theme import PALETTES, glyph
 from .translation_editor import TranslationPanel
+
+NAV_ICONS = {"常规": "sliders", "快捷键": "keyboard", "离线资料": "layers", "中文资料": "book"}
 
 
 class SettingsPage(QWidget):
@@ -29,23 +33,66 @@ class SettingsPage(QWidget):
         self.images = images
         self.maps = maps
         self.boxes = {}
+        self.palette = PALETTES[preferences.options["theme"]]
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 10, 0, 0)
-        layout.setSpacing(12)
+        layout.setContentsMargins(0, 8, 0, 0)
+        layout.setSpacing(18)
         self.nav = QListWidget()
-        self.nav.setObjectName("entries")
+        self.nav.setObjectName("settingsNav")
         self.nav.setAccessibleName("设置分类")
-        self.nav.setFixedWidth(142)
-        layout.addWidget(self.nav)
+        self.nav.setFixedWidth(158)
+        self.nav.setIconSize(QSize(16, 16))
+        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        layout.addWidget(self.nav, 0, Qt.AlignmentFlag.AlignTop)
         self.stack = QStackedWidget()
         layout.addWidget(self.stack, 1)
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
+        self.nav.currentRowChanged.connect(self.sync_nav_icons)
 
-        general = self.page("常规")
-        self.option(general, "topmost", "速查窗保持置顶")
-        self.option(general, "show_on_start", "启动渡鸦时同时显示速查窗")
+        general = self.page("常规", "界面主题、速查窗行为，以及地图据点的标注方式。")
+        self.section(general, "界面主题")
+        appearance = QHBoxLayout()
+        appearance.setSpacing(10)
+        group = QButtonGroup(self)
+        self.themes = {}
+        self.theme_labels = {}
+        for key, label in THEMES.items():
+            button = QPushButton()
+            button.setObjectName("themeChoice")
+            button.setAccessibleName(label)
+            button.setFixedHeight(100)
+            button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            button.setCheckable(True)
+            group.addButton(button)
+            button.setChecked(key == preferences.options["theme"])
+            button.clicked.connect(lambda checked, name=key: self.save_theme(name))
+            preview = EntryBanner(preview_theme=key)
+            preview.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            preview.setFixedHeight(60)
+            column = QVBoxLayout(button)
+            column.setContentsMargins(6, 6, 6, 7)
+            column.setSpacing(6)
+            column.addWidget(preview)
+            caption = QLabel(label)
+            caption.setObjectName("themeLabel")
+            caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            caption.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            caption.setProperty("active", key == preferences.options["theme"])
+            self.theme_labels[key] = caption
+            column.addWidget(caption)
+            appearance.addWidget(button, 1)
+            self.themes[key] = button
+        general.addLayout(appearance)
+
+        self.section(general, "速查窗")
+        self.option(general, "topmost", "保持在其他窗口上方")
+        self.option(general, "show_on_start", "启动渡鸦时同时打开速查窗")
+
+        self.section(general, "地图")
         language_row = QHBoxLayout()
-        language_label = QLabel("地图据点名称")
+        language_row.setSpacing(10)
+        language_label = QLabel("据点名称语言")
+        language_label.setObjectName("groupLabel")
         self.map_label_language = QComboBox()
         self.map_label_language.setAccessibleName("地图据点名称")
         language_label.setBuddy(self.map_label_language)
@@ -59,65 +106,106 @@ class SettingsPage(QWidget):
         language_row.addWidget(self.map_label_language)
         language_row.addStretch()
         general.addLayout(language_row)
+        hint = QLabel("切换后立即应用到互动地图，离线状态下同样生效。")
+        hint.setObjectName("subtitle")
+        hint.setWordWrap(True)
+        general.addWidget(hint)
         general.addStretch()
-        wordmark = QPixmap(str(ASSETS_DIR / "raven-logo.png"))
-        if not wordmark.isNull():
-            logo = QLabel()
-            logo.setAccessibleName("RAVEN")
-            logo.setPixmap(wordmark.scaledToHeight(33, Qt.TransformationMode.SmoothTransformation))
-            general.addWidget(logo, alignment=Qt.AlignmentFlag.AlignRight)
 
-        keys = self.page("快捷键")
+        keys = self.page("快捷键", "全局快捷键在渡鸦运行时生效，与其他程序的快捷键冲突时请更换组合。")
         self.shortcut_editors = {}
         self.shortcut_feedback = {}
+        self.section(keys, "速查窗")
         self.add_shortcut_editor(keys, "hotkey", "显示或隐藏速查窗")
+        self.section(keys, "悬浮图层")
         self.add_shortcut_editor(keys, "overlay_hotkey", "显示或隐藏悬浮图层")
         self.editor = self.shortcut_editors["hotkey"]
         self.feedback = self.shortcut_feedback["hotkey"]
-        hint = QLabel("点击输入框，按下新组合后点「应用」。\n支持 F1–F11，或 Ctrl / Alt 加字母、数字。可搭配 Shift。")
+        hint = QLabel("点击输入框，按下新组合后点「应用」。支持 F1–F11，或 Ctrl / Alt 加字母、数字，可搭配 Shift。")
         hint.setWordWrap(True)
         hint.setObjectName("subtitle")
         keys.addWidget(hint)
         keys.addStretch()
         if cache:
-            offline = self.page("离线资料")
-            offline.addWidget(QLabel("缓存目录"))
+            offline = self.page("离线资料", "Wiki 英文简介、卡面、特质图标和互动地图都会保存在本地，联网后只需补齐缺失内容。")
+            self.section(offline, "缓存目录")
+            panel = QFrame()
+            panel.setObjectName("panel")
+            inner = QVBoxLayout(panel)
+            inner.setContentsMargins(14, 12, 14, 12)
+            inner.setSpacing(9)
+            caption = QLabel("当前目录")
+            caption.setObjectName("groupLabel")
+            inner.addWidget(caption)
             self.cache_path = QLabel()
             self.cache_path.setWordWrap(True)
             self.cache_path.setObjectName("subtitle")
             self.cache_path.setTextFormat(Qt.TextFormat.PlainText)
             self.cache_path.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            offline.addWidget(self.cache_path)
+            inner.addWidget(self.cache_path)
             folder_row = QHBoxLayout()
+            folder_row.setSpacing(8)
             choose = QPushButton("选择目录…")
+            choose.setObjectName("toggle")
             choose.clicked.connect(self.choose_cache_dir)
             folder_row.addWidget(choose)
             self.reset_cache_button = QPushButton("恢复默认")
             self.reset_cache_button.clicked.connect(self.reset_cache_dir)
             folder_row.addWidget(self.reset_cache_button)
+            folder_row.addStretch()
             self.delete_cache_button = QPushButton("删除缓存…")
+            self.delete_cache_button.setObjectName("dangerButton")
             self.delete_cache_button.clicked.connect(self.delete_cache)
             folder_row.addWidget(self.delete_cache_button)
-            folder_row.addStretch()
-            offline.addLayout(folder_row)
-            hint = QLabel("此目录存放 Wiki 英文简介、牌面、特质图标和互动地图。")
+            inner.addLayout(folder_row)
+            hint = QLabel("切换目录不会移动已有文件，可先选择目录再迁移或重新下载。")
             hint.setWordWrap(True)
             hint.setObjectName("subtitle")
-            offline.addWidget(hint)
+            inner.addWidget(hint)
             self.folder_feedback = QLabel()
             self.folder_feedback.setWordWrap(True)
             self.folder_feedback.setObjectName("status")
             self.folder_feedback.setTextFormat(Qt.TextFormat.PlainText)
-            offline.addWidget(self.folder_feedback)
+            inner.addWidget(self.folder_feedback)
+            offline.addWidget(panel)
             self.refresh_cache_path()
+            self.section(offline, "自动补齐")
             self.option(offline, "auto_cache", "启动时自动补齐缺失的 Wiki 英文简介")
+            self.section(offline, "缓存内容")
             self.panel = CachePanel(cache, self)
             offline.addWidget(self.panel)
             offline.addStretch()
-        translations = self.page("中文资料")
+        translations = self.page("中文资料", "审阅社区译名与译文，冲突条目会集中列出以便逐条确认。")
         self.translations = TranslationPanel(cards, preferences)
         translations.addWidget(self.translations, 1)
         self.nav.setCurrentRow(0)
+        self.sync_nav_icons()
+        preferences.option_changed.connect(self.sync_theme)
+
+    def save_theme(self, key) -> None:
+        if key != self.preferences.options["theme"] and not self.preferences.set_option("theme", key):
+            self.themes[self.preferences.options["theme"]].setChecked(True)
+
+    def sync_theme(self, key: str) -> None:
+        if key != "theme":
+            return
+        self.palette = PALETTES[self.preferences.options["theme"]]
+        self.sync_nav_icons()
+        current = self.preferences.options["theme"]
+        for name, label in self.theme_labels.items():
+            label.setProperty("active", name == current)
+            label.style().unpolish(label)
+            label.style().polish(label)
+
+    def sync_nav_icons(self) -> None:
+        current = self.nav.currentRow()
+        for index in range(self.nav.count()):
+            item = self.nav.item(index)
+            name = NAV_ICONS.get(item.text())
+            if not name:
+                continue
+            color = self.palette.accent if index == current else self.palette.muted
+            item.setIcon(glyph(name, color))
 
     def save_map_label_language(self) -> None:
         key = "map_label_language"
@@ -125,21 +213,48 @@ class SettingsPage(QWidget):
             with QSignalBlocker(self.map_label_language):
                 self.map_label_language.setCurrentIndex(self.map_label_language.findData(self.preferences.options[key]))
 
-    def page(self, title):
+    def page(self, title, description=""):
         self.nav.addItem(title)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         content = QWidget()
-        body = QVBoxLayout(content)
-        body.setContentsMargins(18, 10, 18, 16)
-        body.setSpacing(18)
+        outer = QHBoxLayout(content)
+        outer.setContentsMargins(24, 16, 24, 22)
+        column = QWidget()
+        column.setMaximumWidth(760)
+        body = QVBoxLayout(column)
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(10)
         heading = QLabel(title)
-        heading.setObjectName("name")
+        heading.setObjectName("pageTitle")
         body.addWidget(heading)
+        if description:
+            caption = QLabel(description)
+            caption.setObjectName("pageDescription")
+            caption.setWordWrap(True)
+            body.addWidget(caption)
+        outer.addWidget(column, 1)
+        outer.addStretch()
         scroll.setWidget(content)
         self.stack.addWidget(scroll)
         return body
+
+    def section(self, layout, title, description="") -> None:
+        if layout.count():
+            layout.addSpacing(6)
+            rule = QFrame()
+            rule.setObjectName("rule")
+            layout.addWidget(rule)
+            layout.addSpacing(6)
+        label = QLabel(title)
+        label.setObjectName("sectionLabel")
+        layout.addWidget(label)
+        if description:
+            hint = QLabel(description)
+            hint.setObjectName("subtitle")
+            hint.setWordWrap(True)
+            layout.addWidget(hint)
 
     def option(self, layout, key, label):
         box = QCheckBox(label)
@@ -155,7 +270,9 @@ class SettingsPage(QWidget):
         box.toggled.connect(save)
 
     def add_shortcut_editor(self, layout, key: str, title: str) -> None:
-        layout.addWidget(QLabel(title))
+        caption = QLabel(title)
+        caption.setObjectName("groupLabel")
+        layout.addWidget(caption)
         editor = QKeySequenceEdit(QKeySequence(self.preferences.options[key]))
         editor.setAccessibleName(f"{title}的全局快捷键")
         editor.setMaximumSequenceLength(1)

@@ -2,6 +2,21 @@ from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QGraphicsScene, QHBoxLayout, QLabel, QPushButton, QSizeGrip, QWidget
 
+
+# 1920 × 1080 游戏截图中的地图内框，不含纸张边缘和标题。
+_REFERENCE_SCREEN = QRect(0, 0, 1920, 1080)
+_REFERENCE_MAP = QRect(591, 149, 740, 740)
+
+
+def default_overlay_geometry(screen: QRect) -> QRect:
+    """按全屏逻辑坐标缩放地图，保留内框相对屏幕中心的偏移。"""
+    scale = min(screen.width(), screen.height()) / _REFERENCE_SCREEN.height()
+    side = round(_REFERENCE_MAP.width() * scale)
+    x = screen.width() / 2 + (_REFERENCE_MAP.x() - _REFERENCE_SCREEN.width() / 2) * scale
+    y = screen.height() / 2 + (_REFERENCE_MAP.y() - _REFERENCE_SCREEN.height() / 2) * scale
+    return QRect(screen.x() + round(x), screen.y() + round(y), side, side)
+
+
 class MapOverlay(QWidget):
     """An independent desktop window for a calibrated layer."""
 
@@ -16,6 +31,7 @@ class MapOverlay(QWidget):
         self.layer = QPixmap()
         self.marker_scene = QGraphicsScene(self)
         self.map_bounds: QRectF | None = None
+        self.aligned_geometry: QRect | None = None
         self.zoom_factor = 1.0
         self.offset = QPointF()
         self.editing = True
@@ -29,8 +45,8 @@ class MapOverlay(QWidget):
         hide_button = QPushButton("隐藏")
         hide_button.clicked.connect(self.hide)
         reset = QPushButton("复位")
-        reset.setToolTip("复位图注缩放和偏移")
-        reset.clicked.connect(self.reset_alignment)
+        reset.setToolTip("恢复默认位置和尺寸，并复位图注缩放")
+        reset.clicked.connect(self.reset_layout)
         self.help = QLabel()
         self.help.setObjectName("subtitle")
         row.addWidget(lock)
@@ -57,6 +73,7 @@ class MapOverlay(QWidget):
         self.update()
 
     def start_alignment(self, geometry: QRect) -> None:
+        self.aligned_geometry = QRect(geometry)
         self.reset_alignment()
         self.setGeometry(geometry)
         self.controls.adjustSize()
@@ -70,6 +87,19 @@ class MapOverlay(QWidget):
         self.zoom_factor = 1.0
         self.offset = QPointF()
         self.update()
+
+    def reset_layout(self) -> None:
+        """恢复打开时的位置和尺寸，并复位图注缩放。
+
+        直连图注按当前屏幕重新计算游戏地图内框；截图校准图层回到校准时的区域。
+        """
+        if self.map_bounds is not None:
+            screen = self.screen() or QApplication.primaryScreen()
+            self.start_alignment(default_overlay_geometry(screen.geometry()))
+        elif self.aligned_geometry is not None:
+            self.start_alignment(self.aligned_geometry)
+        else:
+            self.reset_alignment()
 
     def has_layer(self) -> bool:
         return self.map_bounds is not None or not self.layer.isNull()
@@ -108,6 +138,7 @@ class MapOverlay(QWidget):
         self.hide()
         self.layer = QPixmap()
         self.map_bounds = None
+        self.aligned_geometry = None
         self.marker_scene.clear()
 
     def closeEvent(self, event):

@@ -11,7 +11,8 @@ from .hotkey import HotkeyReceiver
 from .images import ImageCache
 from .library import Preferences, load_cards
 from .titlebar import transparent_icon
-from .windows import STYLE, ReferenceWindow
+from .windows import ReferenceWindow
+from .theme import stylesheet
 from .wiki import WikiCache
 from .wiki_map import WikiMapCache
 
@@ -22,9 +23,15 @@ def main() -> int:
     app.setApplicationName("RAVEN")
     source = QIcon(str(ASSETS_DIR / "raven-a-refined.ico"))
     app.setWindowIcon(transparent_icon(source.pixmap(QSize(256, 256), 1.0).toImage()))
-    app.setStyleSheet(STYLE)
     settings_dir = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
     preferences = Preferences(Path(settings_dir) / "preferences.json")
+
+    def update_theme(key):
+        if key == "theme":
+            app.setStyleSheet(stylesheet(preferences.options["theme"]))
+
+    update_theme("theme")
+    preferences.option_changed.connect(update_theme)
     cards = load_cards()
     cache_root = preferences.cache_root
     cache = WikiCache(cache_root, cards)
@@ -58,7 +65,7 @@ def main() -> int:
 
     def toggle_overlay() -> None:
         page = main_window.map_page
-        if page.toggle_map_overlay():
+        if page.toggle_map_overlay(from_hotkey=True):
             return
         main_window.tabs.setCurrentWidget(page)
         if main_window.isMinimized():

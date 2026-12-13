@@ -2,8 +2,8 @@ from html import escape
 from math import cos, pi, sin
 from urllib.parse import quote
 
-from PySide6.QtCore import QPointF, Qt, Signal
-from PySide6.QtGui import QPainter, QPen, QPolygonF
+from PySide6.QtCore import QEvent, QPointF, QSize, Qt, Signal
+from PySide6.QtGui import QKeySequence, QPainter, QPen, QPolygonF, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -15,12 +15,15 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QSizePolicy,
     QTabWidget,
     QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
+from .catalog_view import EntryBanner, EntryDelegate
+from .theme import PALETTES, glyph, stylesheet
 from .images import ImageCache
 from .library import CATEGORY_TREE, Card, Preferences
 from .map_page import MapPage
@@ -35,89 +38,7 @@ IMAGE_GROUPS = {
     "traits": ("特质", TRAIT_SECTIONS, "图标"),
 }
 
-STYLE = """
-QWidget { background: #1d2023; color: #f3ede0; font-size: 14px; }
-QWidget#titleBar { background: #272a2d; }
-QLabel#titleEmblem { background: transparent; }
-QFrame#titleBarDivider { background: #66584d; border: 0; }
-QLabel#titleBarLabel { background: transparent; color: #d8c8b6; font-size: 12px; }
-QPushButton#captionButton, QPushButton#captionClose {
-    background: transparent; border: 1px solid transparent; border-radius: 0; padding: 0;
-}
-QPushButton#captionButton:hover { background: #45413e; }
-QPushButton#captionClose:hover { background: #a3353a; color: white; }
-QPushButton#captionButton:focus, QPushButton#captionClose:focus { border-color: #d6a77d; }
-QFrame#card { background: #272a2d; border: 1px solid #454441;
-              border-left: 3px solid #c4926e; border-radius: 5px; }
-QFrame#card QLabel, QLabel#status, QLabel#shortcut { background: transparent; }
-QLabel#entrySources { font-size: 12px; }
-QLabel#name { font-size: 22px; font-weight: bold; }
-QLabel#mapTitle { font-weight: bold; }
-QLabel#subtitle, QLabel#shortcut, QLabel#details { color: #bdb5a9; }
-QLabel#status { color: #eab991; }
-QLabel#artworkPreview { border: 1px dashed #565451; border-radius: 5px;
-                        color: #bdb5a9; font-size: 12px; padding: 8px; }
-QLabel#artworkPreview[cached="true"] { border-style: solid; border-color: #6d5c4d; }
-QLabel#artworkPreview:focus { border-color: #d6a77d; }
-QPushButton, QLineEdit, QComboBox, QPlainTextEdit, QToolButton { background: #303338; border: 1px solid #565451;
-                         border-radius: 5px; padding: 7px 10px; }
-QPushButton:hover, QToolButton:hover { background: #3d3e42; }
-QPushButton:focus, QLineEdit:focus, QPlainTextEdit:focus, QToolButton:focus { border-color: #d6a77d; }
-QPushButton:checked { background: #46372d; color: #ffddbd; border-color: #b08463; }
-QPushButton#toggle { background: #c4926e; color: #191715; font-weight: bold; }
-QPushButton#toggle:hover, QPushButton#toggle:focus { background: #e0b18b; }
-QPushButton#settingsButton { padding: 0; }
-QPushButton#settingsButton:focus { border-color: #d6a77d; }
-QPushButton#pagerButton { padding: 0; font-size: 17px; }
-QPushButton#articleLanguage { padding: 4px 9px; }
-QToolButton#compactCategory { min-width: 0; padding: 3px 6px; }
-QToolButton#mapLegendDisclosure { padding: 0; margin: 2px 0;
-    background: #353338; border-color: #565451; }
-QToolButton#mapLegendDisclosure:checked, QToolButton#mapLegendDisclosure:hover { background: #4b3a30; }
-QToolButton#mapLegendDisclosure:focus { border-color: #d6a77d; }
-QPushButton:disabled { color: #827d75; border-color: #404043; }
-QMenu { background: #303338; border: 1px solid #565451; padding: 4px; }
-QMenu::item { padding: 6px 28px 6px 10px; border-radius: 4px; }
-QMenu::item:selected { background: #574437; }
-QMenu::item:disabled { color: #827d75; }
-QMenu::separator { height: 1px; background: #454441; margin: 4px 6px; }
-QTabWidget::pane { border: 0; top: 0; }
-QTabBar::tab { color: #bdb5a9; padding: 6px 14px; border-bottom: 2px solid transparent; }
-QTabBar::tab:selected { color: #f3ede0; border-bottom-color: #c4926e; }
-QComboBox { min-width: 86px; }
-QCheckBox { spacing: 10px; }
-QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid #85796e; border-radius: 4px; }
-QCheckBox::indicator:checked { background: #deb28e; border: 4px solid #674e3b; width: 10px; height: 10px; }
-QCheckBox::indicator:hover { border-color: #edc6a2; }
-QComboBox QAbstractItemView { selection-background-color: #574437; }
-QTextBrowser { background: transparent; border: 0; }
-QTextBrowser#translationComparison { background: #272a2d; border: 1px solid #454441; border-radius: 4px; }
-QTableWidget#translationConflicts { selection-background-color: #46372d; selection-color: #ffddbd; }
-QTableWidget#translationConflicts::indicator { width: 14px; height: 14px;
-    border: 1px solid #9f8d7e; border-radius: 3px; }
-QTableWidget#translationConflicts::indicator:checked { background: #deb28e;
-    border: 3px solid #674e3b; width: 10px; height: 10px; }
-QListWidget#entries::item { padding: 6px 12px; border-radius: 4px; }
-QListWidget#entries::item:hover:!selected { background: #333639; }
-QListWidget#entries::item:selected { background: #594233; }
-QListWidget, QListView#mapSuggestions, QTreeWidget#mapLegend { background: #272a2d; border: 1px solid #454441;
-    border-radius: 4px; outline: 0; }
-QListWidget::item, QListView#mapSuggestions::item, QTreeWidget#mapLegend::item { padding: 4px 6px; }
-QListWidget::item:selected, QListView#mapSuggestions::item:selected, QTreeWidget#mapLegend::item:selected {
-    background: #46372d; color: #ffddbd; }
-QListWidget QScrollBar:vertical, QTreeWidget#mapLegend QScrollBar:vertical,
-QScrollBar#mapSuggestionScroll { background: #272a2d; width: 9px; }
-QListWidget QScrollBar::handle:vertical, QTreeWidget#mapLegend QScrollBar::handle:vertical, QScrollBar#mapSuggestionScroll::handle {
-    background: #6e6559; min-height: 20px; border-radius: 3px; }
-QListWidget QScrollBar::add-line:vertical, QListWidget QScrollBar::sub-line:vertical,
-QTreeWidget#mapLegend QScrollBar::add-line:vertical, QTreeWidget#mapLegend QScrollBar::sub-line:vertical,
-QScrollBar#mapSuggestionScroll::add-line, QScrollBar#mapSuggestionScroll::sub-line {
-    height: 0; }
-QListWidget QScrollBar::add-page:vertical, QListWidget QScrollBar::sub-page:vertical,
-QTreeWidget#mapLegend QScrollBar::add-page:vertical, QTreeWidget#mapLegend QScrollBar::sub-page:vertical,
-QScrollBar#mapSuggestionScroll::add-page, QScrollBar#mapSuggestionScroll::sub-page {
-    background: none; }
-"""
+STYLE = stylesheet("copper")
 
 
 class WindowLayout(QVBoxLayout):
@@ -155,6 +76,7 @@ class SettingsButton(QPushButton):
 
 class ImagePreview(QLabel):
     clicked = Signal()
+    PLACEHOLDER_HEIGHT = 180
 
     def __init__(self):
         super().__init__()
@@ -163,9 +85,43 @@ class ImagePreview(QLabel):
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setWordWrap(True)
         self.setFixedWidth(156)
-        self.setFixedHeight(180)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self.desired_height = self.PLACEHOLDER_HEIGHT
+        self.setFixedHeight(self.PLACEHOLDER_HEIGHT)
+        self.original = None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def clear(self):
+        self.original = None
+        self.set_desired_height(self.PLACEHOLDER_HEIGHT)
+        super().clear()
+
+    def show_pixmap(self, pixmap):
+        self.original = pixmap
+        width = min(140, max(1, pixmap.width() * 2))
+        height = round(width * pixmap.height() / max(1, pixmap.width()))
+        self.set_desired_height(max(96, min(280, height + 18)))
+        self.fit_image()
+
+    def set_desired_height(self, height):
+        self.desired_height = height
+        self.fit_height(self.parentWidget().height() if self.parentWidget() else height)
+
+    def fit_height(self, available):
+        self.setFixedHeight(max(1, min(self.desired_height, available)))
+        self.fit_image()
+
+    def fit_image(self):
+        if self.original is not None:
+            self.setPixmap(self.original.scaled(
+                min(140, self.original.width() * 2), max(1, self.height() - 18),
+                Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation,
+            ))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit_image()
 
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
@@ -178,6 +134,25 @@ class ImagePreview(QLabel):
             event.accept()
             return
         super().keyPressEvent(event)
+
+
+class PreviewColumn(QWidget):
+    """卡面所在的一列：贴顶显示，并在行高不足时压缩卡面，避免压到下方来源。"""
+
+    def __init__(self, preview):
+        super().__init__()
+        self.preview = preview
+        self.setFixedWidth(preview.width())
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Ignored)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(preview, 0, Qt.AlignmentFlag.AlignTop)
+        layout.addStretch(1)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.preview.fit_height(self.height())
 
 
 class CategoryButton(QToolButton):
@@ -194,6 +169,8 @@ class CategoryButton(QToolButton):
         self.setAccessibleName("资料分类")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         menu = QMenu(self)
+        menu.addAction("全部分类", self.clear)
+        menu.addSeparator()
         for label, children in tree:
             if children:
                 submenu = menu.addMenu(label)
@@ -266,6 +243,7 @@ class ReferenceWindow(QWidget):
                  cache: WikiCache | None = None, images: ImageCache | None = None,
                  maps: WikiMapCache | None = None):
         super().__init__()
+        self.theme = preferences.options["theme"]
         self.cards = cards
         self.cache = cache
         self.images = images
@@ -284,12 +262,18 @@ class ReferenceWindow(QWidget):
         else:
             self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
             self.setMinimumSize(660, 480)
-            self.resize(910, 620)
+            area = QApplication.primaryScreen().availableGeometry()
+            self.resize(min(1120, area.width() - 40), min(740, area.height() - 40))
 
         frame = WindowLayout(self)
         frame.setContentsMargins(0, 0, 0, 0)
         frame.setSpacing(0)
         self.title_bar = TitleBar(self, "关闭速查窗" if compact else "关闭")
+        if compact:
+            # A docked lookup window only needs to close; minimizing a tool
+            # window leaves it hard to bring back.
+            self.title_bar.minimize.hide()
+            self.title_bar.maximize.hide()
         frame.addWidget(self.title_bar)
         divider = QFrame()
         divider.setObjectName("titleBarDivider")
@@ -298,23 +282,43 @@ class ReferenceWindow(QWidget):
         content = QWidget()
         frame.addWidget(content, 1)
         layout = QVBoxLayout(content)
-        margins = (12, 12, 12, 12) if compact else (16, 8, 16, 10)
+        margins = (12, 10, 12, 10) if compact else (20, 6, 20, 8)
         layout.setContentsMargins(*margins)
-        layout.setSpacing(6)
+        layout.setSpacing(8)
 
         self.tabs = QTabWidget()
         self.window_button = QPushButton("隐藏" if compact else "打开速查窗")
-        self.window_button.setObjectName("toggle")
         if not compact:
+            brand = QWidget()
+            brand_row = QHBoxLayout(brand)
+            brand_row.setContentsMargins(2, 3, 16, 3)
+            brand_row.setSpacing(9)
+            self.brand_mark = QLabel()
+            self.brand_mark.setFixedSize(24, 24)
+            self.brand_mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            names = QVBoxLayout()
+            names.setContentsMargins(0, 0, 0, 0)
+            names.setSpacing(0)
+            wordmark = QLabel("RAVEN")
+            wordmark.setObjectName("brandName")
+            tagline = QLabel("渡鸦手记")
+            tagline.setObjectName("brandTag")
+            names.addWidget(wordmark)
+            names.addWidget(tagline)
+            brand_row.addWidget(self.brand_mark, 0, Qt.AlignmentFlag.AlignVCenter)
+            brand_row.addLayout(names)
+            self.tabs.setCornerWidget(brand, Qt.Corner.TopLeftCorner)
+
             actions = QWidget()
             action_row = QHBoxLayout(actions)
-            action_row.setContentsMargins(0, 0, 0, 0)
-            action_row.setSpacing(8)
-            self.window_button.setFixedHeight(32)
+            action_row.setContentsMargins(0, 3, 0, 3)
+            action_row.setSpacing(6)
+            self.window_button.setFixedHeight(30)
+            self.window_button.setToolTip("在桌面打开可置顶的速查窗")
             self.settings_button = SettingsButton()
             action_row.addWidget(self.window_button)
             action_row.addWidget(self.settings_button)
-            self.tabs.setCornerWidget(actions)
+            self.tabs.setCornerWidget(actions, Qt.Corner.TopRightCorner)
             if cache:
                 cache.changed.connect(self.update_cache)
             if images:
@@ -323,19 +327,29 @@ class ReferenceWindow(QWidget):
                 images.batch_progress.connect(self.batch_progress)
                 images.batch_finished.connect(self.batch_finished)
         else:
-            self.window_button.setFixedSize(60, 32)
-            self.tabs.setCornerWidget(self.window_button)
+            self.window_button.setObjectName("toggle")
+            self.window_button.setFixedSize(58, 30)
+            actions = QWidget()
+            action_row = QHBoxLayout(actions)
+            action_row.setContentsMargins(0, 3, 0, 3)
+            action_row.addWidget(self.window_button)
+            self.tabs.setCornerWidget(actions, Qt.Corner.TopRightCorner)
 
         layout.addWidget(self.tabs, 1)
         library = QWidget()
         library_layout = QVBoxLayout(library)
-        library_layout.setContentsMargins(0, 6 if compact else 8, 0, 0)
-        self.tabs.addTab(library, "资料")
+        library_layout.setContentsMargins(0, 8 if compact else 12, 0, 0)
+        self.tabs.addTab(library, "资料" if compact else "资料库")
+        library_layout.setSpacing(8 if compact else 10)
 
         self.search = QLineEdit()
         self.search.setAccessibleName("搜索资料")
         self.search.setPlaceholderText("搜索名称、类型或别名")
         self.search.setClearButtonEnabled(True)
+        self.search.installEventFilter(self)
+        self.find = QShortcut(QKeySequence("Ctrl+K"), library)
+        self.tabs.currentChanged.connect(lambda index: self.find.setEnabled(index == 0))
+        self.find.activated.connect(self.focus_search)
         self.favorites_only = QPushButton("仅收藏")
         self.favorites_only.setCheckable(True)
         search_row = QHBoxLayout()
@@ -346,55 +360,78 @@ class ReferenceWindow(QWidget):
             self.search.setPlaceholderText("搜索资料")
             for control in (self.section, self.search, self.favorites_only):
                 control.setFixedHeight(30)
+        else:
+            self.search.setPlaceholderText("搜索中文名、英文名或别名")
+            self.search_icon = self.search.addAction(glyph("search", PALETTES[self.theme].muted),
+                                                     QLineEdit.ActionPosition.LeadingPosition)
+            self.search_icon.triggered.connect(self.focus_search)
+            self.section.setFixedWidth(132)
+            self.favorites_only.setFixedWidth(104)
+            for control in (self.section, self.search, self.favorites_only):
+                control.setFixedHeight(36)
+            search_row.setSpacing(8)
         search_row.addWidget(self.section)
         search_row.addWidget(self.search, 1)
         search_row.addWidget(self.favorites_only)
         library_layout.addLayout(search_row)
 
         self.entries = QListWidget()
-        self.entries.setObjectName("entries")
+        self.entries.setObjectName("results")
         self.entries.setAccessibleName("搜索结果")
-        self.entries.setFixedWidth(176)
+        self.entries.setMouseTracking(True)
+        self.entries.setUniformItemSizes(True)
+        self.entries.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self.entries.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.entries.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.entries.setVisible(not compact)
         body = QHBoxLayout()
-        body.setSpacing(12)
+        body.setSpacing(14)
         library_layout.addLayout(body, 1)
-        body.addWidget(self.entries)
+        self.index_panel = QFrame()
+        self.index_panel.setObjectName("index")
+        self.index_panel.setVisible(not compact)
+        index_layout = QVBoxLayout(self.index_panel)
+        index_layout.setContentsMargins(6, 8, 4, 6)
+        index_heading = QHBoxLayout()
+        index_heading.setContentsMargins(10, 2, 10, 8)
+        label = QLabel("资料索引")
+        label.setObjectName("indexTitle")
+        self.result_count = QLabel()
+        self.result_count.setObjectName("indexCount")
+        index_heading.addWidget(label)
+        index_heading.addStretch()
+        index_heading.addWidget(self.result_count)
+        index_layout.addLayout(index_heading)
+        index_layout.addWidget(self.entries, 1)
+        self.entries.setItemDelegate(EntryDelegate(self))
+        body.addWidget(self.index_panel)
         self.card = QFrame()
         self.card.setObjectName("card")
         card_layout = QVBoxLayout(self.card)
-        card_layout.setContentsMargins(16, 12, 16, 12)
-        card_layout.setSpacing(6 if compact else 10)
-        title_row = QHBoxLayout()
-        self.name = QLabel()
-        self.name.setObjectName("name")
-        self.name.setWordWrap(True)
-        title_row.addWidget(self.name)
-        title_row.addStretch()
+        card_layout.setContentsMargins(1, 1, 1, 1)
+        card_layout.setSpacing(0)
         self.favorite_button = QPushButton()
+        self.favorite_button.setObjectName("saveEntry")
         self.favorite_button.setCheckable(True)
-        self.favorite_button.setMinimumWidth(84)
-        title_row.addWidget(self.favorite_button)
-        card_layout.addLayout(title_row)
-
-        self.subtitle = QLabel()
-        self.subtitle.setObjectName("subtitle")
-        self.subtitle.setWordWrap(True)
+        self.banner = EntryBanner()
+        card_layout.addWidget(self.banner)
+        self.article = QVBoxLayout()
+        card_layout.addLayout(self.article, 1)
         if compact:
-            card_layout.addWidget(self.subtitle)
+            self.banner.setFixedHeight(84)
+            self.article.setContentsMargins(10, 8, 10, 8)
+            self.favorite_button.setObjectName("pagerButton")
+            self.favorite_button.setFixedSize(29, 25)
         else:
+            self.favorite_button.setMinimumWidth(84)
             language_row = QHBoxLayout()
-            language_row.addWidget(self.subtitle)
-            language_row.addStretch()
+            language_row.setSpacing(4)
             self.artwork = QLabel()
             self.artwork.setTextFormat(Qt.TextFormat.RichText)
             self.artwork.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse |
                                                  Qt.TextInteractionFlag.LinksAccessibleByKeyboard)
             self.artwork.setOpenExternalLinks(True)
             self.artwork.setToolTip("在浏览器打开 Wiki 图片页及其版权说明")
-            language_row.addWidget(self.artwork)
             languages = QButtonGroup(self)
             chinese = QPushButton("中文")
             self.english = QPushButton("English")
@@ -405,20 +442,33 @@ class ReferenceWindow(QWidget):
                 language_row.addWidget(button)
             chinese.setChecked(True)
             self.english.toggled.connect(self.update_cache)
-            card_layout.addLayout(language_row)
+            language_row.addStretch()
+            language_row.addWidget(self.artwork)
+            language_row.addSpacing(6)
+            language_row.addWidget(self.favorite_button)
+            self.article.addLayout(language_row)
+            rule = QFrame()
+            rule.setObjectName("rule")
+            rule.setFixedHeight(1)
+            self.article.addWidget(rule)
         self.reader = QTextBrowser()
         self.reader.setOpenExternalLinks(True)
+        self.reader.setMinimumSize(0, 0)
+        self.reader.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         if compact:
-            card_layout.addWidget(self.reader, 1)
+            self.article.addWidget(self.reader, 1)
         else:
+            self.reader.setObjectName("reader")
             detail_row = QHBoxLayout()
             detail_row.setSpacing(12)
             self.preview = ImagePreview()
             self.preview.clicked.connect(self.fetch_image)
             self.preview.hide()
-            detail_row.addWidget(self.preview, 0, Qt.AlignmentFlag.AlignTop)
+            self.preview_column = PreviewColumn(self.preview)
+            self.preview_column.hide()
+            detail_row.addWidget(self.preview_column)
             detail_row.addWidget(self.reader, 1)
-            card_layout.addLayout(detail_row, 1)
+            self.article.addLayout(detail_row, 1)
         if not compact:
             self.sources = QLabel()
             self.sources.setObjectName("entrySources")
@@ -427,14 +477,32 @@ class ReferenceWindow(QWidget):
                                                  Qt.TextInteractionFlag.LinksAccessibleByKeyboard)
             self.sources.setOpenExternalLinks(True)
             self.sources.setWordWrap(True)
-            self.sources.setAlignment(Qt.AlignmentFlag.AlignRight)
-            card_layout.addWidget(self.sources)
+            rule = QFrame()
+            rule.setObjectName("rule")
+            rule.setFixedHeight(1)
+            self.article.addWidget(rule)
+            self.article.addWidget(self.sources)
         body.addWidget(self.card, 1)
+        self.empty_title = QLabel("没有匹配的资料")
+        self.empty_title.setObjectName("emptyTitle")
+        self.empty_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty = QLabel()
         self.empty.setWordWrap(True)
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.empty.setObjectName("subtitle")
-        body.addWidget(self.empty, 1)
+        self.empty.setObjectName("emptyHint")
+        self.no_results = QWidget()
+        empty_layout = QVBoxLayout(self.no_results)
+        empty_layout.setSpacing(6)
+        empty_layout.addStretch()
+        empty_layout.addWidget(self.empty_title)
+        empty_layout.addWidget(self.empty)
+        self.reset_filters = QPushButton("清空筛选")
+        self.reset_filters.setFixedHeight(32)
+        self.reset_filters.clicked.connect(self.clear_filters)
+        empty_layout.addSpacing(6)
+        empty_layout.addWidget(self.reset_filters, 0, Qt.AlignmentFlag.AlignHCenter)
+        empty_layout.addStretch()
+        body.addWidget(self.no_results, 1)
 
         self.map_page = MapPage(preferences, compact, maps=maps)
         self.tabs.addTab(self.map_page, "标记" if compact else "地图")
@@ -447,6 +515,7 @@ class ReferenceWindow(QWidget):
             self.tabs.currentChanged.connect(
                 lambda index: self.settings_button.setChecked(index == settings_index)
             )
+            self.tabs.currentChanged.connect(self.sync_tab_icons)
         preferences.option_changed.connect(self.apply_option)
 
         self.status = QLabel()
@@ -458,12 +527,15 @@ class ReferenceWindow(QWidget):
         self.shortcut.setWordWrap(True)
         self.shortcut.setObjectName("shortcut")
         footer = QHBoxLayout()
+        footer.setSpacing(10)
         footer.addWidget(self.shortcut, 1)
         if compact:
             self.pager = QWidget()
             pager_row = QHBoxLayout(self.pager)
             pager_row.setContentsMargins(0, 0, 0, 0)
             pager_row.setSpacing(5)
+            pager_row.addWidget(self.favorite_button)
+            pager_row.addSpacing(4)
             self.counter = QLabel()
             self.counter.setObjectName("subtitle")
             self.counter.setMinimumWidth(44)
@@ -482,6 +554,11 @@ class ReferenceWindow(QWidget):
                     pager_row.addWidget(self.counter)
             footer.addWidget(self.pager)
             self.tabs.currentChanged.connect(lambda index: self.pager.setVisible(index == 0))
+        else:
+            hints = QLabel("Ctrl K  搜索    ↑ ↓  切换条目")
+            hints.setObjectName("shortcut")
+            self.tabs.currentChanged.connect(lambda i: hints.setVisible(i == 0))
+            footer.addWidget(hints)
         size_grip = CornerGrip(self)
         self.title_bar.maximized_changed.connect(size_grip.setHidden)
         footer.addWidget(size_grip, 0, Qt.AlignmentFlag.AlignBottom)
@@ -496,10 +573,18 @@ class ReferenceWindow(QWidget):
         self.preferences.favorites_changed.connect(self.refresh)
         self.preferences.translation_changed.connect(self.update_translation)
         self.preferences.save_failed.connect(self.show_status)
+        self.apply_appearance()
         self.refresh()
         if cache and not compact:
             self.update_cache()
         self.restore_position()
+
+    def sync_tab_icons(self, index: int) -> None:
+        if self.compact:
+            return
+        palette = PALETTES[self.theme]
+        for position, name in ((0, "book"), (1, "map")):
+            self.tabs.setTabIcon(position, glyph(name, palette.accent if position == index else palette.muted))
 
     def toggle_settings(self, opened: bool) -> None:
         if opened:
@@ -510,11 +595,66 @@ class ReferenceWindow(QWidget):
             self.tabs.setCurrentIndex(self.previous_tab)
 
     def apply_option(self, key):
+        if key == "theme":
+            self.theme = self.preferences.options[key]
+            self.apply_appearance()
+            if self.active_card:
+                self.display(self.entries.currentRow())
         if self.compact and key == "topmost":
             visible = self.isVisible()
             self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, self.preferences.options[key])
             if visible:
                 self.show()
+
+    def apply_appearance(self):
+        palette = PALETTES[self.theme]
+        if not self.compact:
+            self.tabs.setIconSize(QSize(16, 16))
+            self.sync_tab_icons(self.tabs.currentIndex())
+            self.brand_mark.setPixmap(glyph("compass", palette.accent).pixmap(20, 20))
+            self.window_button.setIcon(glyph("window", palette.text))
+            self.search_icon.setIcon(glyph("search", palette.muted))
+            self.favorites_only.setIcon(glyph("star", palette.accent))
+            self.entries.doItemsLayout()
+            if self.entries.currentItem():
+                self.entries.scrollToItem(self.entries.currentItem())
+            self.adjust_article()
+
+    def adjust_article(self):
+        dense = self.theme == "signal"
+        tight = self.height() < 580
+        narrow = self.width() < 860
+        self.index_panel.setFixedWidth(max(196, min(276, self.width() // 4)))
+        self.article.setSpacing(6 if tight else 10)
+        margin = 12 if tight else (16 if narrow else 24)
+        self.article.setContentsMargins(margin, 6 if tight else 12, margin, 8 if tight else 14)
+        height = 76 if tight else (100 if dense else (104 if narrow else 122))
+        self.banner.setFixedHeight(height)
+
+    def resizeEvent(self, event):
+        if not self.compact and hasattr(self, "article"):
+            self.adjust_article()
+        super().resizeEvent(event)
+
+    def focus_search(self):
+        self.search.setFocus()
+        self.search.selectAll()
+
+    def clear_filters(self):
+        self.search.clear()
+        self.section.clear()
+        self.favorites_only.setChecked(False)
+        self.focus_search()
+
+    def eventFilter(self, watched, event):
+        if watched is self.search and event.type() == QEvent.Type.KeyPress:
+            if event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+                self.navigate(1 if event.key() == Qt.Key.Key_Down else -1)
+                return True
+            if event.key() == Qt.Key.Key_Escape and self.search.text():
+                self.search.clear()
+                return True
+        return super().eventFilter(watched, event)
 
     def set_hotkey_available(self, available: bool) -> None:
         label = self.preferences.options["hotkey"]
@@ -540,9 +680,13 @@ class ReferenceWindow(QWidget):
         self.entries.clear()
         self.entries.addItems([c.name + ("   ★" if c.id in self.preferences.favorites else "")
                                for c in self.matches])
+        if not self.compact:
+            for i, card in enumerate(self.matches):
+                self.entries.item(i).setToolTip(f"{card.name} · {card.english_name} · {card.section}")
         self.entries.setCurrentRow(row)
         self.entries.blockSignals(False)
-        self.entries.setVisible(not self.compact and bool(self.matches))
+        self.result_count.setText(f"{len(self.matches)} 条")
+        self.index_panel.setVisible(not self.compact and bool(self.matches))
         self.display(self.entries.currentRow())
 
     def navigate(self, step):
@@ -557,37 +701,50 @@ class ReferenceWindow(QWidget):
         self.active_card = self.matches[row] if row >= 0 else None
         if self.compact:
             self.counter.setText(f"{row + 1} / {len(self.matches)}")
+            self.favorite_button.setVisible(self.active_card is not None)
             for button in self.page_buttons:
                 button.setEnabled(len(self.matches) > 1)
         card = self.active_card
         self.card.setVisible(card is not None)
-        self.empty.setVisible(card is None)
+        self.no_results.setVisible(card is None)
         if card is None:
-            self.empty.setText("没有匹配的收藏" if self.favorites_only.isChecked()
-                               else "未找到资料，试试其他名称或分类")
+            filtered = self.favorites_only.isChecked()
+            self.empty_title.setText("没有符合筛选的收藏" if filtered else "没有匹配的资料")
+            self.empty.setText("取消「仅收藏」或换个关键词试试。" if filtered
+                               else "试试其他中文名、英文名或别名，也可以清空分类筛选。")
             return
-        self.name.setText(card.name)
-        self.subtitle.setText(f"{card.english_name}   ·   {card.section}")
+        self.banner.set_card(card)
         self.render(card)
         saved = card.id in self.preferences.favorites
+        self.favorite_button.setIcon(glyph("star", PALETTES[self.theme].accent, saved))
         self.favorite_button.setChecked(saved)
-        self.favorite_button.setText("取消收藏" if saved else "收藏")
+        action = "取消收藏" if saved else "收藏"
+        self.favorite_button.setAccessibleName(action)
+        self.favorite_button.setToolTip(action)
+        if not self.compact:
+            self.favorite_button.setText(action)
 
     def update_translation(self, card_id):
         if self.active_card and self.active_card.id == card_id:
             self.render(self.active_card)
+
+    def article_section(self, heading, text):
+        colors = PALETTES[self.theme]
+        return (f'<p style="color:{colors.accent};font-size:14px;margin:8px 0 4px"><b>◆　{heading}</b></p>'
+                f'<p style="line-height:160%;margin:0 0 16px">{text}</p>')
 
     def render(self, card):
         card = self.preferences.translated_card(card)
         summary = escape(card.summary).replace("\n", "<br>")
         body = f'<p style="line-height:135%">{summary}</p>'
         if not self.compact:
+            colors = PALETTES[self.theme]
             page = "https://huntshowdown.wiki.gg/wiki/" + quote(card.wiki_page)
             self.artwork.setVisible(bool(card.wiki_image))
             if card.wiki_image:
                 image_path = quote(card.wiki_image.replace(" ", "_"), safe=":")
                 _label, noun = self.group_text(self.image_group(card))
-                self.artwork.setText(f'<a style="color:#eab991" '
+                self.artwork.setText(f'<a style="color:{colors.accent}" '
                                      f'href="https://huntshowdown.wiki.gg/wiki/{image_path}">Wiki {noun} ↗</a>')
             anchor = f"#{quote(card.wiki_anchor)}" if card.wiki_anchor else ""
             item = self.cache.cached_item(card) if self.cache else None
@@ -598,16 +755,18 @@ class ReferenceWindow(QWidget):
                     intro = escape(item["text"]).replace("\n", "<br>")
                     body = f'<p style="line-height:145%">{intro}</p>'
                 else:
-                    body = ('<p style="color:#bdb5a9">这条资料还没有英文缓存。'
-                            '可在「设置 → 离线资料」更新所属板块，或打开右下角的 Wiki 原文。</p>')
+                    body = (f'<p style="color:{colors.muted}">这条资料还没有英文缓存。'
+                            '可在「设置 → 离线资料」更新所属板块，或打开下方的 Wiki 原文。</p>')
             else:
                 notes = escape(card.notes).replace("\n", "<br>")
-                body += f'<p style="color:#d1c8bd;line-height:155%">{notes}</p>'
+                body = self.article_section("要点", summary)
+                if notes:
+                    body += self.article_section("补充说明", notes)
             sources = (
-                f'<a style="color:#eab991" href="{english_url}">Wiki 英文原文 ↗</a>　'
-                f'<a style="color:#cfa885" href="{page}?oldid={card.wiki_revision}{anchor}">中文节译来源</a>　'
-                f'<a style="color:#cfa885" href="{page}?action=history">贡献者</a>　'
-                '<a style="color:#cfa885" href="https://creativecommons.org/licenses/by-sa/4.0/">'
+                f'<a style="color:{colors.accent}" href="{english_url}">Wiki 英文原文 ↗</a>　'
+                f'<a style="color:{colors.muted}" href="{page}?oldid={card.wiki_revision}{anchor}">中文节译来源</a>　'
+                f'<a style="color:{colors.muted}" href="{page}?action=history">贡献者</a>　'
+                f'<a style="color:{colors.muted}" href="https://creativecommons.org/licenses/by-sa/4.0/">'
                 'CC BY-SA 4.0</a>'
             )
             if self.sources.text() != sources:
@@ -638,7 +797,9 @@ class ReferenceWindow(QWidget):
             return
         if self.images is None or not card.wiki_image:
             self.preview.hide()
+            self.preview_column.hide()
             return
+        self.preview_column.show()
         self.preview.show()
         group = self.image_group(card)
         label, noun = self.group_text(group) if group else ("", "牌面")
@@ -646,7 +807,6 @@ class ReferenceWindow(QWidget):
             done, total = self.batch_state.get(group, (0, 0))
             self.preview.clear()
             self.preview.setText(f"正在缓存全部{label}{noun}…\n{done} / {total}")
-            self.preview.setFixedHeight(180)
             self.preview.setCursor(Qt.CursorShape.ArrowCursor)
             self.preview.setToolTip(f"正在从 Wiki 逐张获取{noun}并缓存到本地")
             self.set_preview_cached(False)
@@ -654,19 +814,13 @@ class ReferenceWindow(QWidget):
         if self.images.is_fetching(card):
             self.preview.clear()
             self.preview.setText(f"正在获取{noun}…")
-            self.preview.setFixedHeight(180)
             self.preview.setCursor(Qt.CursorShape.ArrowCursor)
             self.preview.setToolTip(f"正在从 Wiki 获取{noun}")
             self.set_preview_cached(False)
             return
         pixmap = self.images.pixmap(card)
         if pixmap is not None:
-            width = min(140, pixmap.width() * 2)
-            scaled = pixmap.scaled(width, 260, Qt.AspectRatioMode.KeepAspectRatio,
-                                   Qt.TransformationMode.SmoothTransformation)
-            self.preview.clear()
-            self.preview.setPixmap(scaled)
-            self.preview.setFixedHeight(max(180, scaled.height() + 20))
+            self.preview.show_pixmap(pixmap)
             if group:
                 self.preview.setCursor(Qt.CursorShape.PointingHandCursor)
                 self.preview.setToolTip(f"{noun}来自 Wiki，已缓存到本地\n点击可缓存全部{label}{noun}")
@@ -684,7 +838,6 @@ class ReferenceWindow(QWidget):
         else:
             self.preview.setText("获取失败\n点击重试" if error else "点击获取牌面")
             self.preview.setToolTip(error or "从 Wiki 获取牌面并缓存到本地")
-        self.preview.setFixedHeight(180)
         self.preview.setCursor(Qt.CursorShape.PointingHandCursor)
         self.set_preview_cached(False)
 
