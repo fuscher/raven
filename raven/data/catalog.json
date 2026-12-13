@@ -13,7 +13,17 @@
     "summary": "免疫火焰伤害。窒息烟雾可灭火，遇火会立即复燃。",
     "notes": "猪头人形的悬赏目标，火焰能点燃猎人和巢穴。生命值降至约 25% 时，屠夫进入第三次狂暴，头部会掉落在巢穴内。",
     "wiki_page": "Targets/Butcher",
-    "wiki_revision": 9386
+    "wiki_revision": 9386,
+    "wiki_image": "File:Butcher.jpg",
+    "health": 2000,
+    "xp": 0,
+    "banish_xp": 350,
+    "multipliers": {
+      "head": 0,
+      "chest": 0.75,
+      "arms": 0.5,
+      "legs": 0.5
+    }
   },
   {
     "id": "assassin",
@@ -26,7 +36,17 @@
     "summary": "能化作虫群沿墙移动，狂暴时会制造分身。",
     "notes": "远距离攻击可引发严重流血。分身出现后，场内会同时出现多个形似本体的人影。",
     "wiki_page": "Targets/Assassin",
-    "wiki_revision": 9385
+    "wiki_revision": 9385,
+    "wiki_image": "File:Assassin.jpg",
+    "health": 1500,
+    "xp": 0,
+    "banish_xp": 350,
+    "multipliers": {
+      "head": 1,
+      "chest": 1,
+      "arms": 1,
+      "legs": 0.85
+    }
   },
   {
     "id": "bloodskin",
@@ -39,7 +59,17 @@
     "summary": "战斗过半时褪去重甲，开始借助血井移动。",
     "notes": "前半段行动缓慢，以拳击和跳跃为主。后半段可在巢穴各处的血井之间穿梭，也能远距离抛洒鲜血。",
     "wiki_page": "Targets/Bloodskin",
-    "wiki_revision": 17479
+    "wiki_revision": 17479,
+    "wiki_image": "File:Bloodskin.jpg",
+    "health": 2000,
+    "xp": 400,
+    "banish_xp": 350,
+    "multipliers": {
+      "head": 2,
+      "chest": 2.2,
+      "arms": null,
+      "legs": null
+    }
   },
   {
     "id": "scrapbeak",
@@ -53,7 +83,17 @@
     "summary": "巢穴周围的补给大都被它收进了背包。",
     "notes": "每次狂暴时随机掉落三件物品，其中可能有补给或特质。",
     "wiki_page": "Targets/Scrapbeak",
-    "wiki_revision": 10703
+    "wiki_revision": 10703,
+    "wiki_image": "File:Scrapbeak.jpg",
+    "health": 2000,
+    "xp": 0,
+    "banish_xp": 350,
+    "multipliers": {
+      "head": 0.6,
+      "chest": 0.8,
+      "arms": 0.6,
+      "legs": 0.6
+    }
   },
   {
     "id": "spider",
@@ -64,7 +104,17 @@
     "summary": "能沿墙和天花板爬行，扑击会把猎人撞倒。",
     "notes": "攻击带毒，自身免疫毒素伤害。长腿与快速变向是它在室内的明显特征。",
     "wiki_page": "Targets/Spider",
-    "wiki_revision": 14028
+    "wiki_revision": 14028,
+    "wiki_image": "File:Spider.jpg",
+    "health": 2000,
+    "xp": 0,
+    "banish_xp": 350,
+    "multipliers": {
+      "head": 1,
+      "chest": 1,
+      "arms": null,
+      "legs": 1
+    }
   },
   {
     "id": "hellborn",
@@ -77,7 +127,17 @@
     "summary": "出没在据点外的巨型自焚者，能连续抛出火球。",
     "notes": "火焰会迅速烧毁生命条。击败后会掉落随机燃尽特质。",
     "wiki_page": "Targets/Hellborn",
-    "wiki_revision": 15300
+    "wiki_revision": 15300,
+    "wiki_image": "File:Hellborn.jpg",
+    "health": 2200,
+    "xp": 400,
+    "banish_xp": 350,
+    "multipliers": {
+      "head": 1.4,
+      "chest": 1.4,
+      "arms": 1,
+      "legs": 1
+    }
   },
   {
     "id": "rotjaw",
@@ -91,7 +151,12 @@
     "summary": "栖息在水边的巨鳄，留下的电流会耗尽耐力。",
     "notes": "活动地点位于据点之外，可能出现在地图上多个预设水域之一。",
     "wiki_page": "Targets/Rotjaw",
-    "wiki_revision": 9857
+    "wiki_revision": 9857,
+    "wiki_image": "File:Rotjaw.jpg",
+    "health": 1200,
+    "xp": 0,
+    "banish_xp": 350,
+    "multipliers": {}
   },
   {
     "id": "grunt",
@@ -104,7 +169,17 @@
     "summary": "最常见的普通怪物。",
     "notes": "部分行尸会在移动中冲入火场。Wiki 列出的基础击败奖励为 20 经验。",
     "wiki_page": "Monsters/Grunt",
-    "wiki_revision": 16554
+    "wiki_revision": 16554,
+    "wiki_image": "File:Grunt.jpg",
+    "health": 75,
+    "xp": 20,
+    "banish_xp": 0,
+    "multipliers": {
+      "head": 2,
+      "chest": 1.6,
+      "arms": 0.95,
+      "legs": 0.85
+    }
   },
   {
     "id": "armored",
@@ -117,7 +192,17 @@
     "summary": "蜂巢状的硬壳覆盖全身，耐受伤害的能力较强。",
     "notes": "常见于据点周围。早期称为 Armored Grunt。",
     "wiki_page": "Monsters/Armored",
-    "wiki_revision": 13857
+    "wiki_revision": 13857,
+    "wiki_image": "File:Armored.jpg",
+    "health": 300,
+    "xp": 60,
+    "banish_xp": 0,
+    "multipliers": {
+      "head": 1.4,
+      "chest": 1,
+      "arms": 0.7,
+      "legs": 0.49
+    }
   },
   {
     "id": "brute",
@@ -130,7 +215,17 @@
     "summary": "林地中游荡的单头熊形怪物。",
     "notes": "一场任务中最多出现四只。与活动怪物死亡之熊相比，最容易辨认的区别是头的数量。",
     "wiki_page": "Monsters/Brute",
-    "wiki_revision": 14814
+    "wiki_revision": 14814,
+    "wiki_image": "File:Lore Brute Mastery.jpg",
+    "health": 1200,
+    "xp": 300,
+    "banish_xp": 0,
+    "multipliers": {
+      "head": 1.25,
+      "chest": 1.15,
+      "arms": 0.8,
+      "legs": 0.8
+    }
   },
   {
     "id": "firebreather",
@@ -141,7 +236,17 @@
     "summary": "胸口发光，呼吸声像急促的喘气。",
     "notes": "各地都有可能遇到。外形与行尸相似，可以结合声音和胸口的亮光辨认。",
     "wiki_page": "Monsters/Firebreather",
-    "wiki_revision": 14784
+    "wiki_revision": 14784,
+    "wiki_image": "File:Lore Firebreather Mastery.jpg",
+    "health": 200,
+    "xp": 60,
+    "banish_xp": 0,
+    "multipliers": {
+      "head": 2.2,
+      "chest": 1.6,
+      "arms": 0.95,
+      "legs": 0.85
+    }
   },
   {
     "id": "hive",
@@ -154,7 +259,17 @@
     "summary": "放出追踪猎人的毒蜂群。",
     "notes": "本体移动缓慢，尖叫声能传到较远处，其他猎人也能听见。",
     "wiki_page": "Monsters/Hive",
-    "wiki_revision": 13859
+    "wiki_revision": 13859,
+    "wiki_image": "File:Hive.jpg",
+    "health": 100,
+    "xp": 60,
+    "banish_xp": 0,
+    "multipliers": {
+      "head": 2.8,
+      "chest": 1.4,
+      "arms": 0.95,
+      "legs": 0.68
+    }
   },
   {
     "id": "immolator",
@@ -167,7 +282,17 @@
     "summary": "被激怒后会快速追赶猎人的火焰人形怪物。",
     "notes": "平时的快速挥击造成普通伤害，受到穿刺或切割伤害时会起火。",
     "wiki_page": "Monsters/Immolator",
-    "wiki_revision": 13860
+    "wiki_revision": 13860,
+    "wiki_image": "File:Immolator.jpg",
+    "health": 300,
+    "xp": 60,
+    "banish_xp": 0,
+    "multipliers": {
+      "head": 1.6,
+      "chest": 1.15,
+      "arms": 0.8,
+      "legs": 0.7
+    }
   },
   {
     "id": "meathead",
@@ -180,7 +305,35 @@
     "summary": "视力极弱，却能感知中毒的猎人。",
     "notes": "经常带着水蛭在据点附近游荡。水蛭会爬向附近猎人，叮咬可导致中毒。",
     "wiki_page": "Monsters/Meathead",
-    "wiki_revision": 14301
+    "wiki_revision": 14301,
+    "wiki_image": "File:Meathead.jpg",
+    "health": 1000,
+    "xp": 300,
+    "banish_xp": 0,
+    "multipliers": {
+      "head": null,
+      "chest": 1.2,
+      "arms": 0.85,
+      "legs": 0.75
+    }
+  },
+  {
+    "id": "leech",
+    "section": "怪物",
+    "name": "水蛭",
+    "english_name": "Leech",
+    "aliases": [
+      "蚂蟥"
+    ],
+    "summary": "由肉瘤怪带出的小型吸血虫。",
+    "notes": "会爬向附近的猎人，叮咬可导致中毒。脱离肉瘤怪后仍可单独击杀，奖励 10 经验。",
+    "wiki_page": "Monsters/Meathead",
+    "wiki_revision": 14301,
+    "wiki_anchor": "Leech",
+    "health": 10,
+    "xp": 10,
+    "banish_xp": 0,
+    "multipliers": {}
   },
   {
     "id": "hellhound",
@@ -193,7 +346,17 @@
     "summary": "通常两只或四只成群，撕咬会造成严重流血。",
     "notes": "移动速度快，接近猎人后常伴随跳跃动作。",
     "wiki_page": "Monsters/Hellhound",
-    "wiki_revision": 13862
+    "wiki_revision": 13862,
+    "wiki_image": "File:Hellhound.jpg",
+    "health": 75,
+    "xp": 40,
+    "banish_xp": 0,
+    "multipliers": {
+      "head": 1.15,
+      "chest": 1,
+      "arms": 0.8,
+      "legs": 0.8
+    }
   },
   {
     "id": "water-devil",
@@ -206,7 +369,12 @@
     "summary": "成群聚集在河流和湖泊中，水面可见环状波纹。",
     "notes": "有猎人靠近时水面会冒泡，若继续停留在水中就会受到攻击。",
     "wiki_page": "Monsters/Water Devil",
-    "wiki_revision": 13863
+    "wiki_revision": 13863,
+    "wiki_image": "File:Water Devil.jpg",
+    "health": 115,
+    "xp": 20,
+    "banish_xp": 0,
+    "multipliers": {}
   },
   {
     "id": "weaver",
@@ -219,7 +387,50 @@
     "summary": "活动期间成群出没的小型蛛形怪物。",
     "notes": "常藏在巢穴或被占据的据点里。触发后破卵而出，跳向附近的猎人。",
     "wiki_page": "Monsters/Weaver",
-    "wiki_revision": 17353
+    "wiki_revision": 17353,
+    "wiki_image": "File:Lore Bileweavers Mastery.jpg",
+    "health": 30,
+    "xp": 10,
+    "banish_xp": 0,
+    "multipliers": {}
+  },
+  {
+    "id": "bileweaver",
+    "section": "怪物",
+    "name": "胆汁织网者",
+    "english_name": "Bileweaver",
+    "aliases": [
+      "胆织者"
+    ],
+    "summary": "织网者的胆汁变体，体内充满腐蚀性毒液。",
+    "notes": "死亡时可能喷溅毒液。与普通织网者一样从卵中破出并扑向猎人。",
+    "wiki_page": "Monsters/Weaver",
+    "wiki_revision": 17353,
+    "wiki_anchor": "Bileweaver",
+    "wiki_image": "File:Monster Bileweaver Teaser.jpg",
+    "health": 30,
+    "xp": 10,
+    "banish_xp": 0,
+    "multipliers": {}
+  },
+  {
+    "id": "bloodweaver",
+    "section": "怪物",
+    "name": "血液织网者",
+    "english_name": "Bloodweaver",
+    "aliases": [
+      "血织者"
+    ],
+    "summary": "血月期间出现的织网者变体，体色偏红。",
+    "notes": "会留下尖刺卵，接触后造成流血。与普通织网者一样从卵中破出并扑向猎人。",
+    "wiki_page": "Monsters/Weaver",
+    "wiki_revision": 17353,
+    "wiki_anchor": "Bloodweaver",
+    "wiki_image": "File:Lore Bileweavers Mastery.jpg",
+    "health": 30,
+    "xp": 10,
+    "banish_xp": 0,
+    "multipliers": {}
   },
   {
     "id": "ursa-mortis",
@@ -232,7 +443,17 @@
     "summary": "长着两个头、四条手臂的活动怪物。",
     "notes": "通常在马戏团及周边出现，受到惊扰后也可能离开马戏团。",
     "wiki_page": "Monsters/Ursa Mortis",
-    "wiki_revision": 14811
+    "wiki_revision": 14811,
+    "wiki_image": "File:Wallpaper Ursa Mortis.jpg",
+    "health": 1500,
+    "xp": 300,
+    "banish_xp": 0,
+    "multipliers": {
+      "head": 1.2,
+      "chest": 1.1,
+      "arms": 0.8,
+      "legs": 0.8
+    }
   },
   {
     "id": "assailant",

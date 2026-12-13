@@ -77,7 +77,7 @@ def extract(data: dict, cards: list[Card]) -> dict:
         raw = rev["slots"]["main"]["content"]
         items[card.wiki_key] = {
             "revision": rev["revid"],
-            "text": ammo_introduction(raw, card.english_name) if card.wiki_anchor else introduction(raw),
+            "text": ammo_introduction(raw, card.english_name) if card.section == "弹药" else introduction(raw),
         }
     return {"updated": datetime.now().isoformat(timespec="minutes"), "items": items}
 

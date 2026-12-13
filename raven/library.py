@@ -1,6 +1,6 @@
 import json
 import logging
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from math import isfinite
 from pathlib import Path
 from unicodedata import normalize
@@ -34,6 +34,10 @@ class Card:
     wiki_revision: int
     wiki_anchor: str = ""
     wiki_image: str = ""
+    health: int = 0
+    xp: int = 0
+    banish_xp: int = 0
+    multipliers: dict[str, float | None] = field(default_factory=dict)
 
     @property
     def filter_sections(self) -> tuple[str, ...]:

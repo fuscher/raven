@@ -36,6 +36,7 @@ TRAIT_SECTIONS = ("猎人特质", "活动特质", "历史特质")
 IMAGE_GROUPS = {
     "tarot": ("塔罗牌", ("塔罗牌",), "牌面"),
     "traits": ("特质", TRAIT_SECTIONS, "图标"),
+    "target": ("目标", ("首领", "野外目标", "怪物"), "图像"),
 }
 
 STYLE = stylesheet("copper")
@@ -733,10 +734,38 @@ class ReferenceWindow(QWidget):
         return (f'<p style="color:{colors.accent};font-size:14px;margin:8px 0 4px"><b>◆　{heading}</b></p>'
                 f'<p style="line-height:160%;margin:0 0 16px">{text}</p>')
 
+    @staticmethod
+    def stat_lines(card: Card, english: bool = False) -> list[str]:
+        lines = []
+        if card.health:
+            lines.append(f"{'HP' if english else '生命值'}　{card.health:,}")
+        if card.xp and card.banish_xp:
+            kill, banish = ("Kill", "Banish") if english else ("击败", "驱逐")
+            lines.append(f"{'XP' if english else '经验'}　{kill} {card.xp:,} · {banish} {card.banish_xp:,}")
+        elif card.banish_xp:
+            lines.append(f"{'XP' if english else '经验'}　{'Banish' if english else '驱逐'} {card.banish_xp:,}")
+        elif card.xp:
+            lines.append(f"{'XP' if english else '经验'}　{card.xp:,}")
+        if card.multipliers:
+            parts = []
+            for key, label_en, label_zh in (("head", "Head", "头部"), ("chest", "Chest", "胸部"),
+                                            ("arms", "Arms", "手臂"), ("legs", "Legs", "腿部")):
+                if key not in card.multipliers:
+                    continue
+                value = card.multipliers[key]
+                shown = "—" if value is None else f"×{value:g}"
+                parts.append(f"{label_en if english else label_zh} {shown}")
+            if parts:
+                lines.append(" · ".join(parts))
+        return lines
+
     def render(self, card):
         card = self.preferences.translated_card(card)
         summary = escape(card.summary).replace("\n", "<br>")
+        stats = self.stat_lines(card)
         body = f'<p style="line-height:135%">{summary}</p>'
+        if stats:
+            body += '<p style="line-height:150%">' + "<br>".join(stats) + "</p>"
         if not self.compact:
             colors = PALETTES[self.theme]
             page = "https://huntshowdown.wiki.gg/wiki/" + quote(card.wiki_page)
@@ -757,9 +786,14 @@ class ReferenceWindow(QWidget):
                 else:
                     body = (f'<p style="color:{colors.muted}">这条资料还没有英文缓存。'
                             '可在「设置 → 离线资料」更新所属板块，或打开下方的 Wiki 原文。</p>')
+                stats = self.stat_lines(card, True)
+                if stats:
+                    body += '<p style="line-height:160%;margin:0 0 16px">' + "<br>".join(stats) + "</p>"
             else:
                 notes = escape(card.notes).replace("\n", "<br>")
                 body = self.article_section("要点", summary)
+                if stats:
+                    body += self.article_section("基础数据", "<br>".join(stats))
                 if notes:
                     body += self.article_section("补充说明", notes)
             sources = (
