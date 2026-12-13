@@ -13,9 +13,11 @@
   {
     "id": "weapon-1865-carbine-aperture",
     "section": "步枪",
-    "name": "1865 卡宾枪 孔径瞄具型",
+    "name": "1865 觇孔型卡宾枪",
     "english_name": "1865 Carbine Aperture",
-    "aliases": [],
+    "aliases": [
+      "1865 卡宾枪 孔径瞄具型"
+    ],
     "summary": "1865 卡宾枪系列。配有可切换的孔径瞄具。",
     "notes": "游戏内占用 3 格，使用中型弹。",
     "wiki_page": "Weapons/1865 Carbine/Aperture",
@@ -24,9 +26,11 @@
   {
     "id": "weapon-1865-carbine-silencer",
     "section": "步枪",
-    "name": "1865 卡宾枪 消音型",
+    "name": "1865 消音型卡宾枪",
     "english_name": "1865 Carbine Silencer",
-    "aliases": [],
+    "aliases": [
+      "1865 卡宾枪 消音型"
+    ],
     "summary": "1865 卡宾枪系列。游戏内发射声较低。",
     "notes": "游戏内占用 3 格，使用中型弹。",
     "wiki_page": "Weapons/1865 Carbine/Silencer",
@@ -35,10 +39,11 @@
   {
     "id": "weapon-1890-cavalry",
     "section": "步枪",
-    "name": "1890 骑兵卡宾枪",
+    "name": "1890 骑兵型卡宾枪",
     "english_name": "1890 Cavalry",
     "aliases": [
-      "骑兵1890"
+      "骑兵1890",
+      "1890 骑兵卡宾枪"
     ],
     "summary": "长弹药单发步枪，游戏内定位为中距离单发输出。",
     "notes": "游戏内占用 3 格，使用大型弹。",
@@ -48,9 +53,11 @@
   {
     "id": "weapon-berthier-1892",
     "section": "步枪",
-    "name": "贝蒂埃 1892",
+    "name": "Berthier 1892 步枪",
     "english_name": "Berthier 1892",
-    "aliases": [],
+    "aliases": [
+      "贝蒂埃 1892"
+    ],
     "summary": "使用特殊长弹的栓动卡宾枪。",
     "notes": "游戏内占用 3 格，使用特殊长弹。\n游戏里进行部分装填时，未发射弹药可能损失。",
     "wiki_page": "Weapons/Berthier 1892",
@@ -59,9 +66,11 @@
   {
     "id": "weapon-berthier-1892-deadeye",
     "section": "步枪",
-    "name": "贝蒂埃 1892 短镜型",
+    "name": "Berthier 1892 死亡之眼步枪",
     "english_name": "Berthier 1892 Deadeye",
-    "aliases": [],
+    "aliases": [
+      "贝蒂埃 1892 短镜型"
+    ],
     "summary": "贝蒂埃 1892系列。配有 Deadeye 瞄镜。",
     "notes": "游戏内占用 3 格，使用特殊长弹。",
     "wiki_page": "Weapons/Berthier 1892/Deadeye",
@@ -70,9 +79,11 @@
   {
     "id": "weapon-berthier-1892-marksman",
     "section": "步枪",
-    "name": "贝蒂埃 1892 射手镜型",
+    "name": "Berthier 1892 神射手步枪",
     "english_name": "Berthier 1892 Marksman",
-    "aliases": [],
+    "aliases": [
+      "贝蒂埃 1892 射手镜型"
+    ],
     "summary": "贝蒂埃 1892系列。配有 Marksman 瞄镜。",
     "notes": "游戏内占用 3 格，使用特殊长弹。",
     "wiki_page": "Weapons/Berthier 1892/Marksman",
@@ -81,9 +92,11 @@
   {
     "id": "weapon-berthier-1892-riposte",
     "section": "步枪",
-    "name": "贝蒂埃 1892 长刃型",
+    "name": "Berthier 1892 还击型步枪",
     "english_name": "Berthier 1892 Riposte",
-    "aliases": [],
+    "aliases": [
+      "贝蒂埃 1892 长刃型"
+    ],
     "summary": "贝蒂埃 1892系列。配有长刃，游戏内近战效果与基础型不同。",
     "notes": "游戏内占用 3 格，使用特殊长弹。",
     "wiki_page": "Weapons/Berthier 1892/Riposte",
@@ -92,11 +105,12 @@
   {
     "id": "weapon-centennial",
     "section": "步枪",
-    "name": "百年纪念",
+    "name": "Centennial 步枪",
     "english_name": "Centennial",
     "aliases": [
       "百年",
-      "温菲尔德百年"
+      "温菲尔德百年",
+      "百年纪念"
     ],
     "summary": "使用中型弹的杠杆步枪。",
     "notes": "游戏内占用 4 格，使用中型弹。\n同系列有紧凑、瞄镜和近战变体。",
@@ -106,11 +120,12 @@
   {
     "id": "weapon-centennial-pointman",
     "section": "步枪",
-    "name": "百年纪念 尖兵型",
+    "name": "Centennial 先遣兵型步枪",
     "english_name": "Centennial Pointman",
     "aliases": [
       "百年",
-      "温菲尔德百年"
+      "温菲尔德百年",
+      "百年纪念 尖兵型"
     ],
     "summary": "百年纪念系列。紧凑枪托与射手镜版本。",
     "notes": "游戏内占用 2 格，使用中型弹。",
@@ -120,11 +135,12 @@
   {
     "id": "weapon-centennial-shorty",
     "section": "步枪",
-    "name": "百年纪念 短型",
+    "name": "Centennial 短步枪",
     "english_name": "Centennial Shorty",
     "aliases": [
       "百年",
-      "温菲尔德百年"
+      "温菲尔德百年",
+      "百年纪念 短型"
     ],
     "summary": "百年纪念系列。紧凑变体，栏位与基础型分别记录。",
     "notes": "游戏内占用 2 格，使用中型弹。",
@@ -134,11 +150,12 @@
   {
     "id": "weapon-centennial-shorty-silencer",
     "section": "步枪",
-    "name": "百年纪念 短型消音",
+    "name": "Centennial 消音型短步枪",
     "english_name": "Centennial Shorty Silencer",
     "aliases": [
       "百年",
-      "温菲尔德百年"
+      "温菲尔德百年",
+      "百年纪念 短型消音"
     ],
     "summary": "百年纪念系列。兼具紧凑和低噪声的游戏内特性。",
     "notes": "游戏内占用 2 格，使用中型弹。",
@@ -148,11 +165,12 @@
   {
     "id": "weapon-centennial-sniper",
     "section": "步枪",
-    "name": "百年纪念 狙击镜型",
+    "name": "Centennial 狙击型步枪",
     "english_name": "Centennial Sniper",
     "aliases": [
       "百年",
-      "温菲尔德百年"
+      "温菲尔德百年",
+      "百年纪念 狙击镜型"
     ],
     "summary": "百年纪念系列。配有 Sniper 瞄镜。",
     "notes": "游戏内占用 4 格，使用中型弹。",
@@ -162,11 +180,12 @@
   {
     "id": "weapon-centennial-trauma",
     "section": "步枪",
-    "name": "百年纪念 钝击型",
+    "name": "Centennial 创伤型步枪",
     "english_name": "Centennial Trauma",
     "aliases": [
       "百年",
-      "温菲尔德百年"
+      "温菲尔德百年",
+      "百年纪念 钝击型"
     ],
     "summary": "百年纪念系列。带钝击部件，近战伤害类型与基础型不同。",
     "notes": "游戏内占用 4 格，使用中型弹。",
@@ -176,9 +195,11 @@
   {
     "id": "weapon-frontier-73c",
     "section": "步枪",
-    "name": "边境 73C",
+    "name": "Frontier 73C 步枪",
     "english_name": "Frontier 73C",
-    "aliases": [],
+    "aliases": [
+      "边境 73C"
+    ],
     "summary": "使用小型弹的轻型杠杆步枪。",
     "notes": "游戏内占用 3 格，使用小型弹。\n与游骑兵 73 同系，游戏内弹容量较小。",
     "wiki_page": "Weapons/Frontier 73C",
@@ -187,9 +208,11 @@
   {
     "id": "weapon-frontier-73c-marksman",
     "section": "步枪",
-    "name": "边境 73C 射手镜型",
+    "name": "Frontier 73C 神射手步枪",
     "english_name": "Frontier 73C Marksman",
-    "aliases": [],
+    "aliases": [
+      "边境 73C 射手镜型"
+    ],
     "summary": "边境 73C系列。配有 Marksman 瞄镜。",
     "notes": "游戏内占用 3 格，使用小型弹。",
     "wiki_page": "Weapons/Frontier 73C/Marksman",
@@ -198,9 +221,11 @@
   {
     "id": "weapon-frontier-73c-silencer",
     "section": "步枪",
-    "name": "边境 73C 消音型",
+    "name": "Frontier 73C 消音型步枪",
     "english_name": "Frontier 73C Silencer",
-    "aliases": [],
+    "aliases": [
+      "边境 73C 消音型"
+    ],
     "summary": "边境 73C系列。游戏内发射声较低。",
     "notes": "游戏内占用 3 格，使用小型弹。",
     "wiki_page": "Weapons/Frontier 73C/Silencer",
@@ -209,9 +234,11 @@
   {
     "id": "weapon-infantry-73l",
     "section": "步枪",
-    "name": "步兵 73L",
+    "name": "Infantry 73L 步枪",
     "english_name": "Infantry 73L",
-    "aliases": [],
+    "aliases": [
+      "步兵 73L"
+    ],
     "summary": "游戏内是游骑兵 73 的加长版本，使用小型弹。",
     "notes": "游戏内占用 4 格，使用小型弹。\n同系列还收录刺刀和狙击镜变体。",
     "wiki_page": "Weapons/Infantry 73L",
@@ -220,9 +247,11 @@
   {
     "id": "weapon-infantry-73l-bayonet",
     "section": "步枪",
-    "name": "步兵 73L 刺刀型",
+    "name": "Infantry 73L 刺刀型步枪",
     "english_name": "Infantry 73L Bayonet",
-    "aliases": [],
+    "aliases": [
+      "步兵 73L 刺刀型"
+    ],
     "summary": "步兵 73L系列。带刺刀的变体，游戏内近战效果不同。",
     "notes": "游戏内占用 4 格，使用小型弹。",
     "wiki_page": "Weapons/Infantry 73L/Bayonet",
@@ -231,9 +260,11 @@
   {
     "id": "weapon-infantry-73l-sniper",
     "section": "步枪",
-    "name": "步兵 73L 狙击镜型",
+    "name": "Infantry 73L 狙击型步枪",
     "english_name": "Infantry 73L Sniper",
-    "aliases": [],
+    "aliases": [
+      "步兵 73L 狙击镜型"
+    ],
     "summary": "步兵 73L系列。配有 Sniper 瞄镜。",
     "notes": "游戏内占用 4 格，使用小型弹。",
     "wiki_page": "Weapons/Infantry 73L/Sniper",
@@ -242,9 +273,11 @@
   {
     "id": "weapon-krag",
     "section": "步枪",
-    "name": "克拉格",
+    "name": "克拉格步枪",
     "english_name": "Krag",
-    "aliases": [],
+    "aliases": [
+      "克拉格"
+    ],
     "summary": "特殊长弹栓动步枪，游戏内射击循环较快。",
     "notes": "游戏内占用 4 格，使用特殊长弹。\n可按武器系列搜到刺刀、消音和狙击镜变体。",
     "wiki_page": "Weapons/Krag",
@@ -253,9 +286,11 @@
   {
     "id": "weapon-krag-bayonet",
     "section": "步枪",
-    "name": "克拉格 刺刀型",
+    "name": "克拉格刺刀型步枪",
     "english_name": "Krag Bayonet",
-    "aliases": [],
+    "aliases": [
+      "克拉格 刺刀型"
+    ],
     "summary": "克拉格系列。带刺刀的变体，游戏内近战效果不同。",
     "notes": "游戏内占用 4 格，使用特殊长弹。",
     "wiki_page": "Weapons/Krag/Bayonet",
@@ -264,9 +299,11 @@
   {
     "id": "weapon-krag-silencer",
     "section": "步枪",
-    "name": "克拉格 消音型",
+    "name": "克拉格消音型步枪",
     "english_name": "Krag Silencer",
-    "aliases": [],
+    "aliases": [
+      "克拉格 消音型"
+    ],
     "summary": "克拉格系列。游戏内发射声较低。",
     "notes": "游戏内占用 4 格，使用特殊长弹。",
     "wiki_page": "Weapons/Krag/Silencer",
@@ -275,9 +312,11 @@
   {
     "id": "weapon-krag-sniper",
     "section": "步枪",
-    "name": "克拉格 狙击镜型",
+    "name": "克拉格狙击型步枪",
     "english_name": "Krag Sniper",
-    "aliases": [],
+    "aliases": [
+      "克拉格 狙击镜型"
+    ],
     "summary": "克拉格系列。配有 Sniper 瞄镜。",
     "notes": "游戏内占用 4 格，使用特殊长弹。",
     "wiki_page": "Weapons/Krag/Sniper",
@@ -286,9 +325,11 @@
   {
     "id": "weapon-lebel-1886",
     "section": "步枪",
-    "name": "勒贝尔 1886",
+    "name": "Lebel 1886 步枪",
     "english_name": "Lebel 1886",
-    "aliases": [],
+    "aliases": [
+      "勒贝尔 1886"
+    ],
     "summary": "特殊长弹栓动步枪，游戏内弹容量较大。",
     "notes": "游戏内占用 4 格，使用特殊长弹。\n装填较慢。",
     "wiki_page": "Weapons/Lebel 1886",
@@ -297,9 +338,11 @@
   {
     "id": "weapon-lebel-1886-aperture",
     "section": "步枪",
-    "name": "勒贝尔 1886 孔径瞄具型",
+    "name": "Lebel 1886 觇孔型步枪",
     "english_name": "Lebel 1886 Aperture",
-    "aliases": [],
+    "aliases": [
+      "勒贝尔 1886 孔径瞄具型"
+    ],
     "summary": "勒贝尔 1886系列。配有可切换的孔径瞄具。",
     "notes": "游戏内占用 4 格，使用特殊长弹。",
     "wiki_page": "Weapons/Lebel 1886/Aperture",
@@ -308,9 +351,11 @@
   {
     "id": "weapon-lebel-1886-marksman",
     "section": "步枪",
-    "name": "勒贝尔 1886 射手镜型",
+    "name": "Lebel 1886 神射手步枪",
     "english_name": "Lebel 1886 Marksman",
-    "aliases": [],
+    "aliases": [
+      "勒贝尔 1886 射手镜型"
+    ],
     "summary": "勒贝尔 1886系列。配有 Marksman 瞄镜。",
     "notes": "游戏内占用 4 格，使用特殊长弹。",
     "wiki_page": "Weapons/Lebel 1886/Marksman",
@@ -319,9 +364,11 @@
   {
     "id": "weapon-lebel-1886-talon",
     "section": "步枪",
-    "name": "勒贝尔 1886 尾刃型",
+    "name": "Lebel 1886 利爪型步枪",
     "english_name": "Lebel 1886 Talon",
-    "aliases": [],
+    "aliases": [
+      "勒贝尔 1886 尾刃型"
+    ],
     "summary": "勒贝尔 1886系列。枪托带刀刃，游戏内近战效果不同。",
     "notes": "游戏内占用 4 格，使用特殊长弹。",
     "wiki_page": "Weapons/Lebel 1886/Talon",
@@ -330,9 +377,11 @@
   {
     "id": "weapon-mako-1895",
     "section": "步枪",
-    "name": "马科 1895",
+    "name": "Mako 1895 卡宾枪",
     "english_name": "Mako 1895",
-    "aliases": [],
+    "aliases": [
+      "马科 1895"
+    ],
     "summary": "使用大型弹的杠杆式步枪。",
     "notes": "游戏内占用 4 格，使用大型弹。\n游戏内可以补装已有弹仓。",
     "wiki_page": "Weapons/Mako 1895",
@@ -341,9 +390,11 @@
   {
     "id": "weapon-mako-1895-aperture",
     "section": "步枪",
-    "name": "马科 1895 孔径瞄具型",
+    "name": "Mako 1895 觇孔型卡宾枪",
     "english_name": "Mako 1895 Aperture",
-    "aliases": [],
+    "aliases": [
+      "马科 1895 孔径瞄具型"
+    ],
     "summary": "马科 1895系列。配有可切换的孔径瞄具。",
     "notes": "游戏内占用 4 格，使用大型弹。",
     "wiki_page": "Weapons/Mako 1895/Aperture",
@@ -352,9 +403,11 @@
   {
     "id": "weapon-mako-1895-claw",
     "section": "步枪",
-    "name": "马科 1895 爪刃型",
+    "name": "Mako 1895 锋刃型卡宾枪",
     "english_name": "Mako 1895 Claw",
-    "aliases": [],
+    "aliases": [
+      "马科 1895 爪刃型"
+    ],
     "summary": "马科 1895系列。带有用于游戏内近战的爪形刀刃。",
     "notes": "游戏内占用 4 格，使用大型弹。",
     "wiki_page": "Weapons/Mako 1895/Claw",
@@ -363,9 +416,11 @@
   {
     "id": "weapon-marathon",
     "section": "步枪",
-    "name": "马拉松",
+    "name": "马拉松型步枪",
     "english_name": "Marathon",
-    "aliases": [],
+    "aliases": [
+      "马拉松"
+    ],
     "summary": "小型弹泵动步枪，游戏内有较大的弹容量。",
     "notes": "游戏内占用 4 格，使用小型弹。\n另有速装变体。",
     "wiki_page": "Weapons/Marathon",
@@ -374,9 +429,11 @@
   {
     "id": "weapon-marathon-swift",
     "section": "步枪",
-    "name": "马拉松 速装型",
+    "name": "马拉松迅捷型步枪",
     "english_name": "Marathon Swift",
-    "aliases": [],
+    "aliases": [
+      "马拉松 速装型"
+    ],
     "summary": "马拉松系列。带有游戏内速装效果。",
     "notes": "游戏内占用 4 格，使用小型弹。",
     "wiki_page": "Weapons/Marathon/Swift",
@@ -385,9 +442,11 @@
   {
     "id": "weapon-martini-henry",
     "section": "步枪",
-    "name": "马蒂尼-亨利",
+    "name": "Martini-Henry 卡宾枪",
     "english_name": "Martini-Henry",
-    "aliases": [],
+    "aliases": [
+      "马蒂尼-亨利"
+    ],
     "summary": "使用大型弹的单发步枪。",
     "notes": "游戏内占用 4 格，使用大型弹。\n同系列收录瞄镜、近战与 Ironside 变体。",
     "wiki_page": "Weapons/Martini-Henry",
@@ -396,9 +455,11 @@
   {
     "id": "weapon-martini-henry-deadeye",
     "section": "步枪",
-    "name": "马蒂尼-亨利 短镜型",
+    "name": "Martini-Henry 死亡之眼卡宾枪",
     "english_name": "Martini-Henry Deadeye",
-    "aliases": [],
+    "aliases": [
+      "马蒂尼-亨利 短镜型"
+    ],
     "summary": "马蒂尼-亨利系列。配有 Deadeye 瞄镜。",
     "notes": "游戏内占用 4 格，使用大型弹。",
     "wiki_page": "Weapons/Martini-Henry/Deadeye",
@@ -407,9 +468,11 @@
   {
     "id": "weapon-martini-henry-ironside",
     "section": "步枪",
-    "name": "马蒂尼-亨利 铁壁型",
+    "name": "Martini-Henry 铁匣型卡宾枪",
     "english_name": "Martini-Henry Ironside",
-    "aliases": [],
+    "aliases": [
+      "马蒂尼-亨利 铁壁型"
+    ],
     "summary": "马蒂尼-亨利系列。带有侧置供弹装置的游戏内变体。",
     "notes": "游戏内占用 4 格，使用大型弹。",
     "wiki_page": "Weapons/Martini-Henry/Ironside",
@@ -418,9 +481,11 @@
   {
     "id": "weapon-martini-henry-marksman",
     "section": "步枪",
-    "name": "马蒂尼-亨利 射手镜型",
+    "name": "Martini-Henry 神射手卡宾枪",
     "english_name": "Martini-Henry Marksman",
-    "aliases": [],
+    "aliases": [
+      "马蒂尼-亨利 射手镜型"
+    ],
     "summary": "马蒂尼-亨利系列。配有 Marksman 瞄镜。",
     "notes": "游戏内占用 4 格，使用大型弹。",
     "wiki_page": "Weapons/Martini-Henry/Marksman",
@@ -429,9 +494,11 @@
   {
     "id": "weapon-martini-henry-riposte",
     "section": "步枪",
-    "name": "马蒂尼-亨利 长刃型",
+    "name": "Martini-Henry 还击型卡宾枪",
     "english_name": "Martini-Henry Riposte",
-    "aliases": [],
+    "aliases": [
+      "马蒂尼-亨利 长刃型"
+    ],
     "summary": "马蒂尼-亨利系列。配有长刃，游戏内近战效果与基础型不同。",
     "notes": "游戏内占用 4 格，使用大型弹。",
     "wiki_page": "Weapons/Martini-Henry/Riposte",
@@ -440,9 +507,11 @@
   {
     "id": "weapon-maynard-sniper",
     "section": "步枪",
-    "name": "梅纳德狙击型",
+    "name": "Maynard 狙击型步枪",
     "english_name": "Maynard Sniper",
-    "aliases": [],
+    "aliases": [
+      "梅纳德狙击型"
+    ],
     "summary": "使用中型弹的带镜单发步枪。",
     "notes": "游戏内占用 4 格，使用中型弹。\n装填动画分成两个阶段，另有消音变体。",
     "wiki_page": "Weapons/Maynard Sniper",
@@ -451,9 +520,11 @@
   {
     "id": "weapon-maynard-sniper-silencer",
     "section": "步枪",
-    "name": "梅纳德狙击型 消音型",
+    "name": "Maynard 消音型步枪",
     "english_name": "Maynard Sniper Silencer",
-    "aliases": [],
+    "aliases": [
+      "梅纳德狙击型 消音型"
+    ],
     "summary": "梅纳德狙击型系列。游戏内发射声较低。",
     "notes": "游戏内占用 5 格，使用中型弹。",
     "wiki_page": "Weapons/Maynard Sniper/Silencer",
@@ -462,11 +533,12 @@
   {
     "id": "weapon-mosin-obrez",
     "section": "步枪",
-    "name": "莫辛短型",
+    "name": "Mosin 短柄型步枪",
     "english_name": "Mosin Obrez",
     "aliases": [
       "短莫辛",
-      "莫辛"
+      "莫辛",
+      "莫辛短型"
     ],
     "summary": "莫辛-纳甘的紧凑栓动系列，使用特殊长弹。",
     "notes": "游戏内占用 2 格，使用特殊长弹。\n与全长莫辛分列，游戏内栏位和有效距离不同。",
@@ -476,11 +548,12 @@
   {
     "id": "weapon-mosin-obrez-extended",
     "section": "步枪",
-    "name": "莫辛短型 扩容型",
+    "name": "Mosin 短柄扩容型步枪",
     "english_name": "Mosin Obrez Extended",
     "aliases": [
       "短莫辛",
-      "莫辛"
+      "莫辛",
+      "莫辛短型 扩容型"
     ],
     "summary": "莫辛短型系列。游戏内弹容量高于基础型。",
     "notes": "游戏内占用 2 格，使用特殊长弹。",
@@ -490,11 +563,12 @@
   {
     "id": "weapon-mosin-obrez-mace",
     "section": "步枪",
-    "name": "莫辛短型 重锤型",
+    "name": "Mosin 短杖型步枪",
     "english_name": "Mosin Obrez Mace",
     "aliases": [
       "短莫辛",
-      "莫辛"
+      "莫辛",
+      "莫辛短型 重锤型"
     ],
     "summary": "莫辛短型系列。带钝击部件，游戏内可造成钝击伤害。",
     "notes": "游戏内占用 2 格，使用特殊长弹。",
@@ -504,11 +578,12 @@
   {
     "id": "weapon-mosin-obrez-match",
     "section": "步枪",
-    "name": "莫辛短型 竞赛型",
+    "name": "Mosin 短柄比赛型步枪",
     "english_name": "Mosin Obrez Match",
     "aliases": [
       "短莫辛",
-      "莫辛"
+      "莫辛",
+      "莫辛短型 竞赛型"
     ],
     "summary": "莫辛短型系列。增加枪托或延长枪身，外形和栏位与基础型不同。",
     "notes": "游戏内占用 3 格，使用特殊长弹。",
@@ -518,11 +593,12 @@
   {
     "id": "weapon-mosin-obrez-sharpeye",
     "section": "步枪",
-    "name": "莫辛短型 锐眼型",
+    "name": "Mosin 短柄利眼步枪",
     "english_name": "Mosin Obrez Sharpeye",
     "aliases": [
       "短莫辛",
-      "莫辛"
+      "莫辛",
+      "莫辛短型 锐眼型"
     ],
     "summary": "莫辛短型系列。加长枪身和枪托，配有瞄镜。",
     "notes": "游戏内占用 3 格，使用特殊长弹。",
@@ -532,11 +608,12 @@
   {
     "id": "weapon-mosin-nagant",
     "section": "步枪",
-    "name": "莫辛-纳甘",
+    "name": "Mosin-Nagant 步枪",
     "english_name": "Mosin-Nagant",
     "aliases": [
       "莫辛",
-      "莫辛纳甘"
+      "莫辛纳甘",
+      "莫辛-纳甘"
     ],
     "summary": "使用特殊长弹的栓动步枪。",
     "notes": "游戏内占用 4 格，使用特殊长弹。\n收录基础、刺刀、狙击和 Avtomat 型。",
@@ -546,11 +623,12 @@
   {
     "id": "weapon-mosin-nagant-avtomat",
     "section": "步枪",
-    "name": "莫辛-纳甘 自动型",
+    "name": "Mosin-Nagant 自动型步枪",
     "english_name": "Mosin-Nagant Avtomat",
     "aliases": [
       "莫辛",
-      "莫辛纳甘"
+      "莫辛纳甘",
+      "莫辛-纳甘 自动型"
     ],
     "summary": "莫辛-纳甘系列。游戏内采用自动动作，弹容量与基础型不同。",
     "notes": "游戏内占用 5 格，使用特殊长弹。",
@@ -560,11 +638,12 @@
   {
     "id": "weapon-mosin-nagant-bayonet",
     "section": "步枪",
-    "name": "莫辛-纳甘 刺刀型",
+    "name": "Mosin-Nagant 刺刀型步枪",
     "english_name": "Mosin-Nagant Bayonet",
     "aliases": [
       "莫辛",
-      "莫辛纳甘"
+      "莫辛纳甘",
+      "莫辛-纳甘 刺刀型"
     ],
     "summary": "莫辛-纳甘系列。带刺刀的变体，游戏内近战效果不同。",
     "notes": "游戏内占用 4 格，使用特殊长弹。",
@@ -574,11 +653,12 @@
   {
     "id": "weapon-mosin-nagant-sniper",
     "section": "步枪",
-    "name": "莫辛-纳甘 狙击镜型",
+    "name": "Mosin-Nagant 狙击型步枪",
     "english_name": "Mosin-Nagant Sniper",
     "aliases": [
       "莫辛",
-      "莫辛纳甘"
+      "莫辛纳甘",
+      "莫辛-纳甘 狙击镜型"
     ],
     "summary": "莫辛-纳甘系列。配有 Sniper 瞄镜。",
     "notes": "游戏内占用 4 格，使用特殊长弹。",
@@ -588,9 +668,11 @@
   {
     "id": "weapon-nitro-express",
     "section": "步枪",
-    "name": "硝基快车",
+    "name": "Nitro Express 步枪",
     "english_name": "Nitro Express",
-    "aliases": [],
+    "aliases": [
+      "硝基快车"
+    ],
     "summary": "使用硝基专用弹的双管步枪。",
     "notes": "游戏内占用 5 格，使用硝基弹。\n有独立的硝基弹药选项，普通长弹不通用。",
     "wiki_page": "Weapons/Nitro Express",
@@ -599,9 +681,11 @@
   {
     "id": "weapon-officer-carbine",
     "section": "步枪",
-    "name": "军官左轮 卡宾型",
+    "name": "Officer 卡宾型左轮手枪",
     "english_name": "Officer Carbine",
-    "aliases": [],
+    "aliases": [
+      "军官左轮 卡宾型"
+    ],
     "summary": "军官左轮系列。加长的卡宾枪配置。",
     "notes": "游戏内占用 3 格，使用小型弹。",
     "wiki_page": "Weapons/Officer/Carbine",
@@ -610,9 +694,11 @@
   {
     "id": "weapon-officer-carbine-deadeye",
     "section": "步枪",
-    "name": "军官左轮 短镜卡宾型",
+    "name": "Officer 死亡之眼卡宾枪",
     "english_name": "Officer Carbine Deadeye",
-    "aliases": [],
+    "aliases": [
+      "军官左轮 短镜卡宾型"
+    ],
     "summary": "军官左轮系列。在卡宾型上配有 Deadeye 瞄镜。",
     "notes": "游戏内占用 3 格，使用小型弹。",
     "wiki_page": "Weapons/Officer/Carbine Deadeye",
@@ -621,11 +707,12 @@
   {
     "id": "weapon-ranger-73",
     "section": "步枪",
-    "name": "游骑兵 73",
+    "name": "游骑兵 73 步枪",
     "english_name": "Ranger 73",
     "aliases": [
       "温菲尔德",
-      "温菲尔德73"
+      "温菲尔德73",
+      "游骑兵 73"
     ],
     "summary": "使用小型弹的杠杆步枪，游戏内弹容量较大。",
     "notes": "游戏内占用 4 格，使用小型弹。\n可按系列搜索孔径、速装与尾刃版本。",
@@ -635,11 +722,12 @@
   {
     "id": "weapon-ranger-73-aperture",
     "section": "步枪",
-    "name": "游骑兵 73 孔径瞄具型",
+    "name": "游骑兵 73 觇孔型步枪",
     "english_name": "Ranger 73 Aperture",
     "aliases": [
       "温菲尔德",
-      "温菲尔德73"
+      "温菲尔德73",
+      "游骑兵 73 孔径瞄具型"
     ],
     "summary": "游骑兵 73系列。配有可切换的孔径瞄具。",
     "notes": "游戏内占用 4 格，使用小型弹。",
@@ -649,11 +737,12 @@
   {
     "id": "weapon-ranger-73-swift",
     "section": "步枪",
-    "name": "游骑兵 73 速装型",
+    "name": "游骑兵 73 迅捷型步枪",
     "english_name": "Ranger 73 Swift",
     "aliases": [
       "温菲尔德",
-      "温菲尔德73"
+      "温菲尔德73",
+      "游骑兵 73 速装型"
     ],
     "summary": "游骑兵 73系列。带有游戏内速装效果。",
     "notes": "游戏内占用 4 格，使用小型弹。",
@@ -663,11 +752,12 @@
   {
     "id": "weapon-ranger-73-talon",
     "section": "步枪",
-    "name": "游骑兵 73 尾刃型",
+    "name": "游骑兵 73 利爪型步枪",
     "english_name": "Ranger 73 Talon",
     "aliases": [
       "温菲尔德",
-      "温菲尔德73"
+      "温菲尔德73",
+      "游骑兵 73 尾刃型"
     ],
     "summary": "游骑兵 73系列。枪托带刀刃，游戏内近战效果不同。",
     "notes": "游戏内占用 4 格，使用小型弹。",
@@ -677,11 +767,12 @@
   {
     "id": "weapon-sparks",
     "section": "步枪",
-    "name": "火花",
+    "name": "Sparks 步枪",
     "english_name": "Sparks",
     "aliases": [
       "斯帕克斯",
-      "火花步枪"
+      "火花步枪",
+      "火花"
     ],
     "summary": "使用大型弹的单发步枪。",
     "notes": "游戏内占用 4 格，使用大型弹。\n手枪变体可在「手枪」筛选中查到。",
@@ -691,11 +782,12 @@
   {
     "id": "weapon-sparks-silencer",
     "section": "步枪",
-    "name": "火花 消音型",
+    "name": "Sparks 消音型步枪",
     "english_name": "Sparks Silencer",
     "aliases": [
       "斯帕克斯",
-      "火花步枪"
+      "火花步枪",
+      "火花 消音型"
     ],
     "summary": "火花系列。游戏内发射声较低。",
     "notes": "游戏内占用 4 格，使用大型弹。",
@@ -705,11 +797,12 @@
   {
     "id": "weapon-sparks-sniper",
     "section": "步枪",
-    "name": "火花 狙击镜型",
+    "name": "Sparks 狙击型步枪",
     "english_name": "Sparks Sniper",
     "aliases": [
       "斯帕克斯",
-      "火花步枪"
+      "火花步枪",
+      "火花 狙击镜型"
     ],
     "summary": "火花系列。配有 Sniper 瞄镜。",
     "notes": "游戏内占用 4 格，使用大型弹。",
@@ -719,11 +812,12 @@
   {
     "id": "weapon-springfield-1866",
     "section": "步枪",
-    "name": "斯普林菲尔德 1866",
+    "name": "Springfield 1866 步枪",
     "english_name": "Springfield 1866",
     "aliases": [
       "春田1866",
-      "春田"
+      "春田",
+      "斯普林菲尔德 1866"
     ],
     "summary": "使用中型弹的单发步枪。",
     "notes": "游戏内占用 4 格，使用中型弹。\n同系列有短型、瞄镜和近战变体。",
@@ -733,11 +827,12 @@
   {
     "id": "weapon-springfield-1866-bayonet",
     "section": "步枪",
-    "name": "斯普林菲尔德 1866 刺刀型",
+    "name": "Springfield 1866 刺刀型步枪",
     "english_name": "Springfield 1866 Bayonet",
     "aliases": [
       "春田1866",
-      "春田"
+      "春田",
+      "斯普林菲尔德 1866 刺刀型"
     ],
     "summary": "斯普林菲尔德 1866系列。带刺刀的变体，游戏内近战效果不同。",
     "notes": "游戏内占用 4 格，使用中型弹。",
@@ -747,11 +842,12 @@
   {
     "id": "weapon-springfield-1866-bullseye",
     "section": "步枪",
-    "name": "斯普林菲尔德 1866 短镜轻型",
+    "name": "Springfield 1866 靶心型步枪",
     "english_name": "Springfield 1866 Bullseye",
     "aliases": [
       "春田1866",
-      "春田"
+      "春田",
+      "斯普林菲尔德 1866 短镜轻型"
     ],
     "summary": "斯普林菲尔德 1866系列。配有 Deadeye 瞄镜，采用紧凑配置。",
     "notes": "游戏内占用 2 格，使用中型弹。",
@@ -761,11 +857,12 @@
   {
     "id": "weapon-springfield-1866-marksman",
     "section": "步枪",
-    "name": "斯普林菲尔德 1866 射手镜型",
+    "name": "Springfield 1866 神射手步枪",
     "english_name": "Springfield 1866 Marksman",
     "aliases": [
       "春田1866",
-      "春田"
+      "春田",
+      "斯普林菲尔德 1866 射手镜型"
     ],
     "summary": "斯普林菲尔德 1866系列。配有 Marksman 瞄镜。",
     "notes": "游戏内占用 4 格，使用中型弹。",
@@ -775,11 +872,12 @@
   {
     "id": "weapon-springfield-1866-shorty",
     "section": "步枪",
-    "name": "斯普林菲尔德 1866 短型",
+    "name": "Springfield 1866 短步枪",
     "english_name": "Springfield 1866 Shorty",
     "aliases": [
       "春田1866",
-      "春田"
+      "春田",
+      "斯普林菲尔德 1866 短型"
     ],
     "summary": "斯普林菲尔德 1866系列。紧凑变体，栏位与基础型分别记录。",
     "notes": "游戏内占用 2 格，使用中型弹。",
@@ -789,11 +887,12 @@
   {
     "id": "weapon-springfield-1866-striker",
     "section": "步枪",
-    "name": "斯普林菲尔德 1866 短型刺刀",
+    "name": "Springfield 1866 打击者步枪",
     "english_name": "Springfield 1866 Striker",
     "aliases": [
       "春田1866",
-      "春田"
+      "春田",
+      "斯普林菲尔德 1866 短型刺刀"
     ],
     "summary": "斯普林菲尔德 1866系列。紧凑型配有刺刀。",
     "notes": "游戏内占用 2 格，使用中型弹。",
@@ -803,9 +902,11 @@
   {
     "id": "weapon-vandal-73c",
     "section": "步枪",
-    "name": "破坏者 73C",
+    "name": "Vandal 73C 步枪",
     "english_name": "Vandal 73C",
-    "aliases": [],
+    "aliases": [
+      "破坏者 73C"
+    ],
     "summary": "边境 73C 的紧凑款杠杆步枪，使用小型弹。",
     "notes": "游戏内占用 2 格，使用小型弹。\n相较边境 73C，游戏内弹容量较小。",
     "wiki_page": "Weapons/Vandal 73C",
@@ -814,9 +915,11 @@
   {
     "id": "weapon-vandal-73c-bullseye",
     "section": "步枪",
-    "name": "破坏者 73C 短镜轻型",
+    "name": "Vandal 73C 靶心型步枪",
     "english_name": "Vandal 73C Bullseye",
-    "aliases": [],
+    "aliases": [
+      "破坏者 73C 短镜轻型"
+    ],
     "summary": "破坏者 73C系列。配有 Deadeye 瞄镜，采用紧凑配置。",
     "notes": "游戏内占用 2 格，使用小型弹。",
     "wiki_page": "Weapons/Vandal 73C/Bullseye",
@@ -825,9 +928,11 @@
   {
     "id": "weapon-vandal-73c-striker",
     "section": "步枪",
-    "name": "破坏者 73C 短型刺刀",
+    "name": "Vandal 73C 打击者步枪",
     "english_name": "Vandal 73C Striker",
-    "aliases": [],
+    "aliases": [
+      "破坏者 73C 短型刺刀"
+    ],
     "summary": "破坏者 73C系列。紧凑型配有刺刀。",
     "notes": "游戏内占用 2 格，使用小型弹。",
     "wiki_page": "Weapons/Vandal 73C/Striker",
@@ -836,11 +941,12 @@
   {
     "id": "weapon-vetterli-71",
     "section": "步枪",
-    "name": "维特利 71",
+    "name": "Vetterli 71 卡宾枪",
     "english_name": "Vetterli 71",
     "aliases": [
       "维特利",
-      "维特利卡宾"
+      "维特利卡宾",
+      "维特利 71"
     ],
     "summary": "使用中型弹的栓动卡宾枪。",
     "notes": "游戏内占用 3 格，使用中型弹。\n同系列包含消音、瞄镜和旋风等变体。",
@@ -850,11 +956,12 @@
   {
     "id": "weapon-vetterli-71-bayonet",
     "section": "步枪",
-    "name": "维特利 71 刺刀型",
+    "name": "Vetterli 71 刺刀型卡宾枪",
     "english_name": "Vetterli 71 Bayonet",
     "aliases": [
       "维特利",
-      "维特利卡宾"
+      "维特利卡宾",
+      "维特利 71 刺刀型"
     ],
     "summary": "维特利 71系列。带刺刀的变体，游戏内近战效果不同。",
     "notes": "游戏内占用 3 格，使用中型弹。",
@@ -864,11 +971,12 @@
   {
     "id": "weapon-vetterli-71-cyclone",
     "section": "步枪",
-    "name": "维特利 71 旋风型",
+    "name": "Vetterli 71 旋风型卡宾枪",
     "english_name": "Vetterli 71 Cyclone",
     "aliases": [
       "维特利",
-      "维特利卡宾"
+      "维特利卡宾",
+      "维特利 71 旋风型"
     ],
     "summary": "维特利 71系列。在游戏中改用半自动射击。",
     "notes": "游戏内占用 4 格，使用中型弹。",
@@ -878,11 +986,12 @@
   {
     "id": "weapon-vetterli-71-deadeye",
     "section": "步枪",
-    "name": "维特利 71 短镜型",
+    "name": "Vetterli 71 死亡之眼卡宾枪",
     "english_name": "Vetterli 71 Deadeye",
     "aliases": [
       "维特利",
-      "维特利卡宾"
+      "维特利卡宾",
+      "维特利 71 短镜型"
     ],
     "summary": "维特利 71系列。配有 Deadeye 瞄镜。",
     "notes": "游戏内占用 3 格，使用中型弹。",
@@ -892,11 +1001,12 @@
   {
     "id": "weapon-vetterli-71-marksman",
     "section": "步枪",
-    "name": "维特利 71 射手镜型",
+    "name": "Vetterli 71 神射手卡宾枪",
     "english_name": "Vetterli 71 Marksman",
     "aliases": [
       "维特利",
-      "维特利卡宾"
+      "维特利卡宾",
+      "维特利 71 射手镜型"
     ],
     "summary": "维特利 71系列。配有 Marksman 瞄镜。",
     "notes": "游戏内占用 3 格，使用中型弹。",
@@ -906,11 +1016,12 @@
   {
     "id": "weapon-vetterli-71-silencer",
     "section": "步枪",
-    "name": "维特利 71 消音型",
+    "name": "Vetterli 71 消音型卡宾枪",
     "english_name": "Vetterli 71 Silencer",
     "aliases": [
       "维特利",
-      "维特利卡宾"
+      "维特利卡宾",
+      "维特利 71 消音型"
     ],
     "summary": "维特利 71系列。游戏内发射声较低。",
     "notes": "游戏内占用 3 格，使用中型弹。",
@@ -920,9 +1031,11 @@
   {
     "id": "weapon-wildland",
     "section": "步枪",
-    "name": "荒野",
+    "name": "荒原步枪",
     "english_name": "Wildland",
-    "aliases": [],
+    "aliases": [
+      "荒野"
+    ],
     "summary": "基于百年纪念的稀有中型弹杠杆步枪，带有速装特点。",
     "notes": "游戏内占用 4 格，使用中型弹。\n归入现行稀有武器。",
     "wiki_page": "Weapons/Wildland",
@@ -931,9 +1044,11 @@
   {
     "id": "weapon-bornheim-no-3",
     "section": "手枪",
-    "name": "博恩海姆 3 型",
+    "name": "Bornheim 三号手枪",
     "english_name": "Bornheim No. 3",
-    "aliases": [],
+    "aliases": [
+      "博恩海姆 3 型"
+    ],
     "summary": "小型弹半自动手枪，游戏里射击间隔较短。",
     "notes": "游戏内占用 1 格，使用小型弹。\n基础型支持双持。",
     "wiki_page": "Weapons/Bornheim No. 3",
@@ -942,9 +1057,11 @@
   {
     "id": "weapon-bornheim-no-3-extended",
     "section": "手枪",
-    "name": "博恩海姆 3 型 扩容型",
+    "name": "Bornheim 三号扩容型手枪",
     "english_name": "Bornheim No. 3 Extended",
-    "aliases": [],
+    "aliases": [
+      "博恩海姆 3 型 扩容型"
+    ],
     "summary": "博恩海姆 3 型系列。游戏内弹容量高于基础型。",
     "notes": "游戏内占用 1 格，使用小型弹。",
     "wiki_page": "Weapons/Bornheim No. 3/Extended",
@@ -953,9 +1070,11 @@
   {
     "id": "weapon-bornheim-no-3-match",
     "section": "手枪",
-    "name": "博恩海姆 3 型 竞赛型",
+    "name": "Bornheim 三号比赛型手枪",
     "english_name": "Bornheim No. 3 Match",
-    "aliases": [],
+    "aliases": [
+      "博恩海姆 3 型 竞赛型"
+    ],
     "summary": "博恩海姆 3 型系列。增加枪托或延长枪身，外形和栏位与基础型不同。",
     "notes": "游戏内占用 2 格，使用小型弹。",
     "wiki_page": "Weapons/Bornheim No. 3/Match",
@@ -964,9 +1083,11 @@
   {
     "id": "weapon-bornheim-no-3-silencer",
     "section": "手枪",
-    "name": "博恩海姆 3 型 消音型",
+    "name": "Bornheim 三号消音型手枪",
     "english_name": "Bornheim No. 3 Silencer",
-    "aliases": [],
+    "aliases": [
+      "博恩海姆 3 型 消音型"
+    ],
     "summary": "博恩海姆 3 型系列。游戏内发射声较低。",
     "notes": "游戏内占用 1 格，使用小型弹。",
     "wiki_page": "Weapons/Bornheim No. 3/Silencer",
@@ -975,9 +1096,11 @@
   {
     "id": "weapon-conversion",
     "section": "手枪",
-    "name": "转换型左轮",
+    "name": "改进型手枪",
     "english_name": "Conversion",
-    "aliases": [],
+    "aliases": [
+      "转换型左轮"
+    ],
     "summary": "使用小型弹的单动左轮，游戏内可双持。",
     "notes": "游戏内占用 1 格，使用小型弹。",
     "wiki_page": "Weapons/Conversion",
@@ -986,9 +1109,11 @@
   {
     "id": "weapon-conversion-chain-pistol",
     "section": "手枪",
-    "name": "转换型左轮 链式手枪",
+    "name": "改进型弹链手枪",
     "english_name": "Conversion Chain Pistol",
-    "aliases": [],
+    "aliases": [
+      "转换型左轮 链式手枪"
+    ],
     "summary": "转换型左轮系列。游戏内采用高容量弹链。",
     "notes": "游戏内占用 1 格，使用小型弹。",
     "wiki_page": "Weapons/Conversion/Chain Pistol",
@@ -997,11 +1122,12 @@
   {
     "id": "weapon-dolch-96",
     "section": "手枪",
-    "name": "多尔希 96",
+    "name": "Dolch 96 手枪",
     "english_name": "Dolch 96",
     "aliases": [
       "多尔奇",
-      "多尔希"
+      "多尔希",
+      "多尔希 96"
     ],
     "summary": "半自动手枪，使用该系列专用的特殊中型弹。",
     "notes": "游戏内占用 2 格，使用特殊中型弹。\n基础型支持双持。",
@@ -1011,11 +1137,12 @@
   {
     "id": "weapon-dolch-96-bullseye",
     "section": "手枪",
-    "name": "多尔希 96 短镜轻型",
+    "name": "Dolch 96 靶心型手枪",
     "english_name": "Dolch 96 Bullseye",
     "aliases": [
       "多尔奇",
-      "多尔希"
+      "多尔希",
+      "多尔希 96 短镜轻型"
     ],
     "summary": "多尔希 96系列。配有 Deadeye 瞄镜，采用紧凑配置。",
     "notes": "游戏内占用 2 格，使用特殊中型弹。",
@@ -1025,11 +1152,12 @@
   {
     "id": "weapon-dolch-96-claw",
     "section": "手枪",
-    "name": "多尔希 96 爪刃型",
+    "name": "Dolch 96 锋刃型手枪",
     "english_name": "Dolch 96 Claw",
     "aliases": [
       "多尔奇",
-      "多尔希"
+      "多尔希",
+      "多尔希 96 爪刃型"
     ],
     "summary": "多尔希 96系列。带有用于游戏内近战的爪形刀刃。",
     "notes": "游戏内占用 2 格，使用特殊中型弹。",
@@ -1039,11 +1167,12 @@
   {
     "id": "weapon-dolch-96-precision",
     "section": "手枪",
-    "name": "多尔希 96 精确型",
+    "name": "Dolch 96 精准型手枪",
     "english_name": "Dolch 96 Precision",
     "aliases": [
       "多尔奇",
-      "多尔希"
+      "多尔希",
+      "多尔希 96 精确型"
     ],
     "summary": "多尔希 96系列。配有枪托，栏位与基础手枪不同。",
     "notes": "游戏内占用 3 格，使用特殊中型弹。",
@@ -1053,9 +1182,11 @@
   {
     "id": "weapon-lancaster",
     "section": "手枪",
-    "name": "兰开斯特",
+    "name": "Lancaster 手枪",
     "english_name": "Lancaster",
-    "aliases": [],
+    "aliases": [
+      "兰开斯特"
+    ],
     "summary": "使用中型弹的多管游戏手枪。",
     "notes": "游戏内占用 1 格，使用中型弹。\n装填耗时较长。",
     "wiki_page": "Weapons/Lancaster",
@@ -1064,9 +1195,11 @@
   {
     "id": "weapon-lancaster-cleaver",
     "section": "手枪",
-    "name": "兰开斯特 重刃型",
+    "name": "Lancaster 砍刀型手枪",
     "english_name": "Lancaster Cleaver",
-    "aliases": [],
+    "aliases": [
+      "兰开斯特 重刃型"
+    ],
     "summary": "兰开斯特系列。带宽刃，游戏内近战效果与重刀相近。",
     "notes": "游戏内占用 1 格，使用中型弹。",
     "wiki_page": "Weapons/Lancaster/Cleaver",
@@ -1075,9 +1208,11 @@
   {
     "id": "weapon-nagant-m1895",
     "section": "手枪",
-    "name": "纳甘 M1895",
+    "name": "Nagant M1895 左轮手枪",
     "english_name": "Nagant M1895",
-    "aliases": [],
+    "aliases": [
+      "纳甘 M1895"
+    ],
     "summary": "单动小型弹左轮，基础型在游戏里可双持。",
     "notes": "游戏内占用 1 格，使用小型弹。\n与双动「军官」分别收录。",
     "wiki_page": "Weapons/Nagant M1895",
@@ -1086,9 +1221,11 @@
   {
     "id": "weapon-nagant-m1895-deadeye",
     "section": "手枪",
-    "name": "纳甘 M1895 短镜型",
+    "name": "Nagant M1895 死亡之眼左轮手枪",
     "english_name": "Nagant M1895 Deadeye",
-    "aliases": [],
+    "aliases": [
+      "纳甘 M1895 短镜型"
+    ],
     "summary": "纳甘 M1895系列。配有 Deadeye 瞄镜。",
     "notes": "游戏内占用 2 格，使用小型弹。",
     "wiki_page": "Weapons/Nagant M1895/Deadeye",
@@ -1097,9 +1234,11 @@
   {
     "id": "weapon-nagant-m1895-precision",
     "section": "手枪",
-    "name": "纳甘 M1895 精确型",
+    "name": "Nagant M1895 精准型左轮手枪",
     "english_name": "Nagant M1895 Precision",
-    "aliases": [],
+    "aliases": [
+      "纳甘 M1895 精确型"
+    ],
     "summary": "纳甘 M1895系列。配有枪托，栏位与基础手枪不同。",
     "notes": "游戏内占用 2 格，使用小型弹。",
     "wiki_page": "Weapons/Nagant M1895/Precision",
@@ -1108,9 +1247,11 @@
   {
     "id": "weapon-nagant-m1895-silencer",
     "section": "手枪",
-    "name": "纳甘 M1895 消音型",
+    "name": "Nagant M1895 消音型左轮手枪",
     "english_name": "Nagant M1895 Silencer",
-    "aliases": [],
+    "aliases": [
+      "纳甘 M1895 消音型"
+    ],
     "summary": "纳甘 M1895系列。游戏内发射声较低。",
     "notes": "游戏内占用 1 格，使用小型弹。",
     "wiki_page": "Weapons/Nagant M1895/Silencer",
@@ -1119,9 +1260,11 @@
   {
     "id": "weapon-new-army",
     "section": "手枪",
-    "name": "新军左轮",
+    "name": "新军型左轮手枪",
     "english_name": "New Army",
-    "aliases": [],
+    "aliases": [
+      "新军左轮"
+    ],
     "summary": "使用小型弹的双动左轮。",
     "notes": "游戏内占用 1 格，使用小型弹。\n基础型可双持，另有速装变体。",
     "wiki_page": "Weapons/New Army",
@@ -1130,9 +1273,11 @@
   {
     "id": "weapon-new-army-swift",
     "section": "手枪",
-    "name": "新军左轮 速装型",
+    "name": "新军迅捷型左轮手枪",
     "english_name": "New Army Swift",
-    "aliases": [],
+    "aliases": [
+      "新军左轮 速装型"
+    ],
     "summary": "新军左轮系列。带有游戏内速装效果。",
     "notes": "游戏内占用 1 格，使用小型弹。",
     "wiki_page": "Weapons/New Army/Swift",
@@ -1141,9 +1286,11 @@
   {
     "id": "weapon-officer",
     "section": "手枪",
-    "name": "军官左轮",
+    "name": "Officer 左轮手枪",
     "english_name": "Officer",
-    "aliases": [],
+    "aliases": [
+      "军官左轮"
+    ],
     "summary": "使用小型弹的双动左轮，游戏内射击间隔较短。",
     "notes": "游戏内占用 1 格，使用小型弹。\n卡宾型和瞄镜卡宾型另收在步枪分类。",
     "wiki_page": "Weapons/Officer",
@@ -1152,9 +1299,11 @@
   {
     "id": "weapon-officer-brawler",
     "section": "手枪",
-    "name": "军官左轮 指虎型",
+    "name": "Officer 指虎型左轮手枪",
     "english_name": "Officer Brawler",
-    "aliases": [],
+    "aliases": [
+      "军官左轮 指虎型"
+    ],
     "summary": "军官左轮系列。带指虎，游戏内可造成钝击伤害。",
     "notes": "游戏内占用 1 格，使用小型弹。",
     "wiki_page": "Weapons/Officer/Brawler",
@@ -1163,10 +1312,11 @@
   {
     "id": "weapon-pax",
     "section": "手枪",
-    "name": "和平使者",
+    "name": "Pax 手枪",
     "english_name": "Pax",
     "aliases": [
-      "帕克斯"
+      "帕克斯",
+      "和平使者"
     ],
     "summary": "使用中型弹的单动左轮，基础型可双持。",
     "notes": "游戏内占用 1 格，使用中型弹。\n另收录爪刃和精准型。",
@@ -1176,10 +1326,11 @@
   {
     "id": "weapon-pax-claw",
     "section": "手枪",
-    "name": "和平使者 爪刃型",
+    "name": "Pax 锋刃型手枪",
     "english_name": "Pax Claw",
     "aliases": [
-      "帕克斯"
+      "帕克斯",
+      "和平使者 爪刃型"
     ],
     "summary": "和平使者系列。带有用于游戏内近战的爪形刀刃。",
     "notes": "游戏内占用 1 格，使用中型弹。",
@@ -1189,10 +1340,11 @@
   {
     "id": "weapon-pax-trueshot",
     "section": "手枪",
-    "name": "和平使者 精准型",
+    "name": "Pax 强击型手枪",
     "english_name": "Pax Trueshot",
     "aliases": [
-      "帕克斯"
+      "帕克斯",
+      "和平使者 精准型"
     ],
     "summary": "和平使者系列。加长配置，属于 Pax 的另一个手枪变体。",
     "notes": "游戏内占用 1 格，使用中型弹。",
@@ -1202,9 +1354,11 @@
   {
     "id": "weapon-scottfield",
     "section": "手枪",
-    "name": "斯科特菲尔德",
+    "name": "Scottfield 手枪",
     "english_name": "Scottfield",
-    "aliases": [],
+    "aliases": [
+      "斯科特菲尔德"
+    ],
     "summary": "使用中型弹的单动折开式左轮。",
     "notes": "游戏内占用 1 格，使用中型弹。\n基础型支持双持，另有多个变体。",
     "wiki_page": "Weapons/Scottfield",
@@ -1213,9 +1367,11 @@
   {
     "id": "weapon-scottfield-brawler",
     "section": "手枪",
-    "name": "斯科特菲尔德 指虎型",
+    "name": "Scottfield 指虎型手枪",
     "english_name": "Scottfield Brawler",
-    "aliases": [],
+    "aliases": [
+      "斯科特菲尔德 指虎型"
+    ],
     "summary": "斯科特菲尔德系列。带指虎，游戏内可造成钝击伤害。",
     "notes": "游戏内占用 1 格，使用中型弹。",
     "wiki_page": "Weapons/Scottfield/Brawler",
@@ -1224,9 +1380,11 @@
   {
     "id": "weapon-scottfield-precision",
     "section": "手枪",
-    "name": "斯科特菲尔德 精确型",
+    "name": "Scottfield 精准型手枪",
     "english_name": "Scottfield Precision",
-    "aliases": [],
+    "aliases": [
+      "斯科特菲尔德 精确型"
+    ],
     "summary": "斯科特菲尔德系列。配有枪托，栏位与基础手枪不同。",
     "notes": "游戏内占用 2 格，使用中型弹。",
     "wiki_page": "Weapons/Scottfield/Precision",
@@ -1235,9 +1393,11 @@
   {
     "id": "weapon-scottfield-spitfire",
     "section": "手枪",
-    "name": "斯科特菲尔德 喷火型",
+    "name": "Scottfield 喷火型手枪",
     "english_name": "Scottfield Spitfire",
-    "aliases": [],
+    "aliases": [
+      "斯科特菲尔德 喷火型"
+    ],
     "summary": "斯科特菲尔德系列。采用紧凑配置，游戏内射击循环加快。",
     "notes": "游戏内占用 1 格，使用中型弹。",
     "wiki_page": "Weapons/Scottfield/Spitfire",
@@ -1246,9 +1406,11 @@
   {
     "id": "weapon-scottfield-swift",
     "section": "手枪",
-    "name": "斯科特菲尔德 速装型",
+    "name": "Scottfield 迅捷型手枪",
     "english_name": "Scottfield Swift",
-    "aliases": [],
+    "aliases": [
+      "斯科特菲尔德 速装型"
+    ],
     "summary": "斯科特菲尔德系列。带有游戏内速装效果。",
     "notes": "游戏内占用 1 格，使用中型弹。",
     "wiki_page": "Weapons/Scottfield/Swift",
@@ -1257,11 +1419,12 @@
   {
     "id": "weapon-sparks-pistol",
     "section": "手枪",
-    "name": "火花 手枪型",
+    "name": "Sparks 手枪",
     "english_name": "Sparks Pistol",
     "aliases": [
       "斯帕克斯",
-      "火花步枪"
+      "火花步枪",
+      "火花 手枪型"
     ],
     "summary": "火花系列。紧凑手枪变体，归入手枪栏。",
     "notes": "游戏内占用 1 格，使用大型弹。",
@@ -1271,11 +1434,12 @@
   {
     "id": "weapon-sparks-pistol-silencer",
     "section": "手枪",
-    "name": "火花 消音手枪型",
+    "name": "Sparks 消音型手枪",
     "english_name": "Sparks Pistol Silencer",
     "aliases": [
       "斯帕克斯",
-      "火花步枪"
+      "火花步枪",
+      "火花 消音手枪型"
     ],
     "summary": "火花系列。游戏内发射声较低的紧凑手枪变体。",
     "notes": "游戏内占用 1 格，使用大型弹。",
@@ -1285,10 +1449,11 @@
   {
     "id": "weapon-uppercut",
     "section": "手枪",
-    "name": "上勾拳",
+    "name": "重击手枪",
     "english_name": "Uppercut",
     "aliases": [
-      "上钩拳"
+      "上钩拳",
+      "上勾拳"
     ],
     "summary": "使用大型弹的单动左轮，源自转换型左轮。",
     "notes": "游戏内占用 2 格，使用大型弹。\n基础型支持双持。",
@@ -1298,10 +1463,11 @@
   {
     "id": "weapon-uppercut-deadeye",
     "section": "手枪",
-    "name": "上勾拳 短镜型",
+    "name": "死亡之眼重击手枪",
     "english_name": "Uppercut Deadeye",
     "aliases": [
-      "上钩拳"
+      "上钩拳",
+      "上勾拳 短镜型"
     ],
     "summary": "上勾拳系列。配有 Deadeye 瞄镜。",
     "notes": "游戏内占用 3 格，使用大型弹。",
@@ -1311,10 +1477,11 @@
   {
     "id": "weapon-uppercut-precision",
     "section": "手枪",
-    "name": "上勾拳 精确型",
+    "name": "精准型重击手枪",
     "english_name": "Uppercut Precision",
     "aliases": [
-      "上钩拳"
+      "上钩拳",
+      "上勾拳 精确型"
     ],
     "summary": "上勾拳系列。配有枪托，栏位与基础手枪不同。",
     "notes": "游戏内占用 3 格，使用大型弹。",
@@ -1324,9 +1491,11 @@
   {
     "id": "weapon-auto-4-shorty",
     "section": "霰弹枪",
-    "name": "Auto-4 短型",
+    "name": "Auto-4 短霰弹枪",
     "english_name": "Auto-4 Shorty",
-    "aliases": [],
+    "aliases": [
+      "Auto-4 短型"
+    ],
     "summary": "半自动霰弹枪的紧凑型号，占用栏位少于 Auto-5。",
     "notes": "游戏内占用 3 格，使用霰弹。\n连发快，后坐反馈较强。",
     "wiki_page": "Weapons/Auto-4 Shorty",
@@ -1335,9 +1504,11 @@
   {
     "id": "weapon-auto-5",
     "section": "霰弹枪",
-    "name": "Auto-5",
+    "name": "Auto-5 霰弹枪",
     "english_name": "Auto-5",
-    "aliases": [],
+    "aliases": [
+      "Auto-5"
+    ],
     "summary": "半自动霰弹枪，游戏内连发较快。",
     "notes": "游戏内占用 5 格，使用霰弹。\n后坐反馈较强，占用 5 个武器容量。",
     "wiki_page": "Weapons/Auto-5",
@@ -1346,9 +1517,11 @@
   {
     "id": "weapon-burgess",
     "section": "霰弹枪",
-    "name": "伯吉斯",
+    "name": "Burgess 折叠霰弹枪",
     "english_name": "Burgess",
-    "aliases": [],
+    "aliases": [
+      "伯吉斯"
+    ],
     "summary": "紧凑的滑动式霰弹枪，游戏里占用 3 个武器容量。",
     "notes": "游戏内占用 3 格，使用霰弹。",
     "wiki_page": "Weapons/Burgess",
@@ -1357,9 +1530,11 @@
   {
     "id": "weapon-burgess-bayonet",
     "section": "霰弹枪",
-    "name": "伯吉斯 刺刀型",
+    "name": "Burgess 折叠霰弹枪：刺刀型",
     "english_name": "Burgess Bayonet",
-    "aliases": [],
+    "aliases": [
+      "伯吉斯 刺刀型"
+    ],
     "summary": "伯吉斯系列。带刺刀的变体，游戏内近战效果不同。",
     "notes": "游戏内占用 3 格，使用霰弹。",
     "wiki_page": "Weapons/Burgess/Bayonet",
@@ -1368,9 +1543,11 @@
   {
     "id": "weapon-burgess-trauma",
     "section": "霰弹枪",
-    "name": "伯吉斯 钝击型",
+    "name": "Burgess 折叠霰弹枪：创伤型",
     "english_name": "Burgess Trauma",
-    "aliases": [],
+    "aliases": [
+      "伯吉斯 钝击型"
+    ],
     "summary": "伯吉斯系列。带钝击部件，近战伤害类型与基础型不同。",
     "notes": "游戏内占用 3 格，使用霰弹。",
     "wiki_page": "Weapons/Burgess/Trauma",
@@ -1379,9 +1556,11 @@
   {
     "id": "weapon-homestead-78",
     "section": "霰弹枪",
-    "name": "家园 78",
+    "name": "Homestead 78 双管霰弹枪",
     "english_name": "Homestead 78",
-    "aliases": [],
+    "aliases": [
+      "家园 78"
+    ],
     "summary": "稀有并列双管霰弹枪。",
     "notes": "游戏内占用 4 格，使用霰弹。\n在 Wiki 目录归为现行稀有武器。",
     "wiki_page": "Weapons/Homestead 78",
@@ -1390,9 +1569,11 @@
   {
     "id": "weapon-rival-78",
     "section": "霰弹枪",
-    "name": "对手 78",
+    "name": "Rival 78 霰弹枪",
     "english_name": "Rival 78",
-    "aliases": [],
+    "aliases": [
+      "对手 78"
+    ],
     "summary": "并列双管霰弹枪。",
     "notes": "游戏内占用 4 格，使用霰弹。\n游戏里可连续使用两发，另有短型和近战变体。",
     "wiki_page": "Weapons/Rival 78",
@@ -1401,9 +1582,11 @@
   {
     "id": "weapon-rival-78-mace",
     "section": "霰弹枪",
-    "name": "对手 78 重锤型",
+    "name": "Rival 78 短杖型霰弹枪",
     "english_name": "Rival 78 Mace",
-    "aliases": [],
+    "aliases": [
+      "对手 78 重锤型"
+    ],
     "summary": "对手 78系列。带钝击部件，游戏内可造成钝击伤害。",
     "notes": "游戏内占用 2 格，使用霰弹。",
     "wiki_page": "Weapons/Rival 78/Mace",
@@ -1412,9 +1595,11 @@
   {
     "id": "weapon-rival-78-shorty",
     "section": "霰弹枪",
-    "name": "对手 78 短型",
+    "name": "Rival 78 短霰弹枪",
     "english_name": "Rival 78 Shorty",
-    "aliases": [],
+    "aliases": [
+      "对手 78 短型"
+    ],
     "summary": "对手 78系列。紧凑变体，栏位与基础型分别记录。",
     "notes": "游戏内占用 2 格，使用霰弹。",
     "wiki_page": "Weapons/Rival 78/Shorty",
@@ -1423,9 +1608,11 @@
   {
     "id": "weapon-rival-78-trauma",
     "section": "霰弹枪",
-    "name": "对手 78 钝击型",
+    "name": "Rival 78 创伤型霰弹枪",
     "english_name": "Rival 78 Trauma",
-    "aliases": [],
+    "aliases": [
+      "对手 78 钝击型"
+    ],
     "summary": "对手 78系列。带钝击部件，近战伤害类型与基础型不同。",
     "notes": "游戏内占用 4 格，使用霰弹。",
     "wiki_page": "Weapons/Rival 78/Trauma",
@@ -1434,10 +1621,11 @@
   {
     "id": "weapon-romero-77",
     "section": "霰弹枪",
-    "name": "罗梅罗 77",
+    "name": "Romero 77 霰弹枪",
     "english_name": "Romero 77",
     "aliases": [
-      "罗梅罗"
+      "罗梅罗",
+      "罗梅罗 77"
     ],
     "summary": "单管开膛式霰弹枪，游戏内为单发型号。",
     "notes": "游戏内占用 4 格，使用霰弹。\n另有短型、近战和 Alamo 变体。",
@@ -1447,10 +1635,11 @@
   {
     "id": "weapon-romero-77-alamo",
     "section": "霰弹枪",
-    "name": "罗梅罗 77 阿拉莫型",
+    "name": "Romero 77 阿拉莫型霰弹枪",
     "english_name": "Romero 77 Alamo",
     "aliases": [
-      "罗梅罗"
+      "罗梅罗",
+      "罗梅罗 77 阿拉莫型"
     ],
     "summary": "罗梅罗 77系列。游戏内增加供弹装置，仍属罗梅罗系列霰弹枪。",
     "notes": "游戏内占用 4 格，使用霰弹。",
@@ -1460,10 +1649,11 @@
   {
     "id": "weapon-romero-77-hatchet",
     "section": "霰弹枪",
-    "name": "罗梅罗 77 斧刃型",
+    "name": "Romero 77 手斧型霰弹枪",
     "english_name": "Romero 77 Hatchet",
     "aliases": [
-      "罗梅罗"
+      "罗梅罗",
+      "罗梅罗 77 斧刃型"
     ],
     "summary": "罗梅罗 77系列。短型带斧刃，游戏内近战效果不同。",
     "notes": "游戏内占用 2 格，使用霰弹。",
@@ -1473,10 +1663,11 @@
   {
     "id": "weapon-romero-77-shorty",
     "section": "霰弹枪",
-    "name": "罗梅罗 77 短型",
+    "name": "Romero 77 短霰弹枪",
     "english_name": "Romero 77 Shorty",
     "aliases": [
-      "罗梅罗"
+      "罗梅罗",
+      "罗梅罗 77 短型"
     ],
     "summary": "罗梅罗 77系列。紧凑变体，栏位与基础型分别记录。",
     "notes": "游戏内占用 2 格，使用霰弹。",
@@ -1486,10 +1677,11 @@
   {
     "id": "weapon-romero-77-talon",
     "section": "霰弹枪",
-    "name": "罗梅罗 77 尾刃型",
+    "name": "Romero 77 利爪型霰弹枪",
     "english_name": "Romero 77 Talon",
     "aliases": [
-      "罗梅罗"
+      "罗梅罗",
+      "罗梅罗 77 尾刃型"
     ],
     "summary": "罗梅罗 77系列。枪托带刀刃，游戏内近战效果不同。",
     "notes": "游戏内占用 4 格，使用霰弹。",
@@ -1499,9 +1691,11 @@
   {
     "id": "weapon-slate",
     "section": "霰弹枪",
-    "name": "石板",
+    "name": "石板型霰弹枪",
     "english_name": "Slate",
-    "aliases": [],
+    "aliases": [
+      "石板"
+    ],
     "summary": "泵动霰弹枪，游戏内射击循环较快。",
     "notes": "游戏内占用 4 格，使用霰弹。\n另有较长近战刀刃的 Riposte 变体。",
     "wiki_page": "Weapons/Slate",
@@ -1510,9 +1704,11 @@
   {
     "id": "weapon-slate-riposte",
     "section": "霰弹枪",
-    "name": "石板 长刃型",
+    "name": "石板还击型霰弹枪",
     "english_name": "Slate Riposte",
-    "aliases": [],
+    "aliases": [
+      "石板 长刃型"
+    ],
     "summary": "石板系列。配有长刃，游戏内近战效果与基础型不同。",
     "notes": "游戏内占用 4 格，使用霰弹。",
     "wiki_page": "Weapons/Slate/Riposte",
@@ -1521,9 +1717,11 @@
   {
     "id": "weapon-specter-1882",
     "section": "霰弹枪",
-    "name": "幽灵 1882",
+    "name": "Specter 1882 霰弹枪",
     "english_name": "Specter 1882",
-    "aliases": [],
+    "aliases": [
+      "幽灵 1882"
+    ],
     "summary": "泵动霰弹枪，游戏内弹丸散布较集中。",
     "notes": "游戏内占用 4 格，使用霰弹。\n另有刺刀和短型。",
     "wiki_page": "Weapons/Specter 1882",
@@ -1532,9 +1730,11 @@
   {
     "id": "weapon-specter-1882-bayonet",
     "section": "霰弹枪",
-    "name": "幽灵 1882 刺刀型",
+    "name": "Specter 1882 刺刀型霰弹枪",
     "english_name": "Specter 1882 Bayonet",
-    "aliases": [],
+    "aliases": [
+      "幽灵 1882 刺刀型"
+    ],
     "summary": "幽灵 1882系列。带刺刀的变体，游戏内近战效果不同。",
     "notes": "游戏内占用 4 格，使用霰弹。",
     "wiki_page": "Weapons/Specter 1882/Bayonet",
@@ -1543,9 +1743,11 @@
   {
     "id": "weapon-specter-1882-shorty",
     "section": "霰弹枪",
-    "name": "幽灵 1882 短型",
+    "name": "Specter 1882 短霰弹枪",
     "english_name": "Specter 1882 Shorty",
-    "aliases": [],
+    "aliases": [
+      "幽灵 1882 短型"
+    ],
     "summary": "幽灵 1882系列。紧凑变体，栏位与基础型分别记录。",
     "notes": "游戏内占用 2 格，使用霰弹。",
     "wiki_page": "Weapons/Specter 1882/Shorty",
@@ -1554,9 +1756,11 @@
   {
     "id": "weapon-terminus",
     "section": "霰弹枪",
-    "name": "终点",
+    "name": "Terminus 霰弹枪",
     "english_name": "Terminus",
-    "aliases": [],
+    "aliases": [
+      "终点"
+    ],
     "summary": "使用霰弹的杠杆式霰弹枪。",
     "notes": "游戏内占用 4 格，使用霰弹。\n另有栏位较少的短型。",
     "wiki_page": "Weapons/Terminus",
@@ -1565,9 +1769,11 @@
   {
     "id": "weapon-terminus-shorty",
     "section": "霰弹枪",
-    "name": "终点 短型",
+    "name": "Terminus 短霰弹枪",
     "english_name": "Terminus Shorty",
-    "aliases": [],
+    "aliases": [
+      "终点 短型"
+    ],
     "summary": "终点系列。紧凑变体，栏位与基础型分别记录。",
     "notes": "游戏内占用 2 格，使用霰弹。",
     "wiki_page": "Weapons/Terminus/Shorty",
@@ -1603,10 +1809,11 @@
   {
     "id": "weapon-crossbow-deadeye",
     "section": "弓弩",
-    "name": "十字弩 短镜型",
+    "name": "死亡之眼型十字弩",
     "english_name": "Crossbow Deadeye",
     "aliases": [
-      "重弩"
+      "重弩",
+      "十字弩 短镜型"
     ],
     "summary": "十字弩系列。配有 Deadeye 瞄镜。",
     "notes": "游戏内占用 4 格，使用弩矢。",
@@ -1627,9 +1834,11 @@
   {
     "id": "weapon-hunting-bow",
     "section": "弓弩",
-    "name": "猎弓",
+    "name": "狩猎弓",
     "english_name": "Hunting Bow",
-    "aliases": [],
+    "aliases": [
+      "猎弓"
+    ],
     "summary": "发射可回收的弓箭，属于游戏内低噪声武器。",
     "notes": "游戏内占用 3 格，使用弓箭。\n弓箭有普通、毒箭等专属弹种。",
     "wiki_page": "Weapons/Hunting Bow",
@@ -1638,9 +1847,11 @@
   {
     "id": "weapon-drilling",
     "section": "组合武器",
-    "name": "德林三管枪",
+    "name": "三管枪",
     "english_name": "Drilling",
-    "aliases": [],
+    "aliases": [
+      "德林三管枪"
+    ],
     "summary": "提供步枪和霰弹两套游戏内攻击模式。",
     "notes": "游戏内占用 4 格，使用中型弹、霰弹。\n使用中型弹，另有霰弹模式。",
     "wiki_page": "Weapons/Drilling",
@@ -1649,9 +1860,11 @@
   {
     "id": "weapon-drilling-hatchet",
     "section": "组合武器",
-    "name": "德林三管枪 斧刃型",
+    "name": "手斧型三管枪",
     "english_name": "Drilling Hatchet",
-    "aliases": [],
+    "aliases": [
+      "德林三管枪 斧刃型"
+    ],
     "summary": "德林三管枪系列。短型带斧刃，游戏内近战效果不同。",
     "notes": "游戏内占用 2 格，使用中型弹、霰弹。",
     "wiki_page": "Weapons/Drilling/Hatchet",
@@ -1660,9 +1873,11 @@
   {
     "id": "weapon-drilling-shorty",
     "section": "组合武器",
-    "name": "德林三管枪 短型",
+    "name": "短杖型三管枪",
     "english_name": "Drilling Shorty",
-    "aliases": [],
+    "aliases": [
+      "德林三管枪 短型"
+    ],
     "summary": "德林三管枪系列。紧凑变体，栏位与基础型分别记录。",
     "notes": "游戏内占用 2 格，使用中型弹、霰弹。",
     "wiki_page": "Weapons/Drilling/Shorty",
@@ -1671,9 +1886,11 @@
   {
     "id": "weapon-haymaker",
     "section": "组合武器",
-    "name": "重击者",
+    "name": "猛击型左轮手枪",
     "english_name": "Haymaker",
-    "aliases": [],
+    "aliases": [
+      "重击者"
+    ],
     "summary": "长弹药版的组合左轮，带有独立霰弹模式。",
     "notes": "游戏内占用 2 格，使用大型弹、霰弹。\n与勒马特系列相关。",
     "wiki_page": "Weapons/Haymaker",
@@ -1682,11 +1899,12 @@
   {
     "id": "weapon-lemat",
     "section": "组合武器",
-    "name": "勒马特",
+    "name": "LeMat 左轮手枪",
     "english_name": "LeMat",
     "aliases": [
       "勒玛特",
-      "勒马特手枪"
+      "勒马特手枪",
+      "勒马特"
     ],
     "summary": "提供小型弹左轮和霰弹两种游戏模式。",
     "notes": "游戏内占用 1 格，使用小型弹、霰弹。\n基础型可双持。",
@@ -1696,11 +1914,12 @@
   {
     "id": "weapon-lemat-carbine",
     "section": "组合武器",
-    "name": "勒马特 卡宾型",
+    "name": "LeMat 卡宾型左轮手枪",
     "english_name": "LeMat Carbine",
     "aliases": [
       "勒玛特",
-      "勒马特手枪"
+      "勒马特手枪",
+      "勒马特 卡宾型"
     ],
     "summary": "勒马特系列。加长的卡宾枪配置。",
     "notes": "游戏内占用 3 格，使用小型弹、霰弹。",
@@ -1710,11 +1929,12 @@
   {
     "id": "weapon-lemat-carbine-marksman",
     "section": "组合武器",
-    "name": "勒马特 射手镜卡宾型",
+    "name": "LeMat 卡宾型神射手左轮手枪",
     "english_name": "LeMat Carbine Marksman",
     "aliases": [
       "勒玛特",
-      "勒马特手枪"
+      "勒马特手枪",
+      "勒马特 射手镜卡宾型"
     ],
     "summary": "勒马特系列。在卡宾型上配有 Marksman 瞄镜。",
     "notes": "游戏内占用 3 格，使用小型弹、霰弹。",
@@ -1724,9 +1944,11 @@
   {
     "id": "weapon-baseball-bat",
     "section": "近战武器",
-    "name": "棒球棍",
+    "name": "棒球棒",
     "english_name": "Baseball Bat",
-    "aliases": [],
+    "aliases": [
+      "棒球棍"
+    ],
     "summary": "挥动较快的钝击近战武器。",
     "notes": "游戏内占用 1 格。\n不使用弹药。",
     "wiki_page": "Weapons/Baseball Bat",
@@ -1735,9 +1957,11 @@
   {
     "id": "weapon-cavalry-saber",
     "section": "近战武器",
-    "name": "骑兵军刀",
+    "name": "马刀",
     "english_name": "Cavalry Saber",
-    "aliases": [],
+    "aliases": [
+      "骑兵军刀"
+    ],
     "summary": "单手近战武器，游戏内攻击距离较长。",
     "notes": "游戏内占用 1 格。\n不使用弹药。",
     "wiki_page": "Weapons/Cavalry Saber",
@@ -1746,9 +1970,11 @@
   {
     "id": "weapon-combat-axe",
     "section": "近战武器",
-    "name": "战斗斧",
+    "name": "格斗斧",
     "english_name": "Combat Axe",
-    "aliases": [],
+    "aliases": [
+      "战斗斧"
+    ],
     "summary": "双手近战武器，攻击较慢、单次伤害较高。",
     "notes": "游戏内占用 2 格。\n不使用弹药。",
     "wiki_page": "Weapons/Combat Axe",
@@ -1779,9 +2005,11 @@
   {
     "id": "weapon-railroad-hammer",
     "section": "近战武器",
-    "name": "铁路大锤",
+    "name": "铁道锤",
     "english_name": "Railroad Hammer",
-    "aliases": [],
+    "aliases": [
+      "铁路大锤"
+    ],
     "summary": "双手钝击近战武器，挥动较重。",
     "notes": "游戏内占用 2 格。\n不使用弹药。",
     "wiki_page": "Weapons/Railroad Hammer",
@@ -1790,11 +2018,12 @@
   {
     "id": "weapon-bomb-lance",
     "section": "特殊武器",
-    "name": "爆炸长矛",
+    "name": "炸弹鱼叉枪",
     "english_name": "Bomb Lance",
     "aliases": [
       "爆矛",
-      "鱼叉枪"
+      "鱼叉枪",
+      "爆炸长矛"
     ],
     "summary": "可执行近战动作，也可发射爆矛弹。",
     "notes": "游戏内占用 3 格，使用爆矛弹。\n归入特殊弹药武器，可选弹种见弹药分类。",
@@ -1804,10 +2033,10 @@
   {
     "id": "weapon-bomb-launcher",
     "section": "特殊武器",
-    "name": "爆弹发射器",
+    "name": "炸弹发射器",
     "english_name": "Bomb Launcher",
     "aliases": [
-      "炸弹发射器"
+      "爆弹发射器"
     ],
     "summary": "归入特殊弹药武器，发射游戏内的爆矛弹。",
     "notes": "游戏内占用 2 格，使用爆矛弹。\n和爆炸长矛使用同类专用弹种。",
@@ -1817,9 +2046,11 @@
   {
     "id": "weapon-flame-rifle",
     "section": "特殊武器",
-    "name": "火焰步枪",
+    "name": "烈焰步枪",
     "english_name": "Flame Rifle",
-    "aliases": [],
+    "aliases": [
+      "火焰步枪"
+    ],
     "summary": "游戏内持续喷出火焰的稀有武器，使用专用油料。",
     "notes": "游戏内占用 2 格，使用专用油料。\n油料补给和普通弹药分开。",
     "wiki_page": "Weapons/Flame Rifle",
@@ -1828,11 +2059,12 @@
   {
     "id": "weapon-shredder",
     "section": "特殊武器",
-    "name": "撕裂者",
+    "name": "碎裂者",
     "english_name": "Shredder",
     "aliases": [
       "电锯枪",
-      "锯片发射器"
+      "锯片发射器",
+      "撕裂者"
     ],
     "summary": "游戏内发射特殊锯片，部分锯片会从场景表面弹开。",
     "notes": "游戏内占用 4 格，使用专用锯片。\nWiki 将其归为稀有特殊武器。",
@@ -1842,13 +2074,14 @@
   {
     "id": "ammo-compact-ammo",
     "section": "弹药",
-    "name": "小型弹",
+    "name": "紧凑弹药",
     "english_name": "Compact Ammo",
     "aliases": [
       "短弹",
       "小弹",
       "紧凑弹",
-      "标准弹药"
+      "标准弹药",
+      "小型弹"
     ],
     "summary": "游戏内的基础弹药类别，用于部分手枪和步枪。",
     "notes": "同为小型弹的兼容武器可共用标准备弹池。",
@@ -1874,12 +2107,13 @@
   {
     "id": "ammo-long-ammo",
     "section": "弹药",
-    "name": "大型弹",
+    "name": "长型弹药",
     "english_name": "Long Ammo",
     "aliases": [
       "长弹",
       "长弹药",
-      "标准弹药"
+      "标准弹药",
+      "大型弹"
     ],
     "summary": "多款步枪及少数手枪使用的标准长弹。",
     "notes": "与特殊长弹属于不同弹池。",
@@ -1970,12 +2204,13 @@
   {
     "id": "ammo-special-medium-ammo",
     "section": "弹药",
-    "name": "特殊中型弹",
+    "name": "特殊中型弹药",
     "english_name": "Special Medium Ammo",
     "aliases": [
       "多尔希弹",
       "多尔希专用弹",
-      "特殊弹药"
+      "特殊弹药",
+      "特殊中型弹"
     ],
     "summary": "多尔希 96 系列的标准专用弹。",
     "notes": "与普通中型弹分开。",
@@ -1986,11 +2221,12 @@
   {
     "id": "ammo-special-long-ammo",
     "section": "弹药",
-    "name": "特殊长弹",
+    "name": "特殊长型弹药",
     "english_name": "Special Long Ammo",
     "aliases": [
       "特殊大型弹",
-      "特殊弹药"
+      "特殊弹药",
+      "特殊长弹"
     ],
     "summary": "游戏内独立的长弹种类，用于莫辛、克拉格等系列。",
     "notes": "不能和普通大型弹混用。",
@@ -2125,12 +2361,12 @@
   {
     "id": "ammo-incendiary-ammo",
     "section": "弹药",
-    "name": "燃烧弹药",
+    "name": "燃烧弹",
     "english_name": "Incendiary Ammo",
     "aliases": [
-      "燃烧弹",
       "火弹",
-      "定制弹药"
+      "定制弹药",
+      "燃烧弹药"
     ],
     "summary": "可点燃游戏内目标，并产生可见曳光。",
     "notes": "点燃受到游戏内距离、烧灼状态等条件影响。",
