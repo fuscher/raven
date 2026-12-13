@@ -23,12 +23,12 @@ from PySide6.QtWidgets import (
 )
 
 from .catalog_view import EntryBanner, EntryDelegate
-from .theme import PALETTES, glyph, stylesheet
+from .theme import PALETTES, glyph, raven_mark, stylesheet, wordmark
 from .images import ImageCache, local_pixmap
 from .library import CATEGORY_TREE, Card, Preferences
 from .map_page import MapPage
 from .settings import SettingsPage
-from .titlebar import CornerGrip, TitleBar
+from .titlebar import CornerGrip, HeaderBar
 from .wiki import WikiCache
 from .wiki_map import WikiMapCache
 
@@ -269,17 +269,13 @@ class ReferenceWindow(QWidget):
         frame = WindowLayout(self)
         frame.setContentsMargins(0, 0, 0, 0)
         frame.setSpacing(0)
-        self.title_bar = TitleBar(self, "关闭速查窗" if compact else "关闭")
+        self.header = HeaderBar(self, "关闭速查窗" if compact else "关闭")
         if compact:
             # A docked lookup window only needs to close; minimizing a tool
             # window leaves it hard to bring back.
-            self.title_bar.minimize.hide()
-            self.title_bar.maximize.hide()
-        frame.addWidget(self.title_bar)
-        divider = QFrame()
-        divider.setObjectName("titleBarDivider")
-        divider.setFixedHeight(1)
-        frame.addWidget(divider)
+            self.header.minimize.hide()
+            self.header.maximize.hide()
+        frame.addWidget(self.header)
         content = QWidget()
         frame.addWidget(content, 1)
         layout = QVBoxLayout(content)
@@ -288,38 +284,37 @@ class ReferenceWindow(QWidget):
         layout.setSpacing(8)
 
         self.tabs = QTabWidget()
+        self.tabs.tabBar().hide()
+        self.tabs.currentChanged.connect(self.header.tabs.setCurrentIndex)
+        self.header.tabs.currentChanged.connect(self.select_tab)
         self.window_button = QPushButton("隐藏" if compact else "打开速查窗")
         if not compact:
             brand = QWidget()
+            brand.setObjectName("headerBrand")
             brand_row = QHBoxLayout(brand)
             brand_row.setContentsMargins(2, 3, 16, 3)
             brand_row.setSpacing(9)
             self.brand_mark = QLabel()
             self.brand_mark.setFixedSize(24, 24)
             self.brand_mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            names = QVBoxLayout()
-            names.setContentsMargins(0, 0, 0, 0)
-            names.setSpacing(0)
-            wordmark = QLabel("RAVEN")
-            wordmark.setObjectName("brandName")
-            tagline = QLabel("渡鸦手记")
-            tagline.setObjectName("brandTag")
-            names.addWidget(wordmark)
-            names.addWidget(tagline)
+            self.wordmark = QLabel()
+            self.wordmark.setObjectName("brandLogo")
+            self.wordmark.setPixmap(wordmark(PALETTES[self.theme].text, 17))
             brand_row.addWidget(self.brand_mark, 0, Qt.AlignmentFlag.AlignVCenter)
-            brand_row.addLayout(names)
-            self.tabs.setCornerWidget(brand, Qt.Corner.TopLeftCorner)
+            brand_row.addWidget(self.wordmark, 0, Qt.AlignmentFlag.AlignVCenter)
+            self.header.set_brand(brand)
 
             actions = QWidget()
+            actions.setObjectName("headerActions")
             action_row = QHBoxLayout(actions)
-            action_row.setContentsMargins(0, 3, 0, 3)
+            action_row.setContentsMargins(0, 3, 10, 3)
             action_row.setSpacing(6)
             self.window_button.setFixedHeight(30)
             self.window_button.setToolTip("在桌面打开可置顶的速查窗")
             self.settings_button = SettingsButton()
             action_row.addWidget(self.window_button)
             action_row.addWidget(self.settings_button)
-            self.tabs.setCornerWidget(actions, Qt.Corner.TopRightCorner)
+            self.header.set_actions(actions)
             if cache:
                 cache.changed.connect(self.update_cache)
             if images:
@@ -330,17 +325,35 @@ class ReferenceWindow(QWidget):
         else:
             self.window_button.setObjectName("toggle")
             self.window_button.setFixedSize(58, 30)
+            brand = QWidget()
+            brand.setObjectName("headerBrand")
+            brand_row = QHBoxLayout(brand)
+            brand_row.setContentsMargins(2, 3, 12, 3)
+            brand_row.setSpacing(7)
+            mark = raven_mark(18)
+            if not mark.isNull():
+                emblem = QLabel()
+                emblem.setFixedSize(18, 18)
+                emblem.setPixmap(mark)
+                brand_row.addWidget(emblem, 0, Qt.AlignmentFlag.AlignVCenter)
+            tagline = QLabel("速查")
+            tagline.setObjectName("headerMeta")
+            brand_row.addWidget(tagline)
+            self.header.set_brand(brand)
+
             actions = QWidget()
+            actions.setObjectName("headerActions")
             action_row = QHBoxLayout(actions)
-            action_row.setContentsMargins(0, 3, 0, 3)
+            action_row.setContentsMargins(0, 3, 10, 3)
             action_row.addWidget(self.window_button)
-            self.tabs.setCornerWidget(actions, Qt.Corner.TopRightCorner)
+            self.header.set_actions(actions)
 
         layout.addWidget(self.tabs, 1)
         library = QWidget()
         library_layout = QVBoxLayout(library)
         library_layout.setContentsMargins(0, 8 if compact else 12, 0, 0)
         self.tabs.addTab(library, "资料" if compact else "资料库")
+        self.header.tabs.addTab("资料" if compact else "资料库")
         library_layout.setSpacing(8 if compact else 10)
 
         self.search = QLineEdit()
@@ -506,11 +519,15 @@ class ReferenceWindow(QWidget):
         body.addWidget(self.no_results, 1)
 
         self.map_page = MapPage(preferences, compact, maps=maps)
-        self.tabs.addTab(self.map_page, "标记" if compact else "地图")
+        map_label = "标记" if compact else "地图"
+        self.tabs.addTab(self.map_page, map_label)
+        self.header.tabs.addTab(map_label)
         if not compact:
             self.settings = SettingsPage(preferences, cache, cards, images=images, maps=maps)
             settings_index = self.tabs.addTab(self.settings, "设置")
             self.tabs.setTabVisible(settings_index, False)
+            self.header.tabs.addTab("设置")
+            self.header.tabs.setTabVisible(settings_index, False)
             self.previous_tab = 0
             self.settings_button.toggled.connect(self.toggle_settings)
             self.tabs.currentChanged.connect(
@@ -561,7 +578,7 @@ class ReferenceWindow(QWidget):
             self.tabs.currentChanged.connect(lambda i: hints.setVisible(i == 0))
             footer.addWidget(hints)
         size_grip = CornerGrip(self)
-        self.title_bar.maximized_changed.connect(size_grip.setHidden)
+        self.header.maximized_changed.connect(size_grip.setHidden)
         footer.addWidget(size_grip, 0, Qt.AlignmentFlag.AlignBottom)
         layout.addLayout(footer)
 
@@ -580,12 +597,18 @@ class ReferenceWindow(QWidget):
             self.update_cache()
         self.restore_position()
 
+    def select_tab(self, index: int) -> None:
+        if index >= 0 and index != self.tabs.currentIndex():
+            self.tabs.setCurrentIndex(index)
+
     def sync_tab_icons(self, index: int) -> None:
         if self.compact:
             return
         palette = PALETTES[self.theme]
         for position, name in ((0, "book"), (1, "map")):
-            self.tabs.setTabIcon(position, glyph(name, palette.accent if position == index else palette.muted))
+            icon = glyph(name, palette.accent if position == index else palette.muted)
+            self.tabs.setTabIcon(position, icon)
+            self.header.tabs.setTabIcon(position, icon)
 
     def toggle_settings(self, opened: bool) -> None:
         if opened:
@@ -612,7 +635,8 @@ class ReferenceWindow(QWidget):
         if not self.compact:
             self.tabs.setIconSize(QSize(16, 16))
             self.sync_tab_icons(self.tabs.currentIndex())
-            self.brand_mark.setPixmap(glyph("compass", palette.accent).pixmap(20, 20))
+            self.brand_mark.setPixmap(raven_mark(22))
+            self.wordmark.setPixmap(wordmark(palette.text, 17))
             self.window_button.setIcon(glyph("window", palette.text))
             self.search_icon.setIcon(glyph("search", palette.muted))
             self.favorites_only.setIcon(glyph("star", palette.accent))

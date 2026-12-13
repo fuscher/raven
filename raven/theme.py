@@ -10,9 +10,11 @@ from dataclasses import dataclass, asdict
 from functools import lru_cache
 from string import Template
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QIcon, QPainter, QPixmap
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
+
+from . import ASSETS_DIR
 
 
 @dataclass(frozen=True)
@@ -70,16 +72,11 @@ QWidget { background: $bg; color: $text; font-family: "Microsoft YaHei UI"; font
 QDialog { background: $bg; }
 QLabel, QCheckBox, QRadioButton, QTabBar { background: transparent; }
 QFrame#rule { background: $line; border: none; max-height: 1px; }
-QFrame#titleBarDivider { background: $line; border: none; }
 
 /* ---------- window chrome ---------- */
-QWidget#titleBar { background: $panel; border-bottom: 1px solid $line; }
-QLabel#titleBarLabel { color: $muted; font-size: 12px; font-weight: bold; }
-QLabel#wordmark { background: $sunken; border: 1px solid $line;
-                  border-radius: ${radius_sm}px; padding: 7px; }
+QWidget#headerBar { background: $panel; border-bottom: 1px solid $line; }
+QWidget#headerBrand, QWidget#headerActions { background: transparent; }
 QFrame#appHeader { background: $bg; border-bottom: 1px solid $line; }
-QLabel#brandName { font-size: 17px; font-weight: bold; }
-QLabel#brandTag { color: $muted; font-size: 11px; }
 QLabel#headerMeta { color: $muted; font-size: 11px; }
 
 /* ---------- type ---------- */
@@ -165,7 +162,7 @@ QMenu::separator { height: 1px; background: $line; margin: 4px 6px; }
 QTabWidget::pane { border: 0; top: 0; }
 QTabWidget::tab-bar { left: 0; }
 QTabBar { background: transparent; }
-QTabBar::tab { color: $muted; background: transparent; padding: 8px 14px; margin-right: 2px;
+QTabBar::tab { color: $muted; background: transparent; padding: 10px 14px; margin-right: 2px;
     border: none; border-bottom: 2px solid transparent; }
 QTabBar::tab:hover { color: $text; }
 QTabBar::tab:selected { color: $text; font-weight: bold; border-bottom-color: $accent; }
@@ -279,3 +276,70 @@ def glyph(name: str, color: str, filled: bool = False) -> QIcon:
         painter.end()
         icon.addPixmap(pixmap)
     return icon
+
+
+def keyed_mark(source: QImage, color: str) -> QPixmap:
+    """Key the icon's flat tile out of ``source`` and tint the silhouette.
+
+    The ``.ico`` frames are opaque RGB with a dark rounded tile behind the
+    copper head; the red channel separates the two cleanly, so luminance
+    coverage becomes the alpha channel of a single-colour mark.
+    """
+    if source.isNull():
+        return QPixmap()
+    image = QImage(source.size(), QImage.Format.Format_ARGB32_Premultiplied)
+    background = source.pixelColor(0, 0).red()
+    tint = QColor(color)
+    contrast = max(1, QColor("#c68f6d").red() - background)
+    for y in range(source.height()):
+        for x in range(source.width()):
+            coverage = (source.pixelColor(x, y).red() - background) / contrast
+            tint.setAlphaF(min(1.0, max(0.0, (coverage - 0.04) / 0.92)))
+            image.setPixelColor(x, y, tint)
+    return QPixmap.fromImage(image)
+
+
+@lru_cache(maxsize=4)
+def _mark_source(color: str) -> QPixmap:
+    source = QIcon(str(ASSETS_DIR / "raven-a-refined.ico")).pixmap(QSize(256, 256), 1.0).toImage()
+    return keyed_mark(source, color)
+
+
+@lru_cache(maxsize=8)
+def raven_mark(height: int = 22, color: str = "#c68f6d") -> QPixmap:
+    """The raven-head app icon at display size, tile keyed out.
+
+    Keeping the copper brand colour rather than the palette accent matches
+    the taskbar icon and the compact window, while the wordmark beside it
+    still follows the active theme.
+    """
+    pixmap = _mark_source(color)
+    if pixmap.isNull():
+        return pixmap
+    scale = 2
+    scaled = pixmap.scaledToHeight(height * scale, Qt.TransformationMode.SmoothTransformation)
+    scaled.setDevicePixelRatio(scale)
+    return scaled
+
+
+@lru_cache(maxsize=8)
+def wordmark(color: str, height: int = 17) -> QPixmap:
+    """The RAVEN logotype from ``assets``, tinted to ``color``.
+
+    The PNG keeps the drawn outline in its alpha channel, so recolouring it
+    lets the wordmark follow all three palettes instead of staying cream.
+    """
+    source = QImage(str(ASSETS_DIR / "raven-logo.png"))
+    if source.isNull():
+        return QPixmap()
+    scale = 2
+    image = source.scaledToHeight(height * scale, Qt.TransformationMode.SmoothTransformation)
+    pixmap = QPixmap(image.size())
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.drawImage(0, 0, image)
+    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+    painter.fillRect(pixmap.rect(), QColor(color))
+    painter.end()
+    pixmap.setDevicePixelRatio(scale)
+    return pixmap

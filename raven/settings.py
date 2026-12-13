@@ -16,7 +16,7 @@ from .cache_panel import CachePanel
 from .catalog_view import EntryBanner
 from .hotkey import HOTKEY_LABEL, OVERLAY_HOTKEY_LABEL, shortcut_codes
 from .library import MAP_LABEL_LANGUAGES, THEMES
-from .theme import PALETTES, glyph
+from .theme import PALETTES, glyph, wordmark
 from .translation_editor import TranslationPanel
 
 NAV_ICONS = {"常规": "sliders", "快捷键": "keyboard", "离线资料": "layers", "中文资料": "book"}
@@ -33,6 +33,7 @@ class SettingsPage(QWidget):
         self.images = images
         self.maps = maps
         self.boxes = {}
+        self.page_watermark = None
         self.palette = PALETTES[preferences.options["theme"]]
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 8, 0, 0)
@@ -49,7 +50,7 @@ class SettingsPage(QWidget):
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
         self.nav.currentRowChanged.connect(self.sync_nav_icons)
 
-        general = self.page("常规", "界面主题、速查窗行为，以及地图据点的标注方式。")
+        general = self.page("常规", "界面主题、速查窗行为，以及地图据点的标注方式。", watermark=True)
         self.section(general, "界面主题")
         appearance = QHBoxLayout()
         appearance.setSpacing(10)
@@ -180,6 +181,7 @@ class SettingsPage(QWidget):
         translations.addWidget(self.translations, 1)
         self.nav.setCurrentRow(0)
         self.sync_nav_icons()
+        self.fit_nav()
         preferences.option_changed.connect(self.sync_theme)
 
     def save_theme(self, key) -> None:
@@ -191,11 +193,19 @@ class SettingsPage(QWidget):
             return
         self.palette = PALETTES[self.preferences.options["theme"]]
         self.sync_nav_icons()
+        if self.page_watermark is not None:
+            self.page_watermark.setPixmap(wordmark(self.palette.text, 33))
         current = self.preferences.options["theme"]
         for name, label in self.theme_labels.items():
             label.setProperty("active", name == current)
             label.style().unpolish(label)
             label.style().polish(label)
+
+    def fit_nav(self) -> None:
+        """Grow the navigation to its items so a short list never scrolls."""
+        rows = sum(max(self.nav.sizeHintForRow(index), 28) for index in range(self.nav.count()))
+        self.nav.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.nav.setFixedHeight(rows + 2 * self.nav.frameWidth())
 
     def sync_nav_icons(self) -> None:
         current = self.nav.currentRow()
@@ -213,14 +223,16 @@ class SettingsPage(QWidget):
             with QSignalBlocker(self.map_label_language):
                 self.map_label_language.setCurrentIndex(self.map_label_language.findData(self.preferences.options[key]))
 
-    def page(self, title, description=""):
+    def page(self, title, description="", watermark=False):
         self.nav.addItem(title)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         content = QWidget()
-        outer = QHBoxLayout(content)
-        outer.setContentsMargins(24, 16, 24, 22)
+        layers = QVBoxLayout(content)
+        layers.setContentsMargins(24, 16, 24, 18)
+        layers.setSpacing(10)
+        outer = QHBoxLayout()
         column = QWidget()
         column.setMaximumWidth(760)
         body = QVBoxLayout(column)
@@ -236,6 +248,14 @@ class SettingsPage(QWidget):
             body.addWidget(caption)
         outer.addWidget(column, 1)
         outer.addStretch()
+        layers.addLayout(outer, 1)
+        if watermark:
+            logo = QLabel()
+            logo.setObjectName("pageWatermark")
+            logo.setAccessibleName("RAVEN")
+            logo.setPixmap(wordmark(self.palette.text, 33))
+            self.page_watermark = logo
+            layers.addWidget(logo, 0, Qt.AlignmentFlag.AlignRight)
         scroll.setWidget(content)
         self.stack.addWidget(scroll)
         return body
