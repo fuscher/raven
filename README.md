@@ -2,6 +2,15 @@
 
 面向《Hunt: Showdown 1896》的非官方 Windows 桌面资料助手原型。
 
+## 下载试用（Beta）
+
+在 [Releases](https://github.com/fuscher/raven/releases) 页面下载 `RAVEN-<版本>-win64.zip`，解压后运行其中的 `RAVEN.exe` 即可，无需安装 Python。
+
+- 当前仅支持 Windows 10/11 64 位。
+- 这是测试版，功能与界面可能继续调整；安装包未做代码签名，SmartScreen 可能提示未知发布者，请核对下载页提供的 SHA-256。
+- 安装包不含任何版权图片或 Wiki 地图底图，需在程序内按需点击缓存，详见下文「离线资料和来源」。
+- 用户配置与缓存默认保存在 `%APPDATA%\RAVEN\`（或本机 `QStandardPaths` 配置目录）下，卸载时直接删除解压目录即可。
+
 ## 本地运行
 
 在仓库根目录执行以下 PowerShell 命令。原型使用 Python 3.12 和 PySide6。
@@ -61,3 +70,12 @@ python -m venv .venv
 屠夫卡片由 RAVEN 根据 Hunt: Showdown 1896 Wiki 的 [Targets/Butcher 第 9386 版](https://huntshowdown.wiki.gg/wiki/Targets/Butcher?oldid=9386) 中文节译、重排。贡献者为 Benracer、NasaPeepo（[编辑历史](https://huntshowdown.wiki.gg/wiki/Targets/Butcher?action=history)）。原文及本卡改编内容按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 分发。
 
 2026-12-12 通过 [MediaWiki API](https://huntshowdown.wiki.gg/api.php?action=query&format=json&formatversion=2&prop=revisions&rvprop=ids%7Ccontent&rvslots=main&titles=Targets%2FButcher) 核对。详情位于 `query.pages[].revisions[0].slots.main.content`。离线测试命令为 `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`。
+
+## 构建发行包
+
+在已安装依赖的虚拟环境中执行（会先运行测试，再用 PyInstaller 生成 `dist/RAVEN/` 和 zip）：
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3
+.\scripts\build_release.ps1
+```

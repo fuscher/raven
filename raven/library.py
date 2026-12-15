@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from PySide6.QtCore import QByteArray, QFileDevice, QIODevice, QObject, QSaveFile, Signal
 
+from . import DATA_DIR
 from .hotkey import HOTKEY_LABEL, OVERLAY_HOTKEY_LABEL, shortcut_codes
 
 logger = logging.getLogger(__name__)
@@ -92,7 +93,7 @@ CATEGORY_TREE = (
 
 
 def load_cards() -> list[Card]:
-    folder = Path(__file__).with_name("data")
+    folder = DATA_DIR
     return [
         Card(**entry)
         for name in ("catalog.json", "arsenal.json")

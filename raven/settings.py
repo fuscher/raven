@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget,
 )
 
+from . import __version__
 from .cache_files import cache_entry_exists, cache_paths, copy_cache_files
 from .cache_panel import CachePanel
 from .catalog_view import EntryBanner
@@ -124,6 +125,10 @@ class SettingsPage(QWidget):
         hint.setWordWrap(True)
         general.addWidget(hint)
         general.addStretch()
+        version = QLabel(f"RAVEN 渡鸦 · 版本 {__version__}（Beta）")
+        version.setObjectName("subtitle")
+        version.setAlignment(Qt.AlignmentFlag.AlignRight)
+        general.addWidget(version)
 
         keys = self.page("快捷键", "全局快捷键在渡鸦运行时生效，与其他程序的快捷键冲突时请更换组合。")
         self.shortcut_editors = {}

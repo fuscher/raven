@@ -6,7 +6,7 @@ from PySide6.QtCore import QSize, QStandardPaths, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
-from . import ASSETS_DIR
+from . import ASSETS_DIR, __version__
 from .hotkey import HotkeyReceiver
 from .images import ImageCache
 from .library import Preferences, load_cards
@@ -21,6 +21,7 @@ def main() -> int:
     logging.basicConfig(level=logging.INFO)
     app = QApplication(sys.argv)
     app.setApplicationName("RAVEN")
+    app.setApplicationVersion(__version__)
     source = QIcon(str(ASSETS_DIR / "raven-a-refined.ico"))
     app.setWindowIcon(transparent_icon(source.pixmap(QSize(256, 256), 1.0).toImage()))
     settings_dir = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)

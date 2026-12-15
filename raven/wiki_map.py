@@ -12,6 +12,7 @@ from PySide6.QtCore import QFileDevice, QIODevice, QObject, QRectF, QSaveFile, Q
 from PySide6.QtGui import QPixmap
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
+from . import DATA_DIR
 from .library import write_json
 
 API = "https://huntshowdown.wiki.gg/api.php"
@@ -174,7 +175,7 @@ def parse_markers(data: object) -> tuple[int, dict[str, list[list]]]:
 
 @cache
 def load_reference_points(map_id: str = CACHE_NAME) -> tuple[str, dict[str, list[list]]]:
-    path = Path(__file__).with_name("data") / f"{map_id}_points.json"
+    path = DATA_DIR / f"{map_id}_points.json"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         if data["map_id"] != map_id or data["source"] != reference_map_url(map_id):
