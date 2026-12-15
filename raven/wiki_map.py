@@ -31,9 +31,9 @@ class MapDefinition(NamedTuple):
 
 
 MAP_DEFINITIONS = {
-    "stillwater": MapDefinition("静水河湾", "Stillwater Bayou", "Stillwater Bayou", "stillwater-bayou"),
+    "stillwater": MapDefinition("静水河口", "Stillwater Bayou", "Stillwater Bayou", "stillwater-bayou"),
     "lawson": MapDefinition("劳森三角洲", "Lawson Delta", "Lawson Delta", "lawson-delta"),
-    "desalle": MapDefinition("德萨勒", "DeSalle", "DeSalle", "desalle"),
+    "desalle": MapDefinition("德萨莱", "DeSalle", "DeSalle", "desalle"),
     "mammon": MapDefinition("玛门峡谷", "Mammon's Gulch", "Mammons Gulch", "mammons-gulch"),
 }
 REFERENCE_LAYERS = {

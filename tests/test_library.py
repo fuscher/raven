@@ -1539,16 +1539,16 @@ Additional information.
         language = settings.settings.map_label_language
         key = ("wiki", "Compounds:0")
         language.setCurrentIndex(language.findData("bilingual"))
-        self.assertEqual(page.markers[key][0].label, "黑荆牲畜场\nBlackthorn Stockyard")
+        self.assertEqual(page.markers[key][0].label, "黑刺围场\nBlackthorn Stockyard")
         self.assertEqual(Preferences(prefs.path).options["map_label_language"], "bilingual")
         language.setCurrentIndex(language.findData("en"))
         self.assertEqual(page.markers[key][0].label, "Blackthorn Stockyard")
-        page.search.setText("黑荆")
+        page.search.setText("黑刺")
         self.assertEqual(page.suggestions.index(0, 0).data(), "Blackthorn Stockyard")
         language.setCurrentIndex(language.findData("zh"))
-        self.assertEqual(page.markers[key][0].label, "黑荆牲畜场")
+        self.assertEqual(page.markers[key][0].label, "黑刺围场")
         page.search.setText("Blackthorn")
-        self.assertEqual(page.suggestions.index(0, 0).data(), "黑荆牲畜场")
+        self.assertEqual(page.suggestions.index(0, 0).data(), "黑刺围场")
         destination = self.folder / "migrated-maps"
         self.assertTrue(settings.settings.apply_cache_dir(destination, migrate=True))
         for map_id in cases:

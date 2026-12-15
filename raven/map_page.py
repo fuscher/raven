@@ -52,7 +52,7 @@ from .theme import PALETTES
 from .wiki_map import GROUP_STYLES, MAP_DEFINITIONS, REFERENCE_LAYERS, WIKI_BOUNDS, WikiMapCache, group_style, reference_map_url
 
 MAPS = {
-    DEFAULT_MAP_ID: ("静水河湾", STILLWATER),
+    DEFAULT_MAP_ID: ("静水河口", STILLWATER),
     **{key: (entry.name, ()) for key, entry in MAP_DEFINITIONS.items() if key != DEFAULT_MAP_ID},
 }
 MAP_BOUNDS = QRectF(0, 0, 960, 600)
