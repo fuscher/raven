@@ -42,6 +42,8 @@ def main() -> int:
     floating = ReferenceWindow(cards, preferences, compact=True, maps=maps)
 
     def show_floating() -> None:
+        if not main_window.hunt_selected:
+            return
         if floating.isMinimized():
             floating.setWindowState(floating.windowState() & ~Qt.WindowState.WindowMinimized)
         floating.show()
@@ -65,6 +67,8 @@ def main() -> int:
     hotkey = HotkeyReceiver(toggle_floating)
 
     def toggle_overlay() -> None:
+        if not main_window.hunt_selected:
+            return
         page = main_window.map_page
         if page.toggle_map_overlay(from_hotkey=True):
             return

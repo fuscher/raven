@@ -77,6 +77,16 @@ QFrame#rule { background: $line; border: none; max-height: 1px; }
 QWidget#headerBar { background: $panel; border-bottom: 1px solid $line; }
 QWidget#headerBrand, QWidget#headerActions { background: transparent; }
 QFrame#appHeader { background: $bg; border-bottom: 1px solid $line; }
+QWidget#gameSwitch {
+    background: $sunken; border: 1px solid $line_strong; border-radius: ${radius}px;
+}
+QPushButton#gameSwitchButton {
+    background: transparent; color: $muted; border: 1px solid transparent;
+    border-radius: ${radius_sm}px; padding: 0 6px; font-size: 12px; font-weight: bold;
+}
+QPushButton#gameSwitchButton:hover { background: $hover; color: $text; }
+QPushButton#gameSwitchButton:checked { background: $selected; color: $accent; }
+QPushButton#gameSwitchButton:focus { border-color: $accent; }
 QLabel#headerMeta { color: $muted; font-size: 11px; }
 
 /* ---------- type ---------- */
@@ -214,6 +224,42 @@ QGraphicsView#mapView { background: $sunken; border: 1px solid $line;
 QFrame#card { background: transparent; border: none; }
 QFrame#panel { background: $panel; border: 1px solid $line; border-radius: ${radius}px; }
 
+/* ---------- tarkov workspace ---------- */
+QWidget#tarkovShell { background: $bg; }
+QFrame#tarkovNav { background: $panel; border: none; border-right: 1px solid $line; }
+QPushButton#tarkovNavButton { background: transparent; color: $muted;
+    border: 0; border-left: 2px solid transparent; border-radius: 0; padding: 0; }
+QPushButton#tarkovNavButton:hover { background: $hover; }
+QPushButton#tarkovNavButton:checked { background: $accent_soft;
+    border-left: 2px solid $accent; }
+QPushButton#tarkovNavButton:checked:hover { background: $accent_soft;
+    border-left-color: $accent; }
+QPushButton#tarkovNavButton:focus { border: 1px solid $accent; }
+QStackedWidget#tarkovContent { background: $bg; border: none; }
+QWidget#tarkovPage { background: $bg; }
+QStackedWidget#tarkovMapStack { background: $bg; border: none; }
+QWidget#tarkovGalleryView, QWidget#tarkovMapDetail, QWidget#tarkovMapSide { background: $bg; }
+QPushButton#tarkovBackButton, QPushButton#tarkovSideButton { background: $field; color: $text;
+    border: 1px solid $line; border-radius: ${radius_sm}px; padding: 0 6px;
+    font-size: 12px; }
+QPushButton#tarkovBackButton:hover, QPushButton#tarkovSideButton:hover {
+    background: $hover; border-color: $line_strong; }
+QPushButton#tarkovBackButton:pressed, QPushButton#tarkovSideButton:pressed {
+    background: $sunken; }
+QPushButton#tarkovBackButton:focus, QPushButton#tarkovSideButton:focus {
+    border-color: $accent; }
+QFrame#tarkovLegendCard { background: $panel; border: 1px solid $line;
+    border-radius: ${radius}px; }
+QLabel#tarkovLegendTitle { font-size: 14px; font-weight: bold; }
+QTreeWidget#tarkovLegendTree { background: transparent; border: none; outline: 0; }
+QTreeWidget#tarkovLegendTree::item { padding: 4px 2px; }
+QLabel#tarkovPageTitle { font-size: 17px; font-weight: bold; }
+QLabel#tarkovPageDescription { color: $muted; font-size: 13px; }
+QFrame#tarkovEmpty { background: $panel; border: 1px dashed $line_strong;
+    border-radius: ${radius}px; }
+QLabel#tarkovEmptyTitle { font-size: 15px; font-weight: bold; }
+QLabel#tarkovEmptyHint { color: $muted; font-size: 12px; }
+
 QProgressBar { background: $sunken; border: 1px solid $line; border-radius: 3px;
     min-height: 6px; max-height: 6px; }
 QProgressBar::chunk { background: $accent; border-radius: 2px; }
@@ -239,6 +285,10 @@ def stylesheet(key: str) -> str:
 _PATHS = {
     "book": "M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21",
     "map": "M3 6L9 3L15 6L21 3V18L15 21L9 18L3 21ZM9 3V18M15 6V21",
+    "tarkov-map": "M3 6.5L9 4L15 6.5L21 4V17.5L15 20L9 17.5L3 20ZM9 4V17.5M15 6.5V20",
+    "tarkov-tasks": "M4.5 7l1.7 1.7L9.5 5.5M4.5 12l1.7 1.7L9.5 10.5M4.5 17l1.7 1.7L9.5 15.5M12.5 7.5H19.5M12.5 12.5H19.5M12.5 17.5H19.5",
+    "tarkov-reference": "M12 6.5C10 4.8 7 4.2 4 5V19C7 18.2 10 18.8 12 20.5C14 18.8 17 18.2 20 19V5C17 4.2 14 4.8 12 6.5ZM12 6.5V20.5",
+    "tarkov-settings": "M10.5 3H13.5L14.2 5.4L16.2 6L17.8 4.4L19.6 6.2L18 7.8L18.6 9.8L21 10.5V13.5L18.6 14.2L18 16.2L19.6 17.8L17.8 19.6L16.2 18L14.2 18.6L13.5 21H10.5L9.8 18.6L7.8 18L6.2 19.6L4.4 17.8L6 16.2L5.4 14.2L3 13.5V10.5L5.4 9.8L6 7.8L4.4 6.2L6.2 4.4L7.8 6L9.8 5.4ZM12 8.5A3.5 3.5 0 1 0 12 15.5A3.5 3.5 0 0 0 12 8.5Z",
     "search": "M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15L21 21",
     "star": "M12 2L15 8.5L22 9.5L17 14.4L18.2 21.5L12 18L5.8 21.5L7 14.4L2 9.5L9 8.5Z",
     "window": "M3 4H21V20H3ZM10 10H21V20H10Z",

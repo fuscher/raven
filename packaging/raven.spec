@@ -49,6 +49,7 @@ a = Analysis(
     datas=[
         (str(ROOT / "raven" / "data"), "raven/data"),
         (str(ROOT / "raven" / "assets"), "raven/assets"),
+        (str(ROOT / "assets" / "tarkov"), "assets/tarkov"),
     ],
     hiddenimports=[],
     hookspath=[],

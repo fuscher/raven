@@ -28,6 +28,7 @@ from .images import ImageCache, local_pixmap
 from .library import CATEGORY_TREE, Card, Preferences
 from .map_page import MapPage
 from .settings import SettingsPage
+from .tarkov_shell import TarkovShell
 from .titlebar import CornerGrip, HeaderBar
 from .wiki import WikiCache
 from .wiki_map import WikiMapCache
@@ -309,7 +310,9 @@ class ReferenceWindow(QWidget):
         content = QWidget()
         frame.addWidget(content, 1)
         layout = QVBoxLayout(content)
+        self.body_layout = layout
         margins = (12, 10, 12, 10) if compact else (20, 6, 20, 8)
+        self.hunt_margins = margins
         layout.setContentsMargins(*margins)
         layout.setSpacing(8)
 
@@ -342,6 +345,24 @@ class ReferenceWindow(QWidget):
             self.window_button.setFixedHeight(30)
             self.window_button.setToolTip("在桌面打开可置顶的速查窗")
             self.settings_button = SettingsButton()
+            game_switch = QWidget()
+            game_switch.setObjectName("gameSwitch")
+            game_switch.setAccessibleName("游戏板块")
+            game_row = QHBoxLayout(game_switch)
+            game_row.setContentsMargins(2, 2, 2, 2)
+            game_row.setSpacing(0)
+            self.games = QButtonGroup(game_switch)
+            for index, name in enumerate(("猎杀对决", "逃离塔科夫")):
+                button = QPushButton(name)
+                button.setObjectName("gameSwitchButton")
+                button.setAccessibleName(name)
+                button.setCheckable(True)
+                button.setFixedHeight(24)
+                self.games.addButton(button, index)
+                game_row.addWidget(button)
+            self.games.button(0).setChecked(True)
+            self.games.idClicked.connect(self.select_game)
+            action_row.addWidget(game_switch)
             action_row.addWidget(self.window_button)
             action_row.addWidget(self.settings_button)
             self.header.set_actions(actions)
@@ -379,6 +400,15 @@ class ReferenceWindow(QWidget):
             self.header.set_actions(actions)
 
         layout.addWidget(self.tabs, 1)
+        self.hunt_selected = True
+        self.tarkov_shell = None
+        if not compact:
+            self.tarkov_shell = TarkovShell(
+                marker_store=preferences.path.parent / "tarkov-markers.json"
+            )
+            layout.addWidget(self.tarkov_shell, 1)
+            self.tarkov_shell.hide()
+            self.header.maximized_changed.connect(self.tarkov_shell.grip.setHidden)
         library = QWidget()
         library_layout = QVBoxLayout(library)
         library_layout.setContentsMargins(0, 8 if compact else 12, 0, 0)
@@ -574,7 +604,9 @@ class ReferenceWindow(QWidget):
         self.shortcut = QLabel()
         self.shortcut.setWordWrap(True)
         self.shortcut.setObjectName("shortcut")
-        footer = QHBoxLayout()
+        self.footer_bar = QWidget()
+        footer = QHBoxLayout(self.footer_bar)
+        footer.setContentsMargins(0, 0, 0, 0)
         footer.setSpacing(10)
         footer.addWidget(self.shortcut, 1)
         if compact:
@@ -603,14 +635,16 @@ class ReferenceWindow(QWidget):
             footer.addWidget(self.pager)
             self.tabs.currentChanged.connect(lambda index: self.pager.setVisible(index == 0))
         else:
-            hints = QLabel("Ctrl K  搜索    ↑ ↓  切换条目")
-            hints.setObjectName("shortcut")
-            self.tabs.currentChanged.connect(lambda i: hints.setVisible(i == 0))
-            footer.addWidget(hints)
+            self.library_hint = QLabel("Ctrl K  搜索    ↑ ↓  切换条目")
+            self.library_hint.setObjectName("shortcut")
+            self.tabs.currentChanged.connect(
+                lambda index: self.library_hint.setVisible(self.hunt_selected and index == 0)
+            )
+            footer.addWidget(self.library_hint)
         size_grip = CornerGrip(self)
         self.header.maximized_changed.connect(size_grip.setHidden)
         footer.addWidget(size_grip, 0, Qt.AlignmentFlag.AlignBottom)
-        layout.addLayout(footer)
+        layout.addWidget(self.footer_bar)
 
         self.active_card: Card | None = None
         self.entries.currentRowChanged.connect(self.display)
@@ -626,6 +660,26 @@ class ReferenceWindow(QWidget):
         if cache and not compact:
             self.update_cache()
         self.restore_position()
+
+    def select_game(self, index: int) -> None:
+        if self.hunt_selected == (index == 0):
+            return
+        self.hunt_selected = index == 0
+        self.tabs.setVisible(self.hunt_selected)
+        self.header.tabs.setVisible(self.hunt_selected)
+        self.tarkov_shell.setVisible(not self.hunt_selected)
+        self.footer_bar.setVisible(self.hunt_selected)
+        if self.hunt_selected:
+            self.body_layout.setContentsMargins(*self.hunt_margins)
+            self.body_layout.setSpacing(8)
+        else:
+            self.body_layout.setContentsMargins(0, 0, 0, 0)
+            self.body_layout.setSpacing(0)
+        self.settings_button.setVisible(self.hunt_selected)
+        self.window_button.setVisible(self.hunt_selected)
+        self.shortcut.setVisible(self.hunt_selected)
+        self.library_hint.setVisible(self.hunt_selected and self.tabs.currentIndex() == 0)
+        self.find.setEnabled(self.hunt_selected and self.tabs.currentIndex() == 0)
 
     def select_tab(self, index: int) -> None:
         if index >= 0 and index != self.tabs.currentIndex():
@@ -670,6 +724,8 @@ class ReferenceWindow(QWidget):
             self.window_button.setIcon(glyph("window", palette.text))
             self.search_icon.setIcon(glyph("search", palette.muted))
             self.favorites_only.setIcon(glyph("star", palette.accent))
+            if self.tarkov_shell is not None:
+                self.tarkov_shell.sync_icons(palette)
             self.entries.doItemsLayout()
             if self.entries.currentItem():
                 self.entries.scrollToItem(self.entries.currentItem())
@@ -715,7 +771,7 @@ class ReferenceWindow(QWidget):
 
     def set_hotkey_available(self, available: bool) -> None:
         label = self.preferences.options["hotkey"]
-        self.shortcut.setVisible(available or not self.compact)
+        self.shortcut.setVisible(self.hunt_selected and (available or not self.compact))
         if available:
             description = f"{label}  显示或隐藏速查窗"
             self.shortcut.setText(label if self.compact else description)

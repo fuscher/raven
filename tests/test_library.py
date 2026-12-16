@@ -34,7 +34,9 @@ from raven.wiki_map import (
     parse_markers,
 )
 from raven.windows import ImagePreview, ReferenceWindow, STYLE
-from raven.theme import stylesheet
+from raven.theme import PALETTES, glyph, stylesheet
+from raven.tarkov_shell import NAV_ITEMS
+from raven.tarkov_map_view import INTERCHANGE_MAPS, TarkovMapView
 from raven.translation_editor import ImportConfirmation, TranslationDialog, TranslationPanel, read_translation_backup
 
 
@@ -1878,3 +1880,298 @@ Additional information.
         page.search.clear()
         self.assertEqual(page.suggestions.rowCount(), 0)
         self.assertFalse(popup.isVisible())
+
+    def test_tarkov_shell_navigation(self):
+        prefs = Preferences(self.folder / "tarkov-navigation.json")
+        window = ReferenceWindow(self.cards, prefs)
+        self.addCleanup(window.close)
+        shell = window.tarkov_shell
+        self.assertEqual([item.title for item in NAV_ITEMS],
+                         ["互动地图", "任务总览", "资料查询", "设置"])
+        self.assertEqual([button.toolTip() for button in shell.buttons],
+                         ["互动地图", "任务总览", "资料查询", "设置"])
+        self.assertTrue(all(button.text() == "" for button in shell.buttons))
+        self.assertEqual(shell.nav.maximumWidth(), 48)
+        self.assertIsNotNone(shell.nav.layout().itemAt(len(NAV_ITEMS)).spacerItem())
+        self.assertEqual(shell.current_index, 0)
+        self.assertEqual(shell.stack.currentIndex(), 0)
+        self.assertTrue(shell.buttons[0].isChecked())
+        self.assertEqual(shell.stack.currentWidget().accessibleName(), "互动地图页面")
+
+        shell.buttons[1].click()
+        self.assertEqual(shell.current_index, 1)
+        self.assertEqual(shell.stack.currentIndex(), 1)
+        self.assertTrue(shell.buttons[1].isChecked())
+        self.assertFalse(shell.buttons[0].isChecked())
+        self.assertEqual(shell.stack.currentWidget().accessibleName(), "任务总览页面")
+
+        shell.set_current_index(2)
+        self.assertEqual(shell.current_index, 2)
+        self.assertEqual(shell.stack.currentIndex(), 2)
+        self.assertTrue(shell.buttons[2].isChecked())
+        self.assertEqual(shell.stack.currentWidget().accessibleName(), "资料查询页面")
+
+        shell.buttons[3].click()
+        self.assertEqual(shell.current_index, 3)
+        self.assertEqual(shell.stack.currentIndex(), 3)
+        self.assertTrue(shell.buttons[3].isChecked())
+        self.assertFalse(shell.buttons[2].isChecked())
+        self.assertEqual(shell.stack.currentWidget().accessibleName(), "设置页面")
+        self.assertFalse(prefs.path.exists())
+
+    def test_tarkov_map_accordion_gallery(self):
+        prefs = Preferences(self.folder / "tarkov-gallery.json")
+        window = ReferenceWindow(self.cards, prefs)
+        self.addCleanup(window.close)
+        gallery = window.tarkov_shell.gallery
+        self.assertIsNotNone(gallery)
+        self.assertEqual(len(gallery.panels), 12)
+        self.assertEqual(
+            [panel.item.label for panel in gallery.panels],
+            ["立交桥"] + [f"画廊 {index:02d}" for index in range(2, 13)],
+        )
+        self.assertEqual(
+            [panel.toolTip() for panel in gallery.panels],
+            ["立交桥 · Interchange"] + [f"画廊 {index:02d}" for index in range(2, 13)],
+        )
+        self.assertEqual(gallery.panels[0].item.alt, "Interchange")
+        self.assertEqual(gallery.active_index, 2)
+
+        gallery.resize(900, 500)
+        gallery.duration = 0
+        gallery.set_active(5, animate=False)
+        self.assertEqual(gallery.active_index, 5)
+        self.assertAlmostEqual(gallery.panels[5].active_amount, 1.0)
+        self.assertAlmostEqual(gallery.panels[0].active_amount, 0.0)
+        self.assertGreater(gallery.panels[5].width(), gallery.panels[0].width())
+
+        gallery.panels[3].clicked.emit(3)
+        self.assertEqual(gallery.active_index, 3)
+        gallery.set_active(11, animate=False)
+        gallery.step(1)
+        self.assertEqual(gallery.active_index, 0)
+        self.assertFalse(prefs.path.exists())
+
+    def test_tarkov_gallery_card_opens_map_content_and_returns(self):
+        prefs = Preferences(self.folder / "tarkov-detail.json")
+        window = ReferenceWindow(self.cards, prefs)
+        self.addCleanup(window.close)
+        shell = window.tarkov_shell
+        gallery = shell.gallery
+        self.assertIs(shell.map_stack.currentWidget(), shell.map_gallery_view)
+        self.assertEqual(shell.back_button.text(), "返回")
+        self.assertEqual(shell.back_button.accessibleName(), "返回画廊选择")
+        self.assertEqual(shell.overview_button.text(), "地图总览")
+        self.assertEqual(shell.minimap_button.text(), "小地图")
+        self.assertEqual(shell.back_button.minimumWidth(), 44)
+        self.assertEqual(shell.back_button.maximumWidth(), 44)
+        self.assertEqual(
+            [shell.side_buttons_layout.itemAt(index).widget()
+             for index in range(shell.side_buttons_layout.count())],
+            [shell.overview_button, shell.minimap_button, shell.back_button],
+        )
+        self.assertEqual(shell.legend_card.title.text(), "图例")
+        self.assertFalse(hasattr(shell.legend_card, "hint"))
+        self.assertEqual(shell.map_canvas.accessibleName(), "地图画布")
+
+        gallery.duration = 0
+        gallery.panels[4].clicked.emit(4)
+        self.assertIs(shell.map_stack.currentWidget(), shell.map_detail_view)
+        self.assertEqual(gallery.active_index, 4)
+        self.assertEqual(shell.current_gallery_index, 4)
+
+        shell.back_button.click()
+        self.assertIs(shell.map_stack.currentWidget(), shell.map_gallery_view)
+        self.assertEqual(gallery.active_index, 4)
+        self.assertFalse(prefs.path.exists())
+
+    def test_tarkov_map_view_floors_zoom_and_pan(self):
+        prefs = Preferences(self.folder / "tarkov-map-view.json")
+        window = ReferenceWindow(self.cards, prefs)
+        self.addCleanup(window.close)
+        view = window.tarkov_shell.map_canvas
+        self.assertIsInstance(view, TarkovMapView)
+
+        selector = view.floor_selector
+        self.assertEqual(selector.accessibleName(), "切换地图")
+        self.assertEqual(
+            [selector.itemText(index) for index in range(selector.count())],
+            [entry.label for entry in INTERCHANGE_MAPS],
+        )
+        self.assertEqual([entry.label for entry in INTERCHANGE_MAPS],
+                         ["室外", "1F", "2F", "3F"])
+        self.assertEqual(selector.currentData(), "outdoor")
+        self.assertEqual(view.current_floor, "outdoor")
+        self.assertTrue(all(renderer is not None and renderer.isValid()
+                            for renderer in view.renderers.values()))
+        self.assertEqual(len(view.visible_markers()), 8)
+
+        legend = window.tarkov_shell.legend_card
+        self.assertEqual(list(legend.rows), ["extracts", "transits"])
+        self.assertEqual([legend.rows[key].text(0) for key in ("extracts", "transits")],
+                         ["撤离点", "转移点"])
+        self.assertTrue(all(item.checkState(0) == Qt.CheckState.Checked
+                            for item in legend.rows.values()))
+        self.assertEqual([legend.rows[key].text(1) for key in ("extracts", "transits")],
+                         ["6", "2"])
+
+        legend.rows["extracts"].setCheckState(0, Qt.CheckState.Unchecked)
+        self.assertFalse(view.layer_visibility["extracts"])
+        self.assertEqual(len(view.visible_markers()), 2)
+        legend.rows["transits"].setCheckState(0, Qt.CheckState.Unchecked)
+        self.assertEqual(len(view.visible_markers()), 0)
+        legend.rows["extracts"].setCheckState(0, Qt.CheckState.Checked)
+        self.assertEqual(len(view.visible_markers()), 6)
+        legend.rows["transits"].setCheckState(0, Qt.CheckState.Checked)
+        self.assertEqual(len(view.visible_markers()), 8)
+
+        view.resize(500, 420)
+        selector.setCurrentIndex(2)
+        self.assertEqual(view.current_floor, "2f")
+        self.assertEqual(len(view.visible_markers()), 0)
+        self.assertEqual(view.zoom, 1.0)
+        self.assertEqual((view.pan.x(), view.pan.y()), (0.0, 0.0))
+
+        view.set_floor("outdoor")
+        self.assertEqual(len(view.visible_markers()), 8)
+        view.zoom_by(2.0)
+        self.assertAlmostEqual(view.zoom, 2.0)
+        view.pan_by(QPointF(1000, 1000))
+        self.assertGreater(view.pan.x(), 0)
+        self.assertGreater(view.pan.y(), 0)
+        self.assertLess(view.pan.x(), 1000)
+        self.assertLess(view.pan.y(), 1000)
+
+        view.zoom_by(100.0)
+        self.assertEqual(view.zoom, view.MAX_ZOOM)
+        view.zoom_by(0.0001)
+        self.assertEqual(view.zoom, 1.0)
+        self.assertEqual((view.pan.x(), view.pan.y()), (0.0, 0.0))
+
+        view.zoom_by(2.0)
+        view.set_floor("1f")
+        self.assertEqual(view.zoom, 1.0)
+        self.assertEqual((view.pan.x(), view.pan.y()), (0.0, 0.0))
+        self.assertFalse(prefs.path.exists())
+
+    def test_tarkov_manual_calibration_moves_markers(self):
+        prefs = Preferences(self.folder / "tarkov-calibration.json")
+        window = ReferenceWindow(self.cards, prefs)
+        self.addCleanup(window.close)
+        shell = window.tarkov_shell
+        shell.gallery.duration = 0
+        shell.gallery.panels[0].clicked.emit(0)
+        self.assertIs(shell.map_stack.currentWidget(), shell.map_detail_view)
+        view = shell.map_canvas
+        view.resize(500, 420)
+
+        self.assertEqual(shell.calibrate_button.text(), "手动校准")
+        self.assertTrue(shell.cancel_calibration_button.isHidden())
+        original = view.marker_position("铁路撤离点")
+        self.assertIsNotNone(original)
+        self.assertFalse(view.move_marker("铁路撤离点", 200, 100))
+
+        view.zoom_by(2.0)
+        zoom_before = view.zoom
+        shell.calibrate_button.click()
+        self.assertTrue(view.calibration_active)
+        self.assertEqual(shell.calibrate_button.text(), "确认")
+        self.assertEqual(shell.calibrate_button.accessibleName(), "确认校准")
+        self.assertFalse(shell.cancel_calibration_button.isHidden())
+        self.assertFalse(view.floor_selector.isEnabled())
+
+        view.zoom_by(2.0)
+        self.assertEqual(view.zoom, zoom_before)
+        view.pan_by(QPointF(50, 50))
+        self.assertEqual((view.pan.x(), view.pan.y()), (0.0, 0.0))
+        view.set_floor("1f")
+        self.assertEqual(view.current_floor, "outdoor")
+
+        self.assertTrue(view.move_marker("铁路撤离点", 200, 100))
+        self.assertEqual(view.marker_position("铁路撤离点"), (200.0, 100.0))
+        shell.cancel_calibration_button.click()
+        self.assertFalse(view.calibration_active)
+        self.assertEqual(view.marker_position("铁路撤离点"), original)
+        self.assertEqual(shell.calibrate_button.text(), "手动校准")
+        self.assertTrue(shell.cancel_calibration_button.isHidden())
+        self.assertTrue(view.floor_selector.isEnabled())
+        marker_file = prefs.path.parent / "tarkov-markers.json"
+        self.assertFalse(marker_file.exists())
+
+        shell.calibrate_button.click()
+        self.assertTrue(view.move_marker("铁路撤离点", 210, 110))
+        shell.calibrate_button.click()
+        self.assertFalse(view.calibration_active)
+        self.assertEqual(view.marker_position("铁路撤离点"), (210.0, 110.0))
+        self.assertEqual(shell.calibrate_button.text(), "手动校准")
+        self.assertTrue(shell.cancel_calibration_button.isHidden())
+        self.assertTrue(view.floor_selector.isEnabled())
+        self.assertTrue(marker_file.exists())
+        self.assertFalse(prefs.path.exists())
+
+        reopened = ReferenceWindow(self.cards, prefs)
+        self.addCleanup(reopened.close)
+        self.assertEqual(reopened.tarkov_shell.map_canvas.marker_position("铁路撤离点"),
+                         (210.0, 110.0))
+
+    def test_tarkov_mode_switches_shell_and_header_actions(self):
+        prefs = Preferences(self.folder / "tarkov-mode.json")
+        window = ReferenceWindow(self.cards, prefs)
+        self.addCleanup(window.close)
+        shell = window.tarkov_shell
+        self.assertEqual(window.games.button(0).text(), "猎杀对决")
+        self.assertEqual(window.games.button(1).text(), "逃离塔科夫")
+        self.assertFalse(window.tabs.isHidden())
+        self.assertTrue(shell.isHidden())
+        self.assertFalse(window.settings_button.isHidden())
+        self.assertFalse(window.window_button.isHidden())
+
+        shell.set_current_index(2)
+        window.select_game(1)
+        self.assertFalse(window.hunt_selected)
+        self.assertTrue(window.tabs.isHidden())
+        self.assertTrue(window.header.tabs.isHidden())
+        self.assertFalse(shell.isHidden())
+        self.assertTrue(window.settings_button.isHidden())
+        self.assertTrue(window.window_button.isHidden())
+        self.assertTrue(window.shortcut.isHidden())
+        self.assertTrue(window.footer_bar.isHidden())
+        self.assertFalse(window.find.isEnabled())
+        self.assertEqual(window.body_layout.contentsMargins().left(), 0)
+        self.assertEqual(shell.current_index, 2)
+
+        window.select_game(0)
+        self.assertTrue(window.hunt_selected)
+        self.assertFalse(window.tabs.isHidden())
+        self.assertFalse(window.header.tabs.isHidden())
+        self.assertTrue(shell.isHidden())
+        self.assertFalse(window.footer_bar.isHidden())
+        self.assertFalse(window.settings_button.isHidden())
+        self.assertFalse(window.window_button.isHidden())
+        self.assertFalse(window.shortcut.isHidden())
+        self.assertTrue(window.find.isEnabled())
+        self.assertEqual(window.body_layout.contentsMargins().left(), 20)
+
+        window.select_game(1)
+        self.assertEqual(shell.current_index, 2)
+        self.assertEqual(shell.stack.currentIndex(), 2)
+        self.assertFalse(prefs.path.exists())
+
+    def test_tarkov_nav_icons_follow_theme_and_selection(self):
+        prefs = Preferences(self.folder / "tarkov-theme.json")
+        window = ReferenceWindow(self.cards, prefs)
+        self.addCleanup(window.close)
+        shell = window.tarkov_shell
+        for key, palette in PALETTES.items():
+            with self.subTest(theme=key):
+                window.theme = key
+                window.apply_appearance()
+                for index, button in enumerate(shell.buttons):
+                    color = palette.accent if index == shell.current_index else palette.muted
+                    expected = glyph(NAV_ITEMS[index].icon, color)
+                    self.assertEqual(button.icon().cacheKey(), expected.cacheKey())
+                shell.set_current_index((shell.current_index + 1) % len(NAV_ITEMS))
+                for index, button in enumerate(shell.buttons):
+                    color = palette.accent if index == shell.current_index else palette.muted
+                    expected = glyph(NAV_ITEMS[index].icon, color)
+                    self.assertEqual(button.icon().cacheKey(), expected.cacheKey())
