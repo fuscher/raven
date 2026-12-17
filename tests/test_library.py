@@ -1,26 +1,48 @@
 import ctypes
 import json
+import math
 import os
+import shutil
 import sys
 import tempfile
+import time
 import unittest
 from ctypes import wintypes
 from dataclasses import replace
+from datetime import datetime
 from unittest.mock import Mock, patch
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsEllipseItem, QLineEdit, QMessageBox
-from PySide6.QtCore import QBuffer, QIODevice, QPoint, QPointF, QRect, QRectF, Qt, QUrl
-from PySide6.QtGui import QImage, QKeySequence, QPixmap
+from PySide6.QtCore import QBuffer, QEvent, QIODevice, QPoint, QPointF, QRect, QRectF, QSize, Qt, QUrl
+from PySide6.QtGui import QImage, QKeySequence, QMouseEvent, QPixmap
 from PySide6.QtNetwork import QNetworkReply
 from PySide6.QtTest import QTest
 
+from raven.basemap import basemap_cache_path, resolve_basemap
 from raven.cache_panel import CachePanel
-from raven.hotkey import HOTKEY_LABEL, HotkeyReceiver, KeyboardHookEvent, hooked_key, shortcut_codes
+from raven.calibration import CalibrationError, load_calibration, parse_calibration
+from raven.foreground import ForegroundGuard, current_process_name
+from raven.hotkey import (
+    HOTKEY_LABEL, OVERLAY_HOTKEY_LABEL, TARKOV_SHORTCUTS, HotkeyReceiver,
+    KeyboardHookEvent, hooked_key, shortcut_codes,
+)
 from raven.images import ImageCache, image_info_url, image_url, png_bytes
 from raven.library import CATEGORY_TREE, Preferences, load_cards
+from raven.radar_model import RadarModel, RadarState, WARNING_TEXT
+from raven.radar_overlay import (
+    BADGE_TEXTS,
+    LOCKED_FLAGS,
+    MISSING_BASEMAP_TEXT,
+    RadarOverlay,
+    default_radar_geometry,
+    format_minutes,
+    resolve_remembered_geometry,
+)
+from raven.screenshot_name import InvalidName, NoPosition, ParsedScreenshot, parse_screenshot_name
+from raven.watcher import ScreenshotFile, ScreenshotWatcher, default_screenshot_directory
 from raven.map_page import MAP_BOUNDS, MapPage
 from raven.map_overlay import MapOverlay, default_overlay_geometry
 from raven.map_preview import MapPreview, calibration_transform
@@ -36,7 +58,7 @@ from raven.wiki_map import (
 from raven.windows import ImagePreview, ReferenceWindow, STYLE
 from raven.theme import PALETTES, glyph, stylesheet
 from raven.tarkov_shell import NAV_ITEMS
-from raven.tarkov_map_view import INTERCHANGE_MAPS, TarkovMapView
+from raven.tarkov_map_view import INTERCHANGE_MAPS, MARKER_STORE_VERSION, MapMarker, TarkovMapView, interchange_map_dir
 from raven.translation_editor import ImportConfirmation, TranslationDialog, TranslationPanel, read_translation_backup
 
 
@@ -1975,14 +1997,40 @@ Additional information.
         self.assertEqual(shell.map_canvas.accessibleName(), "地图画布")
 
         gallery.duration = 0
-        gallery.panels[4].clicked.emit(4)
+        gallery.panels[0].clicked.emit(0)
         self.assertIs(shell.map_stack.currentWidget(), shell.map_detail_view)
-        self.assertEqual(gallery.active_index, 4)
-        self.assertEqual(shell.current_gallery_index, 4)
+        self.assertEqual(gallery.active_index, 0)
+        self.assertEqual(shell.current_gallery_index, 0)
 
         shell.back_button.click()
         self.assertIs(shell.map_stack.currentWidget(), shell.map_gallery_view)
-        self.assertEqual(gallery.active_index, 4)
+        self.assertEqual(gallery.active_index, 0)
+        self.assertFalse(prefs.path.exists())
+
+    def test_tarkov_gallery_placeholder_cards_stay_in_gallery(self):
+        prefs = Preferences(self.folder / "tarkov-gallery-placeholder.json")
+        window = ReferenceWindow(self.cards, prefs)
+        self.addCleanup(window.close)
+        shell = window.tarkov_shell
+        gallery = shell.gallery
+        gallery.duration = 0
+        for index in range(1, len(gallery.panels)):
+            self.assertFalse(gallery.panels[index].item.alt)
+            gallery.panels[index].clicked.emit(index)
+            self.assertIs(shell.map_stack.currentWidget(), shell.map_gallery_view)
+            self.assertIsNone(shell.current_gallery_index)
+            self.assertEqual(gallery.active_index, index)
+
+        gallery.panels[0].clicked.emit(0)
+        self.assertIs(shell.map_stack.currentWidget(), shell.map_detail_view)
+        self.assertEqual(shell.current_gallery_index, 0)
+        shell.back_button.click()
+        self.assertIs(shell.map_stack.currentWidget(), shell.map_gallery_view)
+
+        gallery.panels[3].clicked.emit(3)
+        self.assertIs(shell.map_stack.currentWidget(), shell.map_gallery_view)
+        self.assertEqual(shell.current_gallery_index, 0)
+        self.assertEqual(gallery.active_index, 3)
         self.assertFalse(prefs.path.exists())
 
     def test_tarkov_map_view_floors_zoom_and_pan(self):
@@ -2175,3 +2223,1124 @@ Additional information.
                     color = palette.accent if index == shell.current_index else palette.muted
                     expected = glyph(NAV_ITEMS[index].icon, color)
                     self.assertEqual(button.icon().cacheKey(), expected.cacheKey())
+
+    def test_tarkov_marker_crud_and_persistence(self):
+        store = self.folder / "tarkov-markers.json"
+        view = TarkovMapView(marker_store=store)
+        self.addCleanup(view.close)
+        self.assertEqual(view.marker_counts(), {"extracts": 6, "transits": 2})
+        self.assertEqual(view.marker_counts("1f"), {"extracts": 0, "transits": 0})
+
+        marker = view.add_marker("extracts", "测试撤离点", 100.5, 200.25, "scav", "outdoor")
+        self.assertIsNotNone(marker)
+        self.assertTrue(marker.id)
+        self.assertEqual((marker.layer, marker.label, marker.kind),
+                         ("extracts", "测试撤离点", "scav"))
+        self.assertEqual(view.find_marker(marker.id), marker)
+        self.assertEqual(view.marker_floor(marker.id), "outdoor")
+        self.assertEqual(view.marker_position("测试撤离点"), (100.5, 200.25))
+        self.assertEqual(view.marker_counts()["extracts"], 7)
+        self.assertTrue(store.exists())
+        saved = json.loads(store.read_text(encoding="utf-8"))
+        self.assertEqual(saved["version"], MARKER_STORE_VERSION)
+        self.assertEqual(set(saved["markers"]), {"outdoor", "1f", "2f", "3f"})
+        self.assertEqual(len(saved["markers"]["outdoor"]), 9)
+
+        self.assertIsNone(view.add_marker("extracts", "测试撤离点", 1, 1, "pmc", "outdoor"))
+        other = view.add_marker("extracts", "测试撤离点", 10, 10, "pmc", "1f")
+        self.assertIsNotNone(other)
+        self.assertEqual(view.marker_floor(other.id), "1f")
+
+        self.assertIsNone(view.add_marker("unknown", "坏图层", 1, 1, "pmc", "outdoor"))
+        self.assertIsNone(view.add_marker("extracts", "   ", 1, 1, "pmc", "outdoor"))
+        self.assertIsNone(view.add_marker("extracts", "坏类型", 1, 1, "transit", "outdoor"))
+        self.assertIsNone(view.add_marker("extracts", "布尔", True, 1, "pmc", "outdoor"))
+        self.assertIsNone(view.add_marker("extracts", "非数", float("nan"), 1, "pmc", "outdoor"))
+        self.assertIsNone(view.add_marker("extracts", "坏楼层", 1, 1, "pmc", "9f"))
+        transit = view.add_marker("transits", "测试转移", 5, 6, "", "outdoor")
+        self.assertIsNotNone(transit)
+        self.assertEqual(transit.kind, "transit")
+        self.assertEqual(view.marker_counts(), {"extracts": 7, "transits": 3})
+
+        size_2f = view.floor_size("2f")
+        self.assertIsNotNone(size_2f)
+        clamped = view.add_marker("extracts", "越界", 99999, 99999, "pmc", "2f")
+        self.assertIsNotNone(clamped)
+        self.assertEqual((clamped.x, clamped.y), size_2f)
+        negative = view.add_marker("extracts", "负坐标", -50, -20, "pmc", "2f")
+        self.assertIsNotNone(negative)
+        self.assertEqual((negative.x, negative.y), (0.0, 0.0))
+
+        self.assertTrue(view.update_marker(
+            marker.id, label="改名", kind="shared", x=150, y=160))
+        updated = view.find_marker(marker.id)
+        self.assertEqual((updated.label, updated.kind, updated.x, updated.y),
+                         ("改名", "shared", 150.0, 160.0))
+        self.assertIsNone(view.marker_position("测试撤离点"))
+        self.assertEqual(view.marker_position("改名"), (150.0, 160.0))
+        self.assertFalse(view.update_marker(marker.id, label="铁路撤离点"))
+        self.assertFalse(view.update_marker(marker.id, kind="transit"))
+        self.assertFalse(view.update_marker(marker.id, label="  "))
+        self.assertFalse(view.update_marker("missing-id", label="任意"))
+        self.assertFalse(view.update_marker(marker.id, floor="9f"))
+        self.assertEqual(view.find_marker(marker.id).label, "改名")
+
+        self.assertTrue(view.update_marker(marker.id, layer="transits"))
+        self.assertEqual(view.find_marker(marker.id).kind, "transit")
+        self.assertTrue(view.update_marker(marker.id, layer="extracts"))
+        self.assertEqual(view.find_marker(marker.id).kind, "pmc")
+
+        size_3f = view.floor_size("3f")
+        self.assertIsNotNone(size_3f)
+        self.assertTrue(view.update_marker(
+            marker.id, floor="3f", label="跨层", x=5000, y=5000))
+        self.assertEqual(view.marker_floor(marker.id), "3f")
+        moved = view.find_marker(marker.id)
+        self.assertEqual((moved.label, moved.x, moved.y), ("跨层", size_3f[0], size_3f[1]))
+        self.assertNotIn("跨层", [m.label for m in view.markers_for_floor("outdoor")])
+        self.assertIn("跨层", [m.label for m in view.markers_for_floor("3f")])
+        self.assertFalse(view.update_marker(other.id, label="铁路撤离点", floor="outdoor"))
+
+        self.assertTrue(view.remove_marker(marker.id))
+        self.assertIsNone(view.find_marker(marker.id))
+        self.assertFalse(view.remove_marker(marker.id))
+        self.assertFalse(view.remove_marker("missing-id"))
+
+        reopened = TarkovMapView(marker_store=store)
+        self.addCleanup(reopened.close)
+        for floor_key in ("outdoor", "1f", "2f", "3f"):
+            self.assertEqual(reopened.markers_for_floor(floor_key),
+                             view.markers_for_floor(floor_key))
+        self.assertEqual(reopened.marker_floor(other.id), "1f")
+        self.assertEqual(reopened.find_marker(other.id).label, "测试撤离点")
+        self.assertEqual((reopened.find_marker(other.id).x, reopened.find_marker(other.id).y),
+                         (10.0, 10.0))
+
+        for existing in list(reopened.markers_for_floor("1f")):
+            self.assertTrue(reopened.remove_marker(existing.id))
+        self.assertEqual(json.loads(store.read_text(encoding="utf-8"))["markers"]["1f"], [])
+        emptied = TarkovMapView(marker_store=store)
+        self.addCleanup(emptied.close)
+        self.assertEqual(emptied.markers_for_floor("1f"), ())
+
+        emptied.reset_markers()
+        self.assertEqual(emptied.marker_counts(), {"extracts": 6, "transits": 2})
+        self.assertEqual(len(emptied.markers_for_floor("outdoor")), 8)
+        self.assertEqual(emptied.marker_position("铁路撤离点"),
+                         (91.43923865300147, 51.278184480234266))
+        restored = TarkovMapView(marker_store=store)
+        self.addCleanup(restored.close)
+        self.assertEqual(restored.marker_counts(), {"extracts": 6, "transits": 2})
+        self.assertNotIn("测试转移", [m.label for m in restored.markers_for_floor("outdoor")])
+
+        self.assertTrue(restored.remove_marker("outdoor-extract-railway"))
+        self.assertEqual(restored.marker_counts()["extracts"], 5)
+        restored.start_calibration()
+        self.assertIsNone(restored.add_marker("extracts", "校准中", 1, 1, "pmc", "outdoor"))
+        self.assertFalse(restored.update_marker("outdoor-extract-power", label="校准中"))
+        self.assertFalse(restored.remove_marker("outdoor-extract-power"))
+        restored.reset_markers()
+        self.assertEqual(restored.marker_counts()["extracts"], 5)
+        restored.cancel_calibration()
+        self.assertFalse(restored.calibration_active)
+        restored.reset_markers()
+        self.assertEqual(restored.marker_counts(), {"extracts": 6, "transits": 2})
+
+    def test_tarkov_marker_store_legacy_and_invalid_entries(self):
+        legacy_store = self.folder / "legacy-markers.json"
+        legacy_store.write_text(json.dumps({
+            "outdoor": {"铁路撤离点": [210, 110], "不存在": [1, 2]},
+        }, ensure_ascii=False), encoding="utf-8")
+        legacy = TarkovMapView(marker_store=legacy_store)
+        self.addCleanup(legacy.close)
+        self.assertEqual(legacy.marker_position("铁路撤离点"), (210.0, 110.0))
+        self.assertEqual(len(legacy.markers_for_floor("outdoor")), 8)
+        self.assertEqual(legacy.marker_counts(), {"extracts": 6, "transits": 2})
+
+        invalid_store = self.folder / "invalid-markers.json"
+        invalid_store.write_text(json.dumps({
+            "version": MARKER_STORE_VERSION,
+            "markers": {
+                "outdoor": [
+                    {"id": "keep-a", "layer": "extracts", "label": "A",
+                     "x": 10, "y": 20, "kind": "scav"},
+                    {"id": "dup-label", "layer": "extracts", "label": " A ",
+                     "x": 30, "y": 40, "kind": "pmc"},
+                    {"id": "bad-layer", "layer": "unknown", "label": "B",
+                     "x": 1, "y": 2, "kind": "pmc"},
+                    {"id": "bad-kind", "layer": "extracts", "label": "C",
+                     "x": 1, "y": 2, "kind": "transit"},
+                    {"id": "nan-x", "layer": "extracts", "label": "D",
+                     "x": "nan", "y": 2, "kind": "pmc"},
+                    {"id": "bool-x", "layer": "extracts", "label": "E",
+                     "x": True, "y": 2, "kind": "pmc"},
+                    {"id": "keep-a", "layer": "extracts", "label": "F",
+                     "x": 5, "y": 6},
+                    "not a dict",
+                    {"id": "blank", "layer": "extracts", "label": "   ",
+                     "x": 1, "y": 2, "kind": "pmc"},
+                    {"layer": "transits", "label": "G", "x": 99999, "y": -5},
+                ],
+                "1f": "bad",
+            },
+        }, ensure_ascii=False), encoding="utf-8")
+        view = TarkovMapView(marker_store=invalid_store)
+        self.addCleanup(view.close)
+        markers = view.markers_for_floor("outdoor")
+        self.assertEqual([marker.label for marker in markers], ["A", "F", "G"])
+        self.assertEqual(len({marker.id for marker in markers}), 3)
+        a, f, g = markers
+        self.assertEqual((a.id, a.kind, a.x, a.y), ("keep-a", "scav", 10.0, 20.0))
+        self.assertEqual((f.id, f.kind, f.x, f.y), ("outdoor-6", "pmc", 5.0, 6.0))
+        size = view.floor_size("outdoor")
+        self.assertIsNotNone(size)
+        self.assertEqual(g.id, "outdoor-9")
+        self.assertEqual(g.kind, "transit")
+        self.assertEqual((g.x, g.y), (size[0], 0.0))
+        self.assertEqual(view.markers_for_floor("1f"), ())
+        self.assertEqual(view.markers_for_floor("2f"), ())
+
+        missing_floor_store = self.folder / "missing-floor.json"
+        missing_floor_store.write_text(json.dumps({
+            "version": MARKER_STORE_VERSION,
+            "markers": {"1f": []},
+        }), encoding="utf-8")
+        missing_floor = TarkovMapView(marker_store=missing_floor_store)
+        self.addCleanup(missing_floor.close)
+        self.assertEqual(len(missing_floor.markers_for_floor("outdoor")), 8)
+        self.assertEqual(missing_floor.marker_counts(), {"extracts": 6, "transits": 2})
+
+        for index, content in enumerate(("{not json", "[1, 2]", '{"version": 2, "markers": []}')):
+            broken_store = self.folder / f"broken-markers-{index}.json"
+            broken_store.write_text(content, encoding="utf-8")
+            broken = TarkovMapView(marker_store=broken_store)
+            self.addCleanup(broken.close)
+            self.assertEqual(len(broken.markers_for_floor("outdoor")), 8)
+            self.assertEqual(broken.marker_counts(), {"extracts": 6, "transits": 2})
+
+    def test_tarkov_marker_ui_management(self):
+        prefs = Preferences(self.folder / "tarkov-marker-ui.json")
+        window = ReferenceWindow(self.cards, prefs)
+        self.addCleanup(window.close)
+        shell = window.tarkov_shell
+        shell.gallery.duration = 0
+        shell.gallery.panels[0].clicked.emit(0)
+        self.assertIs(shell.map_stack.currentWidget(), shell.map_detail_view)
+        view = shell.map_canvas
+        card = shell.marker_card
+        legend = shell.legend_card
+        self.assertIsNotNone(card)
+        self.assertEqual(card.title.text(), "标记管理")
+        self.assertEqual(card.tree.accessibleName(), "当前楼层标记")
+        self.assertEqual(card.tree.topLevelItemCount(), 8)
+        first = card.tree.topLevelItem(0)
+        self.assertEqual([first.text(0), first.text(1)], ["铁路撤离点", "PMC撤离点"])
+        self.assertEqual(first.data(0, Qt.ItemDataRole.UserRole), "outdoor-extract-railway")
+        self.assertEqual(first.toolTip(0), "撤离点 · PMC撤离点")
+        riverside = card.tree.topLevelItem(5)
+        self.assertEqual([riverside.text(0), riverside.text(1)],
+                         ["河畔之路（信号弹）", "Scav撤离点"])
+        self.assertFalse(card.edit_button.isEnabled())
+        self.assertFalse(card.delete_button.isEnabled())
+        self.assertTrue(card.add_button.isEnabled())
+        self.assertTrue(card.reset_button.isEnabled())
+        self.assertTrue(card.form.isHidden())
+        self.assertTrue(card.error_label.isHidden())
+        self.assertEqual([card.layer_combo.itemText(index)
+                          for index in range(card.layer_combo.count())],
+                         ["撤离点", "转移点"])
+        self.assertEqual([card.floor_combo.itemText(index)
+                          for index in range(card.floor_combo.count())],
+                         ["室外", "1F", "2F", "3F"])
+        marker_file = prefs.path.parent / "tarkov-markers.json"
+        self.assertFalse(marker_file.exists())
+
+        card.add_button.click()
+        self.assertFalse(card.form.isHidden())
+        self.assertEqual(card.label_edit.text(), "")
+        self.assertEqual(card.layer_combo.currentData(), "extracts")
+        self.assertEqual(card.kind_combo.currentData(), "pmc")
+        self.assertEqual([card.kind_combo.itemText(index)
+                          for index in range(card.kind_combo.count())],
+                         ["PMC撤离点", "Scav撤离点", "合作撤离点"])
+        self.assertEqual(card.floor_combo.currentData(), "outdoor")
+        size_outdoor = view.floor_size("outdoor")
+        self.assertIsNotNone(size_outdoor)
+        self.assertAlmostEqual(card.x_spin.value(), size_outdoor[0] / 2, places=3)
+        self.assertAlmostEqual(card.y_spin.value(), size_outdoor[1] / 2, places=3)
+
+        card.save_button.click()
+        self.assertFalse(card.error_label.isHidden())
+        self.assertEqual(card.error_label.text(), "请输入标记名称。")
+        self.assertEqual(card.tree.topLevelItemCount(), 8)
+        self.assertFalse(card.form.isHidden())
+
+        card.label_edit.setText("新增撤离点")
+        card.kind_combo.setCurrentIndex(card.kind_combo.findData("shared"))
+        card.x_spin.setValue(123.5)
+        card.y_spin.setValue(234.5)
+        card.save_button.click()
+        self.assertTrue(card.form.isHidden())
+        self.assertTrue(card.error_label.isHidden())
+        self.assertEqual(card.tree.topLevelItemCount(), 9)
+        added = view.markers_for_floor("outdoor")[-1]
+        self.assertEqual(added.label, "新增撤离点")
+        self.assertEqual(added.kind, "shared")
+        self.assertEqual((added.x, added.y), (123.5, 234.5))
+        self.assertEqual(card.selected_marker_id(), added.id)
+        last = card.tree.topLevelItem(8)
+        self.assertEqual([last.text(0), last.text(1)], ["新增撤离点", "合作撤离点"])
+        self.assertEqual(legend.rows["extracts"].text(1), "7")
+        self.assertEqual(legend.rows["transits"].text(1), "2")
+        self.assertTrue(marker_file.exists())
+
+        card.add_button.click()
+        card.label_edit.setText("铁路撤离点")
+        card.save_button.click()
+        self.assertFalse(card.error_label.isHidden())
+        self.assertTrue(card.error_label.text().startswith("保存失败"))
+        self.assertEqual(card.tree.topLevelItemCount(), 9)
+        self.assertFalse(card.form.isHidden())
+        card.cancel_button.click()
+        self.assertTrue(card.form.isHidden())
+        self.assertTrue(card.error_label.isHidden())
+
+        railway_item = card.tree.topLevelItem(0)
+        card.tree.setCurrentItem(railway_item)
+        self.assertTrue(card.edit_button.isEnabled())
+        self.assertTrue(card.delete_button.isEnabled())
+        card.edit_button.click()
+        self.assertFalse(card.form.isHidden())
+        self.assertEqual(card.label_edit.text(), "铁路撤离点")
+        self.assertEqual(card.layer_combo.currentData(), "extracts")
+        self.assertEqual(card.kind_combo.currentData(), "pmc")
+        self.assertEqual(card.floor_combo.currentData(), "outdoor")
+        self.assertAlmostEqual(card.x_spin.value(), 91.4, places=3)
+        self.assertAlmostEqual(card.y_spin.value(), 51.3, places=3)
+
+        card.layer_combo.setCurrentIndex(card.layer_combo.findData("transits"))
+        self.assertEqual(card.kind_combo.count(), 1)
+        self.assertEqual(card.kind_combo.currentData(), "transit")
+        self.assertEqual(card.kind_combo.currentText(), "转移点")
+        card.label_edit.setText("铁路撤离点（改）")
+        card.save_button.click()
+        self.assertTrue(card.form.isHidden())
+        self.assertEqual(card.tree.topLevelItemCount(), 9)
+        edited = card.tree.topLevelItem(0)
+        self.assertEqual([edited.text(0), edited.text(1)], ["铁路撤离点（改）", "转移点"])
+        self.assertEqual(card.selected_marker_id(), "outdoor-extract-railway")
+        self.assertEqual(legend.rows["extracts"].text(1), "6")
+        self.assertEqual(legend.rows["transits"].text(1), "3")
+
+        card.edit_button.click()
+        size_1f = view.floor_size("1f")
+        self.assertIsNotNone(size_1f)
+        card.floor_combo.setCurrentIndex(card.floor_combo.findData("1f"))
+        self.assertEqual(card.x_spin.maximum(), size_1f[0])
+        self.assertEqual(card.y_spin.maximum(), size_1f[1])
+        card.save_button.click()
+        self.assertTrue(card.form.isHidden())
+        self.assertEqual(view.current_floor, "1f")
+        self.assertEqual(view.floor_selector.currentData(), "1f")
+        self.assertEqual(view.marker_floor("outdoor-extract-railway"), "1f")
+        self.assertEqual(card.tree.topLevelItemCount(), 1)
+        self.assertEqual(card.tree.topLevelItem(0).text(0), "铁路撤离点（改）")
+        self.assertEqual(card.selected_marker_id(), "outdoor-extract-railway")
+        self.assertEqual(legend.rows["extracts"].text(1), "0")
+        self.assertEqual(legend.rows["transits"].text(1), "1")
+
+        card.delete_button.click()
+        self.assertEqual(card.tree.topLevelItemCount(), 0)
+        self.assertIsNone(view.marker_floor("outdoor-extract-railway"))
+        self.assertEqual(legend.rows["extracts"].text(1), "0")
+        self.assertEqual(legend.rows["transits"].text(1), "0")
+        self.assertFalse(card.edit_button.isEnabled())
+        self.assertFalse(card.delete_button.isEnabled())
+        self.assertEqual(
+            json.loads(marker_file.read_text(encoding="utf-8"))["markers"]["1f"], [])
+
+        view.set_floor("outdoor")
+        self.assertEqual(card.tree.topLevelItemCount(), 8)
+        self.assertEqual(legend.rows["extracts"].text(1), "6")
+        self.assertEqual(legend.rows["transits"].text(1), "2")
+
+        card.add_button.click()
+        self.assertFalse(card.form.isHidden())
+        shell.calibrate_button.click()
+        self.assertTrue(view.calibration_active)
+        self.assertFalse(card.isEnabled())
+        self.assertTrue(card.form.isHidden())
+        card.add_button.click()
+        self.assertTrue(card.form.isHidden())
+        shell.cancel_calibration_button.click()
+        self.assertFalse(view.calibration_active)
+        self.assertTrue(card.isEnabled())
+
+        card.reset_button.click()
+        self.assertEqual(card.tree.topLevelItemCount(), 8)
+        self.assertNotIn("新增撤离点",
+                         [card.tree.topLevelItem(index).text(0)
+                          for index in range(card.tree.topLevelItemCount())])
+        self.assertEqual(legend.rows["extracts"].text(1), "6")
+        self.assertEqual(legend.rows["transits"].text(1), "2")
+        self.assertEqual(view.marker_position("铁路撤离点"),
+                         (91.43923865300147, 51.278184480234266))
+
+        reopened = ReferenceWindow(self.cards, prefs)
+        self.addCleanup(reopened.close)
+        reopened_canvas = reopened.tarkov_shell.map_canvas
+        self.assertEqual(len(reopened_canvas.markers_for_floor("outdoor")), 8)
+        self.assertNotIn("新增撤离点",
+                         [m.label for m in reopened_canvas.markers_for_floor("outdoor")])
+        self.assertEqual(reopened.tarkov_shell.legend_card.rows["extracts"].text(1), "6")
+        self.assertEqual(reopened.tarkov_shell.legend_card.rows["transits"].text(1), "2")
+
+    # ------------------------------------------------------------------ 塔科夫雷达悬浮层
+
+    def _radar_calibration(self, **overrides):
+        data = {
+            "schema": 1,
+            "map_id": "interchange-outdoor",
+            "display_name": "立交桥 · 室外",
+            "floor": "outdoor",
+            "basemap": {
+                "key": "interchange-outdoor",
+                "file": "interchange-outdoor-preview.svg",
+                "version": "2026-12-16",
+                "logical_size": [885, 851],
+            },
+            "affine": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+            "yaw_offset_deg": 0.0,
+            "world_bounds": [-600.0, -600.0, 600.0, 600.0],
+            "map_bounds": [0.0, 0.0, 885.0, 851.0],
+            "game_version": "1.3.5.1.49322",
+            "samples": [],
+            "validation": {"points": 0},
+            "license": {"status": "pending"},
+        }
+        data.update(overrides)
+        return parse_calibration(data)
+
+    def test_screenshot_name_samples(self):
+        position_names = [
+            "2026-08-21[23-41]_-309.03, 24.75, -86.53_-0.04450, 0.24634, -0.01259, -0.96808_16.82 (0).png",
+            "2026-08-21[23-48]_-206.37, 22.81, -98.63_0.06122, -0.53731, 0.03875, 0.84027_17.63 (0).png",
+            "2026-08-22[00-06]_142.51, 22.77, 234.03_-0.00441, -0.99260, 0.05273, -0.10931_19.77 (0).png",
+            "2026-08-22[00-34]_251.80, 22.93, -435.11_0.07969, 0.09330, -0.00749, 0.99242_23.05 (0).png",
+            "2026-08-22[00-35]_238.49, 22.57, -424.64_-0.01607, -0.52942, -0.01079, 0.84814_23.14 (0).png",
+            "2026-08-22[00-35]_239.27, 22.44, -425.06_-0.01614, -0.53092, -0.01205, 0.84718_23.14 (0).png",
+            "2026-08-22[00-35]_253.30, 22.86, -433.88_0.04629, -0.32534, 0.01413, 0.94436_23.11 (0).png",
+            "2026-08-22[00-37]_83.85, 22.79, -339.93_-0.00732, -0.56522, -0.00712, 0.82488_23.40 (0).png",
+            "2026-08-22[00-39]_164.00, 19.97, -394.77_0.01556, 0.87845, -0.03326, 0.47642_23.61 (0).png",
+            "2026-08-22[20-42]_159.67, 22.34, 365.88_0.03763, 0.88605, -0.07309, 0.45624_7.91 (0).png",
+            "2026-08-22[20-42]_197.29, 23.88, 366.35_-0.00654, 0.77658, 0.01187, 0.62987_7.97 (0).png",
+            "2026-08-22[20-43]_233.74, 22.01, 357.60_0.02623, 0.88692, -0.04915, 0.45856_8.12 (0).png",
+            "2026-08-22[20-44]_263.15, 22.65, 354.98_-0.07164, -0.61799, 0.05718, -0.78082_8.24 (0).png",
+            "2026-08-22[20-45]_284.93, 22.68, 335.80_0.00376, 0.99525, -0.08971, 0.03758_8.26 (0).png",
+            "2026-12-16[14-48]_516.93, 27.89, 70.90_0.00383, 0.77416, 0.00468, -0.63297_11.68 (0).png",
+            "2026-12-16[14-49]_513.14, 27.47, 62.72_0.00980, -0.98316, 0.06300, 0.17128_11.72 (0).png",
+            "2026-12-16[14-52]_528.72, 19.84, -284.96_-0.00044, 0.99715, -0.03804, -0.06520_12.10 (0).png",
+            "2026-12-16[14-53]_459.59, 19.07, -408.35_0.01651, -0.96368, -0.06133, -0.25939_12.19 (0).png",
+            "2026-12-16[14-53]_462.57, 19.48, -406.89_0.05683, -0.83119, 0.08622, 0.54632_12.18 (0).png",
+        ]
+        self.assertEqual(len(position_names), 19)
+        parsed = parse_screenshot_name(position_names[0])
+        self.assertIsInstance(parsed, ParsedScreenshot)
+        self.assertEqual((parsed.x, parsed.y, parsed.z), (-309.03, 24.75, -86.53))
+        self.assertEqual(parsed.index, 0)
+        self.assertEqual(parsed.taken_at, datetime(2026, 8, 21, 23, 41))
+        expected_yaw = math.degrees(2.0 * math.atan2(0.24634, -0.96808)) % 360.0
+        self.assertAlmostEqual(parsed.yaw, expected_yaw, places=6)
+        for name in position_names:
+            item = parse_screenshot_name(name)
+            self.assertIsInstance(item, ParsedScreenshot, name)
+            self.assertTrue(0.0 <= item.yaw < 360.0)
+        latest = parse_screenshot_name(position_names[-5])
+        self.assertAlmostEqual(latest.yaw, 258.5, delta=0.1)
+        self.assertEqual(latest.taken_at, datetime(2026, 12, 16, 14, 48))
+        no_position = [
+            "2026-08-21[23-24]_14.28 (0).png",
+            "2026-09-01[20-24] (0).png",
+            "2026-12-15[17-06] (0).png",
+            "2026-12-15[17-06] (1).png",
+        ]
+        for name in no_position:
+            item = parse_screenshot_name(name)
+            self.assertIsInstance(item, NoPosition, name)
+            self.assertEqual(item.name, name)
+        self.assertEqual(parse_screenshot_name(no_position[0]).taken_at, datetime(2026, 8, 21, 23, 24))
+        self.assertEqual(parse_screenshot_name(no_position[1]).taken_at, datetime(2026, 9, 1, 20, 24))
+        invalid = [
+            "not-a-screenshot.png",
+            "2026-08-21[23-24]_14.28 (0).jpg",
+            "2026-13-40[23-24]_14.28 (0).png",
+            "2026-08-21[23-24]_1, 2_1, 2, 3, 4_1.0 (0).png",
+            "2026-08-21[23-24]_1, 2, 3_0, 0, 0, 0_1.0 (0).png",
+            "2026-08-21[23-24]_abc (0).png",
+            "2026-08-21[23-24]_nan, 2, 3_1, 2, 3, 4_1.0 (0).png",
+        ]
+        for name in invalid:
+            self.assertIsInstance(parse_screenshot_name(name), InvalidName, name)
+
+    def test_calibration_validation_and_basemap(self):
+        calibration = self._radar_calibration()
+        self.assertEqual(calibration.logical_size, (885.0, 851.0))
+        self.assertEqual(calibration.floor, "outdoor")
+        point = calibration.world_to_map(100.5, 200.25)
+        self.assertAlmostEqual(point.x(), 100.5)
+        self.assertAlmostEqual(point.y(), 200.25)
+        self.assertIsNone(calibration.world_to_map(601.0, 0.0))
+        self.assertIsNone(calibration.world_to_map(0.0, -601.0))
+        self.assertIsNone(calibration.world_to_map(float("nan"), 0.0))
+        scaled = self._radar_calibration(
+            affine=[0.5, 0.25, 10.0, -0.1, 0.4, 20.0], yaw_offset_deg=15.0
+        )
+        mapped = scaled.world_to_map(100.0, 200.0)
+        self.assertAlmostEqual(mapped.x(), 0.5 * 100 + 0.25 * 200 + 10)
+        self.assertAlmostEqual(mapped.y(), -0.1 * 100 + 0.4 * 200 + 20)
+        narrow = self._radar_calibration(map_bounds=[0.0, 0.0, 50.0, 50.0])
+        self.assertIsNone(narrow.world_to_map(100.0, 100.0))
+        bad_cases = [
+            {"affine": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]},
+            {"affine": [1.0, 2.0, 3.0]},
+            {"schema": 2},
+            {"world_bounds": [600.0, -600.0, 600.0, 600.0]},
+            {"basemap": {"key": "", "file": "a.svg", "version": "v1", "logical_size": [10, 10]}},
+            {"basemap": {"key": "k", "file": "a.svg", "version": "v1", "logical_size": [0, 10]}},
+            {"yaw_offset_deg": float("inf")},
+        ]
+        for overrides in bad_cases:
+            data = {
+                "schema": 1, "map_id": "interchange-outdoor", "floor": "outdoor",
+                "basemap": {"key": "k", "file": "a.svg", "version": "v", "logical_size": [10, 10]},
+                "affine": [1, 0, 0, 0, 1, 0], "yaw_offset_deg": 0.0,
+                "world_bounds": [-1, -1, 1, 1], "map_bounds": [0, 0, 10, 10],
+            }
+            data.update(overrides)
+            with self.assertRaises(CalibrationError):
+                parse_calibration(data)
+        path = self.folder / "calibration.json"
+        path.write_text(json.dumps({"schema": 1, "map_id": "m"}), encoding="utf-8")
+        with self.assertRaises(CalibrationError):
+            load_calibration(path)
+        with self.assertRaises(CalibrationError):
+            load_calibration(self.folder / "missing.json")
+        valid_path = self.folder / "valid-calibration.json"
+        valid_data = {
+            "schema": 1, "map_id": "interchange-outdoor", "floor": "outdoor",
+            "basemap": {"key": "k", "file": "interchange-outdoor-preview.svg",
+                        "version": "v", "logical_size": [885, 851]},
+            "affine": [1, 0, 0, 0, 1, 0], "yaw_offset_deg": 0.0,
+            "world_bounds": [-600, -600, 600, 600], "map_bounds": [0, 0, 885, 851],
+        }
+        valid_path.write_text(json.dumps(valid_data), encoding="utf-8")
+        loaded = load_calibration(valid_path)
+        self.assertEqual(loaded.map_id, "interchange-outdoor")
+        bundled = resolve_basemap(loaded, None)
+        self.assertEqual(bundled, interchange_map_dir() / "interchange-outdoor-preview.svg")
+        missing_cal = self._radar_calibration(
+            basemap={"key": "k", "file": "missing.svg", "version": "v1", "logical_size": [885, 851]}
+        )
+        cache_root = self.folder / "basemap-cache"
+        self.assertIsNone(resolve_basemap(missing_cal, cache_root))
+        cache_path = basemap_cache_path(cache_root, missing_cal)
+        self.assertEqual(
+            cache_path,
+            cache_root / "tarkov" / "basemaps" / "interchange-outdoor" / "v1" / "missing.svg",
+        )
+        cache_path.parent.mkdir(parents=True)
+        cache_path.write_text("<svg xmlns='http://www.w3.org/2000/svg'/>", encoding="utf-8")
+        self.assertEqual(resolve_basemap(missing_cal, cache_root), cache_path)
+
+    def test_watcher_baseline_stability_retry_and_fake_png(self):
+        directory = self.folder / "captures"
+        directory.mkdir()
+        baseline = directory / "2026-08-21[23-24]_14.28 (0).png"
+        baseline.write_bytes(b"this is not a real png")  # 只验证不看内容
+        watcher = ScreenshotWatcher(directory, poll_ms=600000, stability_ms=200, retry_ms=600000)
+        self.addCleanup(watcher.stop)
+        seen = []
+        availability = []
+        watcher.discovered.connect(seen.append)
+        watcher.availability_changed.connect(availability.append)
+        self.assertFalse(watcher.running)
+        watcher.start()
+        watcher.start()
+        self.assertTrue(watcher.running)
+        self.assertTrue(watcher.available)
+        self.assertEqual(availability, [True])
+        watcher.scan(now=1.0)
+        self.assertEqual(seen, [])
+        new_png = directory / (
+            "2026-08-21[23-41]_-309.03, 24.75, -86.53_-0.04450, 0.24634, -0.01259, -0.96808_16.82 (0).png"
+        )
+        new_png.write_bytes(b"still not a png")
+        watcher.scan(now=2.0)
+        self.assertEqual(seen, [])
+        watcher.scan(now=2.1)
+        self.assertEqual(seen, [])
+        watcher.scan(now=2.25)
+        self.assertEqual([item.name for item in seen], [new_png.name])
+        self.assertEqual(seen[0].path, new_png)
+        self.assertAlmostEqual(seen[0].mtime, new_png.stat().st_mtime, places=3)
+        # 写入不稳定（大小变化）时继续等待
+        unstable = directory / "2026-12-15[17-06] (0).png"
+        unstable.write_bytes(b"a")
+        watcher.scan(now=3.0)
+        unstable.write_bytes(b"ab")
+        watcher.scan(now=3.1)
+        watcher.scan(now=3.5)
+        self.assertEqual([item.name for item in seen], [new_png.name])
+        watcher.scan(now=4.0)
+        self.assertEqual([item.name for item in seen], [new_png.name, unstable.name])
+        # 目录被删除 → 不可用，恢复后重建基线
+        shutil.rmtree(directory)
+        watcher.scan(now=5.0)
+        self.assertFalse(watcher.available)
+        self.assertEqual(availability[-1], False)
+        directory.mkdir()
+        stale_file = directory / "2026-12-15[17-06] (1).png"
+        stale_file.write_bytes(b"old")
+        watcher.scan(now=6.0)
+        self.assertEqual([item.name for item in seen], [new_png.name, unstable.name])
+        watcher._retry()
+        self.assertTrue(watcher.available)
+        self.assertEqual(availability[-1], True)
+        watcher.scan(now=7.0)
+        self.assertEqual([item.name for item in seen], [new_png.name, unstable.name])
+        fresh = directory / "2026-12-16[14-48]_516.93, 27.89, 70.90_0.00383, 0.77416, 0.00468, -0.63297_11.68 (0).png"
+        fresh.write_bytes(b"fake png bytes")
+        watcher.scan(now=8.0)
+        watcher.scan(now=8.25)
+        watcher.scan(now=8.5)
+        self.assertEqual([item.name for item in seen], [new_png.name, unstable.name, fresh.name])
+        watcher.stop()
+        watcher.stop()
+        self.assertFalse(watcher.running)
+
+    def test_radar_model_states_priority_timeout_and_log(self):
+        clock = [1000.0]
+        log_path = self.folder / "logs" / "radar.log"
+        model = RadarModel(clock=lambda: clock[0], log_path=log_path, position_timeout_s=300.0)
+        model.set_map("interchange-outdoor")
+        model.set_calibration(self._radar_calibration(yaw_offset_deg=10.0))
+        self.assertEqual(model.state, RadarState.LISTENING_UNAVAILABLE)
+        model.set_radar_enabled(True)
+        self.assertEqual(model.state, RadarState.WAITING)
+        states = []
+        model.state_changed.connect(states.append)
+
+        def file(name):
+            return ScreenshotFile(path=self.folder / name, name=name, mtime=time.time())
+
+        located_name = "2026-12-16[14-48]_100.00, 27.89, 70.90_0.00000, 0.70711, 0.00000, 0.70711_11.68 (0).png"
+        model.handle_file(file(located_name))
+        self.assertEqual(model.state, RadarState.LOCATED)
+        self.assertIsNotNone(model.fix)
+        self.assertAlmostEqual(model.fix.px, 100.0)
+        self.assertAlmostEqual(model.fix.py, 70.9)
+        self.assertAlmostEqual(model.fix.yaw, (90.0 + 10.0) % 360.0, places=4)
+        self.assertEqual(model.fix.taken_at, datetime(2026, 12, 16, 14, 48))
+
+        # 格式异常不改变定位状态，只给出弱提示并去重/限流
+        invalid = "bogus-screenshot.png"
+        model.handle_file(file(invalid))
+        self.assertEqual(model.state, RadarState.LOCATED)
+        self.assertEqual(model.warning, WARNING_TEXT)
+        model.handle_file(file(invalid))
+        log_lines = log_path.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(sum("event=invalid_name" in line for line in log_lines), 1)
+        self.assertEqual(sum(f"file={invalid}" in line for line in log_lines), 1)
+        self.assertNotIn(str(self.folder), log_path.read_text(encoding="utf-8"))
+        # 无位置形态（主菜单）
+        model.handle_file(file("2026-12-15[17-06] (0).png"))
+        self.assertEqual(model.state, RadarState.NO_POSITION)
+        self.assertIsNone(model.fix)
+        self.assertEqual(model.warning, "")
+        # 越界/疑似错图优先级高于过期
+        model.handle_file(file(
+            "2026-12-16[14-49]_900.00, 27.47, 62.72_0.00980, -0.98316, 0.06300, 0.17128_11.72 (0).png"
+        ))
+        self.assertEqual(model.state, RadarState.OUT_OF_BOUNDS)
+        self.assertIsNone(model.fix)
+        # 再次定位后超时 → 过期（保留朝向，fix.stale=True）
+        model.handle_file(file(located_name))
+        self.assertEqual(model.state, RadarState.LOCATED)
+        clock[0] += 301.0
+        model.refresh()
+        self.assertEqual(model.state, RadarState.STALE)
+        self.assertTrue(model.fix.stale)
+        self.assertAlmostEqual(model.fix.yaw, 100.0, places=4)
+        # 新有效位置恢复已定位
+        clock[0] += 1.0
+        newer = "2026-12-16[14-53]_200.00, 19.48, 100.00_0.00000, 0.70711, 0.00000, 0.70711_12.18 (0).png"
+        model.handle_file(file(newer))
+        self.assertEqual(model.state, RadarState.LOCATED)
+        self.assertFalse(model.fix.stale)
+        self.assertAlmostEqual(model.fix.px, 200.0)
+        # 监听不可用优先于其它状态
+        model.set_directory_available(False)
+        self.assertEqual(model.state, RadarState.LISTENING_UNAVAILABLE)
+        model.set_directory_available(True)
+        self.assertEqual(model.state, RadarState.WAITING)
+        # 雷达关闭后忽略新文件
+        model.set_radar_enabled(False)
+        model.handle_file(file(located_name))
+        self.assertEqual(model.state, RadarState.LISTENING_UNAVAILABLE)
+        model.set_radar_enabled(True)
+        model.set_position_timeout(30)
+        model.handle_file(file(located_name))
+        clock[0] += 31.0
+        model.refresh()
+        self.assertEqual(model.state, RadarState.STALE)
+        # 切换地图清空标定与位置
+        model.set_map("other-map")
+        self.assertIsNone(model.calibration)
+        self.assertEqual(model.state, RadarState.WAITING)
+        self.assertIn(RadarState.STALE, states)
+
+    def test_foreground_guard_and_hotkey_accept(self):
+        guard = ForegroundGuard(process_names=frozenset({"EscapeFromTarkov.exe"}))
+        self.assertTrue(guard.allows(lambda: "escapefromtarkov.exe"))
+        self.assertTrue(guard.allows(lambda: "EscapeFromTarkov.exe"))
+        self.assertFalse(guard.allows(lambda: "chrome.exe"))
+        self.assertFalse(guard.allows(lambda: None))
+        self.assertFalse(guard.allows(lambda: ""))
+
+        def broken():
+            raise RuntimeError("probe failed")
+
+        self.assertFalse(guard.allows(broken))
+        self.assertTrue(guard.allows(current_process_name))
+        self.assertFalse(
+            ForegroundGuard(frozenset({"escapefromtarkov.exe"}), allow_self=False).allows(
+                current_process_name
+            )
+        )
+        calls = []
+        receiver = HotkeyReceiver(lambda: calls.append(True))
+        receiver.accept = lambda: False
+        receiver._fire()
+        self.assertEqual(calls, [])
+        receiver.accept = lambda: True
+        receiver._fire()
+        self.assertEqual(calls, [True])
+        receiver.accept = broken
+        with self.assertLogs("raven.hotkey", level="ERROR"):
+            receiver._fire()
+        self.assertEqual(calls, [True])
+
+    def test_unregister_cancels_queued_shortcut(self):
+        callback = Mock()
+        receiver = HotkeyReceiver(callback)
+        receiver.pending.start()
+        self.assertTrue(receiver.pending.isActive())
+        receiver.unregister()
+        QApplication.processEvents()
+        callback.assert_not_called()
+
+    def test_radar_overlay_flags_edit_badges_and_basemap(self):
+        prefs = Preferences(self.folder / "radar-prefs.json")
+        overlay = RadarOverlay(prefs, self.folder / "radar-cache")
+        self.addCleanup(overlay.close)
+        self.assertEqual(overlay.windowTitle(), "RAVEN 塔科夫小地图")
+        self.assertEqual(overlay.windowFlags() & LOCKED_FLAGS, LOCKED_FLAGS)
+        self.assertTrue(overlay.testAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating))
+        self.assertFalse(overlay.editing)
+        clock = [1000.0]
+        model = RadarModel(clock=lambda: clock[0])
+        model.set_map("interchange-outdoor")
+        model.set_calibration(self._radar_calibration())
+        overlay.set_model(model)
+        self.assertEqual(overlay.badge_text(), BADGE_TEXTS[RadarState.LISTENING_UNAVAILABLE])
+        model.set_radar_enabled(True)
+        self.assertEqual(overlay.badge_text(), "等待位置：进入对局后按游戏截图键")
+
+        def deliver(name):
+            model.handle_file(ScreenshotFile(path=self.folder / name, name=name, mtime=time.time()))
+
+        located = "2026-12-16[14-48]_442.50, 27.89, 425.50_0.00000, 0.70711, 0.00000, 0.70711_11.68 (0).png"
+        deliver(located)
+        self.assertEqual(model.state, RadarState.LOCATED)
+        self.assertEqual(overlay.badge_text(), "位置时间 14:48")
+        deliver("2026-12-15[17-06] (0).png")
+        self.assertEqual(overlay.badge_text(), "当前不在对局内")
+        deliver("2026-12-16[14-49]_900.00, 27.47, 62.72_0.00980, -0.98316, 0.06300, 0.17128_11.72 (0).png")
+        self.assertEqual(overlay.badge_text(), "位置不在此地图范围，请检查所选地图或标定")
+        deliver(located)
+        clock[0] += 301.0
+        model.refresh()
+        self.assertEqual(overlay.badge_text(), "位置已过期（超过 5 分钟）")
+        deliver(located)
+        self.assertEqual(overlay.badge_text(), "位置时间 14:48")
+        deliver("bogus.png")
+        self.assertEqual(overlay.badge_text(), "位置时间 14:48")
+        self.assertEqual(overlay._warning, WARNING_TEXT)
+        self.assertEqual(format_minutes(300), "5")
+        self.assertEqual(format_minutes(90), "1.5")
+        self.assertEqual(format_minutes(10), "1")
+
+        # 编辑态：去掉穿透/不接收焦点标志、显示控制条与手柄；锁定后恢复
+        overlay.setGeometry(40, 50, 360, 360)
+        overlay.show()
+        overlay.edit()
+        self.assertTrue(overlay.editing)
+        flags = overlay.windowFlags()
+        self.assertFalse(flags & Qt.WindowType.WindowTransparentForInput)
+        self.assertFalse(flags & Qt.WindowType.WindowDoesNotAcceptFocus)
+        self.assertTrue(flags & Qt.WindowType.WindowStaysOnTopHint)
+        self.assertTrue(overlay.controls.isVisible())
+        self.assertTrue(overlay.grip.isVisible())
+        overlay.resize(300, 320)
+        overlay.lock()
+        self.assertFalse(overlay.editing)
+        self.assertTrue(overlay.isVisible())
+        self.assertEqual(overlay.windowFlags() & LOCKED_FLAGS, LOCKED_FLAGS)
+        self.assertFalse(overlay.controls.isVisible())
+        stored = prefs.tarkov_overlay()
+        self.assertEqual(stored["geometry"], [40, 50, 300, 320])
+        self.assertTrue(stored["locked"])
+        # 显示/隐藏切换不清除监听（监听由模型控制）
+        self.assertFalse(overlay.toggle_visibility())
+        self.assertFalse(overlay.isVisible())
+        self.assertTrue(overlay.toggle_visibility())
+        self.assertTrue(overlay.isVisible())
+        overlay.hide_radar()
+        self.assertFalse(overlay.isVisible())
+        overlay.show()
+
+        # 无标定时仍显示默认底图与标记，仅不绘制玩家
+        model_no_cal = RadarModel()
+        model_no_cal.set_map("interchange-outdoor")
+        model_no_cal.set_radar_enabled(True)
+        no_cal_overlay = RadarOverlay(prefs, self.folder / "radar-cache")
+        self.addCleanup(no_cal_overlay.close)
+        no_cal_overlay.set_marker_source(
+            lambda: [MapMarker("extracts", "测试点", 442.5, 425.5, "pmc", "m1")]
+        )
+        no_cal_overlay.set_model(model_no_cal)
+        self.assertFalse(no_cal_overlay.basemap_missing)
+        self.assertEqual(no_cal_overlay._view_size(), (885.0, 851.0))
+        no_cal_overlay.resize(360, 360)
+        no_cal_overlay.show()
+        grabbed = no_cal_overlay.grab().toImage()
+        self.assertEqual(grabbed.deviceIndependentSize().width(), 360)
+        pixel_ratio = grabbed.devicePixelRatio()
+
+        def color_at(x, y):
+            return grabbed.pixelColor(round(x * pixel_ratio), round(y * pixel_ratio)).name()
+
+        self.assertEqual(color_at(176, 180), "#4fd8c6")
+        self.assertEqual(color_at(180, 180), "#0b1116")
+        self.assertEqual(color_at(10, 300), "#0e1215")
+
+        # 底图缺失 → 卡片 + 重试按钮；缓存出现后重试恢复
+        missing = self._radar_calibration(
+            basemap={"key": "k", "file": "missing.svg", "version": "v1", "logical_size": [885, 851]}
+        )
+        cache_root = self.folder / "missing-cache"
+        missing_prefs = Preferences(self.folder / "missing-prefs.json")
+        missing_overlay = RadarOverlay(missing_prefs, cache_root)
+        self.addCleanup(missing_overlay.close)
+        missing_model = RadarModel()
+        missing_model.set_map("interchange-outdoor")
+        missing_model.set_calibration(missing)
+        missing_model.set_radar_enabled(True)
+        missing_overlay.set_model(missing_model)
+        self.assertTrue(missing_overlay.basemap_missing)
+        self.assertEqual(MISSING_BASEMAP_TEXT, "底图未缓存：请联网下载或检查缓存目录")
+        missing_overlay.show()
+        missing_overlay.edit()
+        self.assertTrue(missing_overlay.retry_button.isVisible())
+        cache_path = basemap_cache_path(cache_root, missing)
+        cache_path.parent.mkdir(parents=True)
+        cache_path.write_text(
+            (interchange_map_dir() / "interchange-outdoor-preview.svg").read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
+        missing_overlay.retry_basemap()
+        self.assertFalse(missing_overlay.basemap_missing)
+        self.assertFalse(missing_overlay.retry_button.isVisible())
+        self.assertIsNotNone(missing_overlay._basemap_pixmap)
+
+    def test_radar_overlay_edit_removes_native_click_through_after_lock(self):
+        if QApplication.platformName() != "windows":
+            self.skipTest("需要 Windows 原生 Qt 平台")
+
+        overlay = RadarOverlay()
+        self.addCleanup(overlay.close)
+        get_window_style = ctypes.WinDLL("user32").GetWindowLongW
+        get_window_style.argtypes = (wintypes.HWND, ctypes.c_int)
+        ex_style_index = -20
+        click_through_and_no_activate = 0x00000020 | 0x08000000
+
+        overlay.show()
+        overlay.edit()
+        overlay.lock()
+        locked_style = get_window_style(int(overlay.winId()), ex_style_index)
+        self.assertEqual(locked_style & click_through_and_no_activate, click_through_and_no_activate)
+        overlay.edit()
+        edit_style = get_window_style(int(overlay.winId()), ex_style_index)
+        self.assertEqual(edit_style & click_through_and_no_activate, 0)
+
+    def test_radar_overlay_compact_edit_menu_keeps_close_available(self):
+        overlay = RadarOverlay()
+        self.addCleanup(overlay.close)
+        closed = Mock()
+        overlay.close_requested.connect(closed)
+        overlay.resize(120, 180)
+        overlay.edit()
+        self.assertTrue(overlay.actions_button.isVisible())
+        self.assertFalse(overlay.close_button.isVisible())
+        actions = {action.text(): action for action in overlay.actions_button.menu().actions()}
+        actions["关闭小地图"].trigger()
+        closed.assert_called_once_with()
+        overlay.set_mode("overview")
+        self.assertFalse(actions["回到玩家"].isEnabled())
+        overlay.resize(360, 360)
+        self.assertFalse(overlay.actions_button.isVisible())
+        self.assertTrue(overlay.close_button.isVisible())
+
+    def test_radar_overlay_follow_pan_zoom_and_geometry(self):
+        prefs = Preferences(self.folder / "gesture-prefs.json")
+        overlay = RadarOverlay(prefs, self.folder / "gesture-cache")
+        self.addCleanup(overlay.close)
+        model = RadarModel()
+        model.set_map("interchange-outdoor")
+        model.set_calibration(self._radar_calibration())
+        model.set_radar_enabled(True)
+        overlay.set_model(model)
+        overlay.setGeometry(30, 30, 360, 360)
+        overlay.show()
+        self.assertAlmostEqual(overlay.zoom, 2.5)
+        self.assertEqual(overlay.zoom_label.text(), "250%")
+        # 无位置时回退整图居中
+        waiting_view = overlay._current_view()
+        self.assertAlmostEqual(waiting_view.scale, 360.0 / 885.0, places=5)
+        self.assertAlmostEqual(waiting_view.center.x(), 442.5, places=2)
+        self.assertAlmostEqual(waiting_view.center.y(), 425.5, places=2)
+        located = "2026-12-16[14-48]_442.50, 27.89, 425.50_0.00000, 0.70711, 0.00000, 0.70711_11.68 (0).png"
+        model.handle_file(ScreenshotFile(path=self.folder / located, name=located, mtime=time.time()))
+        overlay.edit()
+        self.assertTrue(overlay.follow)
+        view = overlay._current_view()
+        self.assertAlmostEqual(view.center.x(), 442.5, places=2)
+        self.assertAlmostEqual(view.center.y(), 425.5, places=2)
+        self.assertAlmostEqual(view.scale, waiting_view.scale * 2.5, places=4)
+        # 窗口改大小保持地图比例（只改可见范围）
+        overlay.resize(480, 480)
+        resized = overlay._current_view()
+        self.assertAlmostEqual(resized.scale, view.scale, places=5)
+        self.assertAlmostEqual(resized.center.x(), 442.5, places=2)
+        self.assertGreater(480.0 / resized.scale, 360.0 / view.scale)
+        overlay._apply_zoom(2.0, QPointF(10, 10))
+        self.assertAlmostEqual(overlay.zoom, 5.0, places=4)
+        self.assertEqual(overlay.zoom_label.text(), "500%")
+        self.assertTrue(overlay.follow)
+        zoomed = overlay._current_view()
+        self.assertAlmostEqual(zoomed.center.x(), 442.5, places=2)
+        self.assertAlmostEqual(zoomed.scale, view.scale * 2.0, places=3)
+
+        def mouse(kind, pos, button, buttons):
+            global_pos = QPointF(overlay.mapToGlobal(pos.toPoint()))
+            return QMouseEvent(kind, pos, global_pos, button, buttons, Qt.KeyboardModifier.NoModifier)
+
+        overlay.mousePressEvent(mouse(QEvent.Type.MouseButtonPress, QPointF(100, 100),
+                                      Qt.MouseButton.RightButton, Qt.MouseButton.RightButton))
+        self.assertFalse(overlay.follow)
+        before = overlay._current_view()
+        overlay.mouseMoveEvent(mouse(QEvent.Type.MouseMove, QPointF(130, 110),
+                                     Qt.MouseButton.NoButton, Qt.MouseButton.RightButton))
+        after = overlay._current_view()
+        self.assertAlmostEqual(after.center.x(), before.center.x() - 30.0 / before.scale, places=2)
+        self.assertAlmostEqual(after.center.y(), before.center.y() - 10.0 / before.scale, places=2)
+        overlay.mouseReleaseEvent(mouse(QEvent.Type.MouseButtonRelease, QPointF(130, 110),
+                                        Qt.MouseButton.RightButton, Qt.MouseButton.NoButton))
+        self.assertFalse(overlay.follow)
+        modes = []
+        overlay.mode_changed.connect(modes.append)
+        overlay.set_mode("overview")
+        overlay.set_mode("overview")
+        overlay.set_mode("invalid")
+        self.assertEqual(modes, ["overview"])
+        self.assertEqual(overlay.zoom_label.text(), "全图")
+        self.assertFalse(overlay.follow_button.isEnabled())
+        restored = RadarOverlay(Preferences(prefs.path), self.folder / "gesture-cache")
+        self.addCleanup(restored.close)
+        self.assertEqual(restored.mode, "overview")
+
+        overlay.resize(480, 240)
+        overview = overlay._current_view()
+        self.assertAlmostEqual(overview.scale, 240.0 / 851.0)
+        self.assertEqual(overview.center, QPointF(442.5, 425.5))
+        self.assertAlmostEqual(overview.to_screen(0, 0).y(), 0)
+        self.assertAlmostEqual(overview.to_screen(885, 851).y(), 240)
+        overlay._apply_zoom(2.0, QPointF(10, 10))
+        overlay.mousePressEvent(mouse(QEvent.Type.MouseButtonPress, QPointF(100, 100),
+                                      Qt.MouseButton.RightButton, Qt.MouseButton.RightButton))
+        self.assertFalse(overlay._panning)
+        self.assertFalse(overlay.follow)
+        self.assertEqual(overlay.zoom, 5.0)
+        self.assertEqual(overlay._free_center, after.center)
+
+        moved = located.replace("14-48", "14-49").replace("442.50", "320.00")
+        model.handle_file(ScreenshotFile(path=self.folder / moved, name=moved, mtime=time.time()))
+        self.assertEqual(overlay._current_view(), overview)
+        self.assertEqual(model.fix.px, 320.0)
+        overlay.set_mode("local")
+        self.assertEqual(modes, ["overview", "local"])
+        self.assertTrue(overlay.follow)
+        self.assertEqual(overlay.zoom, 5.0)
+        self.assertEqual(overlay._current_view().center, QPointF(320, 425.5))
+
+        overlay.mousePressEvent(mouse(QEvent.Type.MouseButtonPress, QPointF(100, 100),
+                                      Qt.MouseButton.RightButton, Qt.MouseButton.RightButton))
+        overlay.mouseReleaseEvent(mouse(QEvent.Type.MouseButtonRelease, QPointF(100, 100),
+                                        Qt.MouseButton.RightButton, Qt.MouseButton.NoButton))
+        self.assertFalse(overlay.follow)
+        overlay.mouseDoubleClickEvent(mouse(QEvent.Type.MouseButtonDblClick, QPointF(80, 80),
+                                            Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton))
+        self.assertTrue(overlay.follow)
+        self.assertAlmostEqual(overlay._current_view().center.x(), 320.0, places=2)
+        overlay.set_mode("overview")
+        overlay.reset_layout()
+        self.assertEqual(overlay.mode, "local")
+        self.assertEqual(Preferences(prefs.path).tarkov_overlay()["mode"], "local")
+        self.assertTrue(overlay.follow)
+        self.assertAlmostEqual(overlay.zoom, 2.5)
+        self.assertEqual(overlay.zoom_label.text(), "250%")
+        screen = overlay.screen() or self.app.primaryScreen()
+        expected = default_radar_geometry(screen)
+        self.assertEqual(overlay.geometry(), expected)
+        stored = prefs.tarkov_overlay()
+        self.assertEqual(stored["geometry"], [expected.x(), expected.y(), expected.width(), expected.height()])
+        self.assertTrue(stored["follow"])
+        self.assertAlmostEqual(stored["zoom"], 2.5)
+        self.assertEqual(overlay._current_view().scale, 360.0 / 885.0 * 2.5)
+        # 缩放上下限
+        overlay._apply_zoom(1000.0, QPointF(180, 180))
+        self.assertAlmostEqual(overlay.zoom, 10.0)
+        overlay._apply_zoom(0.0001, QPointF(180, 180))
+        self.assertAlmostEqual(overlay.zoom, 0.5)
+        # 几何记忆与回退
+        screens = self.app.screens()
+        primary = screens[0]
+        available = primary.availableGeometry()
+        fallback = resolve_remembered_geometry([99999, 99999, 360, 360], screens)
+        self.assertEqual(fallback, default_radar_geometry(primary))
+        remembered = resolve_remembered_geometry(
+            [available.x() + 40, available.y() + 30, 360, 360], screens
+        )
+        self.assertEqual(remembered.x(), available.x() + 40)
+        self.assertEqual(remembered.width(), 360)
+        oversized = resolve_remembered_geometry(
+            [available.x(), available.y(), 100000, 100000], screens
+        )
+        self.assertLessEqual(oversized.width(), max(120, int(available.width() * 0.8)))
+
+    def test_radar_shortcut_settings_and_screenshot_directory_sync(self):
+        path = self.folder / "radar-preferences.json"
+        prefs = Preferences(path)
+        window = ReferenceWindow(self.cards, prefs)
+        self.addCleanup(window.close)
+        page = window.settings
+        shell = window.tarkov_shell
+
+        self.assertEqual(set(page.shortcut_editors), {"hotkey", "overlay_hotkey"})
+        self.assertEqual(set(shell.shortcut_editors), set(TARKOV_SHORTCUTS))
+        for key, default in TARKOV_SHORTCUTS.items():
+            self.assertEqual(shell.shortcut_editors[key].keySequence(), QKeySequence(default))
+
+        key = "radar_mode_hotkey"
+        requested = []
+        shell.shortcut_requested.connect(lambda key, label: requested.append((key, label)))
+        shell.shortcut_editors[key].setKeySequence(QKeySequence(TARKOV_SHORTCUTS["radar_toggle_hotkey"]))
+        shell._apply_shortcut(key)
+        self.assertIn("重复", shell.shortcut_feedback[key].text())
+        self.assertEqual(requested, [])
+
+        self.assertTrue(prefs.set_option("hotkey", "M"))
+        shell.shortcut_editors[key].setKeySequence(QKeySequence("M"))
+        shell._apply_shortcut(key)
+        self.assertEqual(requested, [(key, "M")])
+        self.assertTrue(prefs.set_module_option("tarkov", *requested[-1]))
+        self.assertEqual(Preferences(path).module_option("tarkov", key), "M")
+        shell._reset_shortcut(key)
+        self.assertEqual(requested[-1], (key, TARKOV_SHORTCUTS[key]))
+
+        folder = str(self.folder / "captures")
+        page.save_screenshot_dir(folder)
+        self.assertEqual(shell.screenshot_dir_edit.text(), folder)
+        self.assertEqual(Preferences(path).module_option("tarkov", "screenshot_dir"), folder)
+        shell._reset_screenshot_dir()
+        self.assertEqual(prefs.module_option("tarkov", "screenshot_dir"), "")
+        self.assertIn(str(default_screenshot_directory()), page.screenshot_dir_label.text())
+
+    def test_legacy_shortcuts_migrate_to_tarkov_module(self):
+        path = self.folder / "legacy-shortcuts.json"
+        path.write_text(json.dumps({"options": {
+            "overlay_hotkey": "M",
+            "radar_mode_hotkey": "Ctrl+Shift+K",
+            "radar_edit_hotkey": "invalid shortcut",
+        }}), encoding="utf-8")
+        prefs = Preferences(path)
+        self.assertEqual(prefs.options["overlay_hotkey"], "M")
+        self.assertEqual(prefs.module_option("tarkov", "overlay_hotkey"), "M")
+        self.assertEqual(prefs.module_option("tarkov", "radar_mode_hotkey"), "Ctrl+Shift+K")
+        self.assertEqual(prefs.module_option("tarkov", "radar_edit_hotkey"), TARKOV_SHORTCUTS["radar_edit_hotkey"])
+        self.assertTrue(prefs.save())
+        stored = json.loads(path.read_text(encoding="utf-8"))
+        self.assertNotIn("radar_mode_hotkey", stored["options"])
+        self.assertEqual(stored["modules"]["tarkov"]["radar_mode_hotkey"], "Ctrl+Shift+K")
+
+    def test_tarkov_settings_and_overlay_storage(self):
+        prefs = Preferences(self.folder / "tarkov-settings.json")
+        window = ReferenceWindow(self.cards, prefs)
+        self.addCleanup(window.close)
+        shell = window.tarkov_shell
+        self.assertIsNotNone(shell.timeout_spin)
+        shell.timeout_spin.setValue(450)
+        self.assertEqual(prefs.module_option("tarkov", "position_timeout_s"), 450)
+        shell.overlay_markers_check.click()
+        self.assertFalse(prefs.tarkov_overlay()["show_markers"])
+        target_dir = self.folder / "my-captures"
+        shell.screenshot_dir_edit.setText(str(target_dir))
+        shell._save_screenshot_dir()
+        self.assertEqual(prefs.module_option("tarkov", "screenshot_dir"), str(target_dir))
+        self.assertIn(str(target_dir), shell.screenshot_dir_feedback.text())
+        shell._reset_screenshot_dir()
+        self.assertEqual(prefs.module_option("tarkov", "screenshot_dir"), "")
+        key = "overlay_hotkey"
+        editor = shell.shortcut_editors[key]
+        self.assertEqual(editor.keySequence().toString(), OVERLAY_HOTKEY_LABEL)
+        editor.setKeySequence(QKeySequence())
+        shell._apply_shortcut(key)
+        self.assertIn("无效", shell.shortcut_feedback[key].text())
+
+        self.assertTrue(prefs.set_option(key, "Ctrl+Shift+L"))
+        self.assertTrue(prefs.set_module_option("tarkov", key, "Ctrl+Shift+J"))
+        self.assertEqual(window.settings.shortcut_editors[key].keySequence().toString(), "Ctrl+Shift+L")
+        self.assertEqual(editor.keySequence().toString(), "Ctrl+Shift+J")
+        restored = Preferences(prefs.path)
+        self.assertEqual(restored.module_option("tarkov", "position_timeout_s"), 450)
+        self.assertFalse(restored.tarkov_overlay()["show_markers"])
+        self.assertEqual(restored.options[key], "Ctrl+Shift+L")
+        self.assertEqual(restored.module_option("tarkov", key), "Ctrl+Shift+J")
+        # 偏好清洗：非法字段回退默认值
+        broken = self.folder / "broken-tarkov.json"
+        broken.write_text(json.dumps({"modules": {"tarkov": {
+            "position_timeout_s": 5,
+            "screenshot_dir": 123,
+            "overlay": {"zoom": 99, "geometry": [1, 2], "show_markers": "yes",
+                        "layer_visibility": {"extracts": False, "transits": "x"}},
+        }}}), encoding="utf-8")
+        cleaned = Preferences(broken)
+        self.assertEqual(cleaned.module_option("tarkov", "position_timeout_s"), 300)
+        self.assertEqual(cleaned.module_option("tarkov", "screenshot_dir"), "")
+        self.assertEqual(cleaned.tarkov_overlay()["zoom"], 2.5)
+        self.assertEqual(cleaned.tarkov_overlay()["mode"], "local")
+        self.assertIsNone(cleaned.tarkov_overlay()["geometry"])
+        self.assertTrue(cleaned.tarkov_overlay()["show_markers"])
+        self.assertFalse(cleaned.tarkov_overlay()["layer_visibility"]["extracts"])
+        self.assertTrue(cleaned.tarkov_overlay()["layer_visibility"]["transits"])
+        self.assertEqual(default_screenshot_directory().name, "Screenshots")

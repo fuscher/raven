@@ -15,7 +15,8 @@ from . import __version__
 from .cache_files import cache_entry_exists, cache_paths, copy_cache_files
 from .cache_panel import CachePanel
 from .catalog_view import EntryBanner
-from .hotkey import HOTKEY_LABEL, OVERLAY_HOTKEY_LABEL, shortcut_codes
+from .hotkey import HUNT_SHORTCUTS, shortcut_codes, shortcut_conflicts
+from .watcher import default_screenshot_directory
 from .library import MAP_LABEL_LANGUAGES, THEMES
 from .theme import PALETTES, glyph, wordmark
 from .translation_editor import TranslationPanel
@@ -124,13 +125,33 @@ class SettingsPage(QWidget):
         hint.setObjectName("subtitle")
         hint.setWordWrap(True)
         general.addWidget(hint)
+        self.section(general, "塔科夫截图目录", "小地图监听此目录中的新截图。")
+        self.screenshot_dir_label = QLabel()
+        self.screenshot_dir_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.screenshot_dir_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.screenshot_dir_label.setWordWrap(True)
+        general.addWidget(self.screenshot_dir_label)
+        directory_actions = QHBoxLayout()
+        choose = QPushButton("选择目录…")
+        choose.clicked.connect(self.choose_screenshot_dir)
+        directory_actions.addWidget(choose)
+        reset = QPushButton("恢复自动")
+        reset.clicked.connect(lambda: self.save_screenshot_dir(""))
+        directory_actions.addWidget(reset)
+        directory_actions.addStretch()
+        general.addLayout(directory_actions)
+        self.screenshot_dir_feedback = QLabel()
+        self.screenshot_dir_feedback.setObjectName("status")
+        general.addWidget(self.screenshot_dir_feedback)
+        self.sync_screenshot_dir("tarkov", "screenshot_dir")
+        preferences.module_option_changed.connect(self.sync_screenshot_dir)
         general.addStretch()
         version = QLabel(f"RAVEN 渡鸦 · 版本 {__version__}（Beta）")
         version.setObjectName("subtitle")
         version.setAlignment(Qt.AlignmentFlag.AlignRight)
         general.addWidget(version)
 
-        keys = self.page("快捷键", "全局快捷键在渡鸦运行时生效，与其他程序的快捷键冲突时请更换组合。")
+        keys = self.page("快捷键", "快捷键在渡鸦选中猎杀对决板块时生效，与其他程序的快捷键冲突时请更换组合。")
         self.shortcut_editors = {}
         self.shortcut_feedback = {}
         self.section(keys, "速查窗")
@@ -201,6 +222,37 @@ class SettingsPage(QWidget):
         self.sync_nav_icons()
         self.fit_nav()
         preferences.option_changed.connect(self.sync_theme)
+        preferences.option_changed.connect(self.sync_shortcut)
+
+    def sync_screenshot_dir(self, module: str, key: str) -> None:
+        if (module, key) != ("tarkov", "screenshot_dir"):
+            return
+        folder = self.preferences.module_option(module, key)
+        self.screenshot_dir_label.setText(folder or f"自动 · {default_screenshot_directory()}")
+        self.screenshot_dir_feedback.clear()
+
+    def choose_screenshot_dir(self) -> None:
+        current = self.preferences.module_option("tarkov", "screenshot_dir")
+        folder = QFileDialog.getExistingDirectory(self, "选择截图目录", current or str(default_screenshot_directory()))
+        if folder:
+            self.save_screenshot_dir(folder)
+
+    def save_screenshot_dir(self, folder: str) -> None:
+        if len(folder) > 512:
+            self.screenshot_dir_feedback.setText("目录路径过长，请选择其他目录。")
+        elif not self.preferences.set_module_option("tarkov", "screenshot_dir", folder):
+            self.screenshot_dir_feedback.setText("无法保存截图目录。")
+        else:
+            self.screenshot_dir_feedback.clear()
+
+    def sync_shortcut(self, key: str) -> None:
+        editor = self.shortcut_editors.get(key)
+        if editor is None:
+            return
+        label = str(self.preferences.options[key])
+        current = editor.keySequence().toString(QKeySequence.SequenceFormat.PortableText)
+        if current != label:
+            editor.setKeySequence(QKeySequence(label))
 
     def save_theme(self, key) -> None:
         if key != self.preferences.options["theme"] and not self.preferences.set_option("theme", key):
@@ -332,7 +384,7 @@ class SettingsPage(QWidget):
         layout.addWidget(feedback)
 
     def reset(self, key: str = "hotkey") -> None:
-        default = OVERLAY_HOTKEY_LABEL if key == "overlay_hotkey" else HOTKEY_LABEL
+        default = HUNT_SHORTCUTS[key]
         self.shortcut_editors[key].setKeySequence(QKeySequence(default))
         self.apply(key)
 
@@ -343,8 +395,7 @@ class SettingsPage(QWidget):
         except ValueError:
             self.shortcut_feedback[key].setText("组合无效，请按说明重新录入。")
             return
-        other = "hotkey" if key == "overlay_hotkey" else "overlay_hotkey"
-        if codes == shortcut_codes(self.preferences.options[other]):
+        if shortcut_conflicts(self.preferences.options, key, codes, HUNT_SHORTCUTS):
             self.shortcut_feedback[key].setText("与渡鸦的另一个快捷键重复，请换一个组合。")
             return
         signal = self.overlay_shortcut_requested if key == "overlay_hotkey" else self.shortcut_requested

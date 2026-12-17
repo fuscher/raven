@@ -1,4 +1,6 @@
 import json
+import math
+import uuid
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -33,6 +35,7 @@ class MapMarker:
     x: float
     y: float
     kind: str = ""
+    id: str = ""
 
 
 MARKER_LAYERS = (
@@ -47,15 +50,42 @@ MARKER_COLORS = {
     "transit": "#e0786b",
 }
 
+MARKER_KIND_LABELS = {
+    "pmc": "PMC撤离点",
+    "scav": "Scav撤离点",
+    "shared": "合作撤离点",
+    "transit": "转移点",
+}
+
+KINDS_BY_LAYER = {
+    "extracts": ("pmc", "scav", "shared"),
+    "transits": ("transit",),
+}
+
+DEFAULT_KIND_BY_LAYER = {
+    "extracts": "pmc",
+    "transits": "transit",
+}
+
+MARKER_STORE_VERSION = 2
+
 INITIAL_MARKERS = (
-    MapMarker("extracts", "铁路撤离点", 91.43923865300147, 51.278184480234266, "pmc"),
-    MapMarker("extracts", "发电站撤离点", 802.4275256222548, 100.14494875549046, "pmc"),
-    MapMarker("extracts", "安全屋撤离点", 560, 220, "pmc"),
-    MapMarker("extracts", "Scav营地（合作撤离点）", 520, 340, "shared"),
-    MapMarker("extracts", "Emercom检查站", 795.9560761347, 693.7862371888726, "shared"),
-    MapMarker("extracts", "河畔之路（信号弹）", 45.63689604685211, 510.87554904831626, "scav"),
-    MapMarker("transits", "前往海关", 300, 35, "transit"),
-    MapMarker("transits", "前往储备站", 280, 820, "transit"),
+    MapMarker("extracts", "铁路撤离点", 91.43923865300147, 51.278184480234266, "pmc",
+              "outdoor-extract-railway"),
+    MapMarker("extracts", "发电站撤离点", 802.4275256222548, 100.14494875549046, "pmc",
+              "outdoor-extract-power"),
+    MapMarker("extracts", "安全屋撤离点", 560, 220, "pmc",
+              "outdoor-extract-safehouse"),
+    MapMarker("extracts", "Scav营地（合作撤离点）", 520, 340, "shared",
+              "outdoor-extract-scav-camp"),
+    MapMarker("extracts", "Emercom检查站", 795.9560761347, 693.7862371888726, "shared",
+              "outdoor-extract-emercom"),
+    MapMarker("extracts", "河畔之路（信号弹）", 45.63689604685211, 510.87554904831626, "scav",
+              "outdoor-extract-riverside"),
+    MapMarker("transits", "前往海关", 300, 35, "transit",
+              "outdoor-transit-customs"),
+    MapMarker("transits", "前往储备站", 280, 820, "transit",
+              "outdoor-transit-reserve"),
 )
 
 MARKERS_BY_FLOOR = {
@@ -68,6 +98,22 @@ MARKERS_BY_FLOOR = {
 
 def marker_count(layer: str) -> int:
     return sum(1 for marker in INITIAL_MARKERS if marker.layer == layer)
+
+
+def layer_label(layer: str) -> str:
+    for key, label, _ in MARKER_LAYERS:
+        if key == layer:
+            return label
+    return layer
+
+
+def kind_label(kind: str) -> str:
+    return MARKER_KIND_LABELS.get(kind, kind or "未分类")
+
+
+def _is_number(value) -> bool:
+    return (not isinstance(value, bool) and isinstance(value, (int, float))
+            and math.isfinite(value))
 
 
 def interchange_map_dir() -> Path:
@@ -96,6 +142,7 @@ class TarkovMapView(QWidget):
     zoom_changed = Signal(float)
     layer_visibility_changed = Signal(str, bool)
     calibration_changed = Signal(bool)
+    markers_changed = Signal()
 
     MAX_ZOOM = 5.0
     VIEW_PADDING = 12.0
@@ -140,7 +187,7 @@ class TarkovMapView(QWidget):
         self.floor_selector.setFixedSize(112, 30)
         self.floor_selector.move(14, 14)
         self.floor_selector.currentIndexChanged.connect(self._on_selector_changed)
-        self._load_marker_positions()
+        self._load_markers()
 
     @property
     def zoom(self) -> float:
@@ -178,6 +225,172 @@ class TarkovMapView(QWidget):
                 return marker.x, marker.y
         return None
 
+    def markers_for_floor(self, floor_key: str | None = None) -> tuple[MapMarker, ...]:
+        key = self.current_floor if floor_key is None else floor_key
+        return tuple(self.markers_by_floor.get(key, ()))
+
+    def marker_counts(self, floor_key: str | None = None) -> dict[str, int]:
+        key = self.current_floor if floor_key is None else floor_key
+        markers = self.markers_by_floor.get(key, ())
+        return {
+            layer: sum(1 for marker in markers if marker.layer == layer)
+            for layer, _, _ in MARKER_LAYERS
+        }
+
+    def find_marker(self, marker_id: str) -> MapMarker | None:
+        for markers in self.markers_by_floor.values():
+            for marker in markers:
+                if marker.id == marker_id:
+                    return marker
+        return None
+
+    def marker_floor(self, marker_id: str) -> str | None:
+        location = self._floor_of_marker(marker_id)
+        return location[0] if location is not None else None
+
+    def floor_size(self, floor_key: str | None = None) -> tuple[float, float] | None:
+        key = self.current_floor if floor_key is None else floor_key
+        logical = self._logical_size_for_floor(key)
+        if logical is None:
+            return None
+        return logical.width(), logical.height()
+
+    def _floor_of_marker(self, marker_id: str) -> tuple[str, int] | None:
+        for floor_key, markers in self.markers_by_floor.items():
+            for index, marker in enumerate(markers):
+                if marker.id == marker_id:
+                    return floor_key, index
+        return None
+
+    def _new_marker_id(self) -> str:
+        existing = {
+            marker.id
+            for markers in self.markers_by_floor.values()
+            for marker in markers
+        }
+        while True:
+            candidate = f"marker-{uuid.uuid4().hex[:10]}"
+            if candidate not in existing:
+                return candidate
+
+    def _normalize_kind(self, layer: str, kind) -> str | None:
+        allowed = KINDS_BY_LAYER.get(layer)
+        if allowed is None:
+            return None
+        if kind is None or kind == "":
+            return DEFAULT_KIND_BY_LAYER[layer]
+        return kind if kind in allowed else None
+
+    def _clamp_to_floor(self, floor_key: str, x: float, y: float) -> tuple[float, float]:
+        logical = self._logical_size_for_floor(floor_key)
+        if logical is None:
+            return float(x), float(y)
+        return (
+            max(0.0, min(logical.width(), float(x))),
+            max(0.0, min(logical.height(), float(y))),
+        )
+
+    def add_marker(self, layer: str, label: str, x: float, y: float,
+                   kind: str = "", floor: str | None = None) -> MapMarker | None:
+        if self.calibration_active or layer not in KINDS_BY_LAYER:
+            return None
+        floor_key = self.current_floor if floor is None else floor
+        markers = self.markers_by_floor.get(floor_key)
+        if markers is None:
+            return None
+        text = str(label).strip()
+        if not text or not _is_number(x) or not _is_number(y):
+            return None
+        normalized_kind = self._normalize_kind(layer, kind)
+        if normalized_kind is None:
+            return None
+        if any(marker.label == text for marker in markers):
+            return None
+        cx, cy = self._clamp_to_floor(floor_key, x, y)
+        marker = MapMarker(
+            layer, text, cx, cy, normalized_kind, self._new_marker_id()
+        )
+        markers.append(marker)
+        self._save_markers()
+        self.update()
+        self.markers_changed.emit()
+        return marker
+
+    def update_marker(self, marker_id: str, *, label: str | None = None,
+                      layer: str | None = None, kind: str | None = None,
+                      x: float | None = None, y: float | None = None,
+                      floor: str | None = None) -> bool:
+        if self.calibration_active:
+            return False
+        location = self._floor_of_marker(marker_id)
+        if location is None:
+            return False
+        old_floor, index = location
+        marker = self.markers_by_floor[old_floor][index]
+        new_floor = old_floor if floor is None else floor
+        if new_floor not in self.markers_by_floor:
+            return False
+        new_layer = marker.layer if layer is None else layer
+        if new_layer not in KINDS_BY_LAYER:
+            return False
+        new_label = marker.label if label is None else str(label).strip()
+        if not new_label:
+            return False
+        if kind is None:
+            if marker.kind in KINDS_BY_LAYER[new_layer]:
+                new_kind = marker.kind
+            else:
+                new_kind = DEFAULT_KIND_BY_LAYER[new_layer]
+        else:
+            new_kind = self._normalize_kind(new_layer, kind)
+            if new_kind is None:
+                return False
+        target_markers = self.markers_by_floor[new_floor]
+        if any(other.id != marker_id and other.label == new_label
+               for other in target_markers):
+            return False
+        new_x = marker.x if x is None else x
+        new_y = marker.y if y is None else y
+        if not _is_number(new_x) or not _is_number(new_y):
+            return False
+        cx, cy = self._clamp_to_floor(new_floor, new_x, new_y)
+        updated = replace(
+            marker, label=new_label, layer=new_layer, kind=new_kind,
+            x=cx, y=cy,
+        )
+        if new_floor == old_floor:
+            self.markers_by_floor[old_floor][index] = updated
+        else:
+            self.markers_by_floor[old_floor].pop(index)
+            target_markers.append(updated)
+        self._save_markers()
+        self.update()
+        self.markers_changed.emit()
+        return True
+
+    def remove_marker(self, marker_id: str) -> bool:
+        if self.calibration_active:
+            return False
+        location = self._floor_of_marker(marker_id)
+        if location is None:
+            return False
+        floor_key, index = location
+        self.markers_by_floor[floor_key].pop(index)
+        self._save_markers()
+        self.update()
+        self.markers_changed.emit()
+        return True
+
+    def reset_markers(self) -> None:
+        if self.calibration_active:
+            return
+        self.markers_by_floor = {
+            key: list(value) for key, value in MARKERS_BY_FLOOR.items()
+        }
+        self._save_markers()
+        self.update()
+        self.markers_changed.emit()
+
     def move_marker(self, label: str, x: float, y: float) -> bool:
         if not self.calibration_active:
             return False
@@ -206,7 +419,7 @@ class TarkovMapView(QWidget):
         self.update()
         self.calibration_changed.emit(True)
 
-    def _load_marker_positions(self) -> None:
+    def _load_markers(self) -> None:
         if self.marker_store is None:
             return
         try:
@@ -215,6 +428,58 @@ class TarkovMapView(QWidget):
             return
         if not isinstance(data, dict):
             return
+        if data.get("version") == MARKER_STORE_VERSION or "markers" in data:
+            self._load_v2_markers(data.get("markers"))
+            return
+        self._load_legacy_marker_positions(data)
+
+    def _load_v2_markers(self, raw_markers) -> None:
+        if not isinstance(raw_markers, dict):
+            return
+        seen_ids: set[str] = set()
+        for floor_key in self.markers_by_floor:
+            if floor_key not in raw_markers:
+                continue
+            entries = raw_markers.get(floor_key)
+            if not isinstance(entries, list):
+                continue
+            markers: list[MapMarker] = []
+            seen_labels: set[str] = set()
+            for index, entry in enumerate(entries):
+                if not isinstance(entry, dict):
+                    continue
+                layer = entry.get("layer")
+                label = entry.get("label")
+                x = entry.get("x")
+                y = entry.get("y")
+                if layer not in KINDS_BY_LAYER or not isinstance(label, str):
+                    continue
+                label = label.strip()
+                if not label or label in seen_labels:
+                    continue
+                if not _is_number(x) or not _is_number(y):
+                    continue
+                kind = self._normalize_kind(layer, entry.get("kind"))
+                if kind is None:
+                    continue
+                marker_id = entry.get("id")
+                if not isinstance(marker_id, str) or not marker_id.strip() \
+                        or marker_id in seen_ids:
+                    marker_id = f"{floor_key}-{index}"
+                    suffix = 1
+                    while marker_id in seen_ids:
+                        marker_id = f"{floor_key}-{index}-{suffix}"
+                        suffix += 1
+                marker_id = marker_id.strip()
+                seen_ids.add(marker_id)
+                seen_labels.add(label)
+                cx, cy = self._clamp_to_floor(floor_key, x, y)
+                markers.append(MapMarker(
+                    layer, label, cx, cy, kind, marker_id
+                ))
+            self.markers_by_floor[floor_key] = markers
+
+    def _load_legacy_marker_positions(self, data: dict) -> None:
         for floor_key, markers in self.markers_by_floor.items():
             positions = data.get(floor_key)
             if not isinstance(positions, dict):
@@ -224,18 +489,29 @@ class TarkovMapView(QWidget):
                 if not isinstance(position, (list, tuple)) or len(position) != 2:
                     continue
                 x, y = position
-                if any(isinstance(value, bool) or not isinstance(value, (int, float))
-                       for value in (x, y)):
+                if not _is_number(x) or not _is_number(y):
                     continue
                 markers[index] = replace(marker, x=float(x), y=float(y))
 
-    def _save_marker_positions(self) -> None:
+    def _save_markers(self) -> None:
         if self.marker_store is None:
             return
         data = {
-            floor_key: {marker.label: [marker.x, marker.y] for marker in markers}
-            for floor_key, markers in self.markers_by_floor.items()
-            if markers
+            "version": MARKER_STORE_VERSION,
+            "markers": {
+                floor_key: [
+                    {
+                        "id": marker.id,
+                        "layer": marker.layer,
+                        "label": marker.label,
+                        "x": marker.x,
+                        "y": marker.y,
+                        "kind": marker.kind,
+                    }
+                    for marker in markers
+                ]
+                for floor_key, markers in self.markers_by_floor.items()
+            },
         }
         try:
             self.marker_store.parent.mkdir(parents=True, exist_ok=True)
@@ -248,7 +524,7 @@ class TarkovMapView(QWidget):
     def confirm_calibration(self) -> None:
         if not self.calibration_active:
             return
-        self._save_marker_positions()
+        self._save_markers()
         self.calibration_active = False
         self._calibration_snapshot = []
         self._dragging_marker = None
@@ -297,7 +573,10 @@ class TarkovMapView(QWidget):
             self.set_floor(key)
 
     def _logical_size(self) -> QSizeF | None:
-        renderer = self.current_renderer
+        return self._logical_size_for_floor(self.current_floor)
+
+    def _logical_size_for_floor(self, floor_key: str) -> QSizeF | None:
+        renderer = self.renderers.get(floor_key)
         if renderer is None:
             return None
         box = renderer.viewBoxF()

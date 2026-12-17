@@ -9,7 +9,7 @@ from uuid import uuid4
 from PySide6.QtCore import QByteArray, QFileDevice, QIODevice, QObject, QSaveFile, Signal
 
 from . import DATA_DIR
-from .hotkey import HOTKEY_LABEL, OVERLAY_HOTKEY_LABEL, shortcut_codes
+from .hotkey import HUNT_SHORTCUTS, TARKOV_SHORTCUTS, shortcut_codes
 
 logger = logging.getLogger(__name__)
 DEFAULT_MAP_ID = "stillwater"
@@ -138,9 +138,105 @@ class MapPin:
         return cls(pin_id, name.strip()[:48], x, y, map_id)
 
 
+TARKOV_MODULE_DEFAULTS = {
+    **TARKOV_SHORTCUTS,
+    "map_id": "interchange-outdoor",
+    "radar_enabled": False,
+    "overlay": {
+        "geometry": None,
+        "locked": True,
+        "follow": True,
+        "zoom": 2.5,
+        "mode": "local",
+        "show_markers": True,
+        "layer_visibility": {"extracts": True, "transits": True},
+    },
+    "position_timeout_s": 300,
+    "screenshot_dir": "",
+}
+
+
+def default_modules() -> dict:
+    tarkov = dict(TARKOV_MODULE_DEFAULTS)
+    tarkov["overlay"] = dict(TARKOV_MODULE_DEFAULTS["overlay"])
+    tarkov["overlay"]["layer_visibility"] = dict(TARKOV_MODULE_DEFAULTS["overlay"]["layer_visibility"])
+    return {"tarkov": tarkov}
+
+
+def _valid_geometry(value) -> list[int] | None:
+    if not isinstance(value, (list, tuple)) or len(value) != 4:
+        return None
+    if not all(type(item) is int for item in value):
+        return None
+    x, y, w, h = value
+    if w <= 0 or h <= 0:
+        return None
+    return [x, y, w, h]
+
+
+def sanitize_tarkov_module(value: object, defaults: dict) -> dict:
+    """Merge a stored tarkov module block onto defaults; invalid fields fall back."""
+    result = {
+        **{key: defaults[key] for key in TARKOV_SHORTCUTS},
+        "map_id": defaults["map_id"],
+        "radar_enabled": defaults["radar_enabled"],
+        "overlay": {
+            **defaults["overlay"],
+            "layer_visibility": dict(defaults["overlay"]["layer_visibility"]),
+        },
+        "position_timeout_s": defaults["position_timeout_s"],
+        "screenshot_dir": defaults["screenshot_dir"],
+    }
+    if not isinstance(value, dict):
+        return result
+    if isinstance(value.get("map_id"), str) and value["map_id"].strip():
+        result["map_id"] = value["map_id"].strip()
+    if isinstance(value.get("radar_enabled"), bool):
+        result["radar_enabled"] = value["radar_enabled"]
+    timeout = value.get("position_timeout_s")
+    if type(timeout) is int and 10 <= timeout <= 86_400:
+        result["position_timeout_s"] = timeout
+    directory = value.get("screenshot_dir")
+    if isinstance(directory, str) and len(directory) <= 512:
+        result["screenshot_dir"] = directory.strip()
+    for key in TARKOV_SHORTCUTS:
+        label = value.get(key)
+        if isinstance(label, str):
+            try:
+                shortcut_codes(label)
+            except ValueError:
+                continue
+            result[key] = label
+    overlay = value.get("overlay")
+    if isinstance(overlay, dict):
+        geometry = overlay.get("geometry")
+        if geometry is None:
+            result["overlay"]["geometry"] = None
+        else:
+            valid = _valid_geometry(geometry)
+            if valid is not None:
+                result["overlay"]["geometry"] = valid
+        for key in ("locked", "follow", "show_markers"):
+            if isinstance(overlay.get(key), bool):
+                result["overlay"][key] = overlay[key]
+        mode = overlay.get("mode")
+        if mode in ("local", "overview"):
+            result["overlay"]["mode"] = mode
+        zoom = overlay.get("zoom")
+        if type(zoom) in (int, float) and isfinite(zoom) and 0.5 <= zoom <= 10.0:
+            result["overlay"]["zoom"] = float(zoom)
+        layers = overlay.get("layer_visibility")
+        if isinstance(layers, dict):
+            for key, visible in layers.items():
+                if isinstance(key, str) and isinstance(visible, bool):
+                    result["overlay"]["layer_visibility"][key] = visible
+    return result
+
+
 class Preferences(QObject):
     translation_changed = Signal(str)
     option_changed = Signal(str)
+    module_option_changed = Signal(str, str)
     favorites_changed = Signal()
     pins_changed = Signal()
     save_failed = Signal(str)
@@ -149,8 +245,10 @@ class Preferences(QObject):
         super().__init__()
         self.path = path
         self.options = dict(theme="copper", topmost=True, show_on_start=False,
-                            auto_cache=True, hotkey=HOTKEY_LABEL, overlay_hotkey=OVERLAY_HOTKEY_LABEL, map_id=DEFAULT_MAP_ID,
-                            cache_dir="", map_layers=["Compounds"], map_label_language="zh")
+                            auto_cache=True, map_id=DEFAULT_MAP_ID,
+                            cache_dir="", map_layers=["Compounds"], map_label_language="zh",
+                            **HUNT_SHORTCUTS)
+        self.modules = default_modules()
         self.favorites: set[str] = set()
         self.windows: dict[str, str] = {}
         self.pins: dict[str, MapPin] = {}
@@ -174,7 +272,7 @@ class Preferences(QObject):
                         continue
                     if key == "theme" and value not in THEMES:
                         continue
-                    if key in ("hotkey", "overlay_hotkey"):
+                    if key in HUNT_SHORTCUTS:
                         try:
                             shortcut_codes(value)
                         except ValueError:
@@ -185,6 +283,11 @@ class Preferences(QObject):
                     if key == "map_id" and value == LEGACY_MAP_ID:
                         value = DEFAULT_MAP_ID
                     self.options[key] = value
+        modules = data.get("modules")
+        tarkov = modules.get("tarkov") if isinstance(modules, dict) else None
+        legacy = sanitize_tarkov_module(options, self.modules["tarkov"])
+        defaults = {**self.modules["tarkov"], **{key: legacy[key] for key in TARKOV_SHORTCUTS}}
+        self.modules["tarkov"] = sanitize_tarkov_module(tarkov, defaults)
         favorites = data.get("favorites")
         if isinstance(favorites, list):
             self.favorites.update(item for item in favorites if isinstance(item, str))
@@ -259,6 +362,33 @@ class Preferences(QObject):
         self.option_changed.emit(key)
         return True
 
+    def module_option(self, module: str, key: str):
+        return self.modules[module][key]
+
+    def set_module_option(self, module: str, key: str, value) -> bool:
+        previous = self.modules[module][key]
+        self.modules[module][key] = value
+        if not self.save():
+            self.modules[module][key] = previous
+            return False
+        self.module_option_changed.emit(module, key)
+        return True
+
+    def tarkov_overlay(self) -> dict:
+        return self.modules["tarkov"]["overlay"]
+
+    def set_tarkov_overlay(self, **changes) -> bool:
+        overlay = self.modules["tarkov"]["overlay"]
+        previous = dict(overlay)
+        overlay.update(changes)
+        if not self.save():
+            overlay.clear()
+            overlay.update(previous)
+            return False
+        for key in changes:
+            self.module_option_changed.emit("tarkov", f"overlay.{key}")
+        return True
+
     def add_pin(self, name: str, x: float, y: float, map_id: str = DEFAULT_MAP_ID, *, reveal: bool = False) -> None:
         pin = MapPin(uuid4().hex, name, x, y, map_id)
         previous = self.options["map_layers"]
@@ -309,6 +439,7 @@ class Preferences(QObject):
                 "windows": self.windows,
                 "pins": [asdict(pin) for pin in self.pins.values()],
                 "translations": self.translations,
+                "modules": self.modules,
             })
         except OSError as error:
             logger.error("Could not save %s: %s", self.path, error)

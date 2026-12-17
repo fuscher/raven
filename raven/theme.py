@@ -111,17 +111,17 @@ QLabel#artworkPreview[cached="true"] { border-style: solid; border-color: $line;
 QLabel#artworkPreview:focus { border-color: $accent; }
 
 /* ---------- buttons ---------- */
-QPushButton, QToolButton, QLineEdit, QComboBox, QPlainTextEdit, QKeySequenceEdit {
+QPushButton, QToolButton, QLineEdit, QComboBox, QDoubleSpinBox, QPlainTextEdit, QKeySequenceEdit {
     background: $field; border: 1px solid $line; border-radius: ${radius_sm}px; padding: 6px 11px; }
 QLineEdit { placeholder-text-color: $muted; }
-QPushButton:hover, QToolButton:hover, QComboBox:hover, QLineEdit:hover,
+QPushButton:hover, QToolButton:hover, QComboBox:hover, QLineEdit:hover, QDoubleSpinBox:hover,
 QPlainTextEdit:hover, QKeySequenceEdit:hover { background: $hover; border-color: $line_strong; }
 QPushButton:pressed, QToolButton:pressed { background: $sunken; }
 QPushButton:checked, QToolButton:checked { background: $accent_soft; color: $accent; border-color: $accent; }
 QPushButton:focus, QLineEdit:focus, QPlainTextEdit:focus, QToolButton:focus,
-QComboBox:focus, QKeySequenceEdit:focus { border-color: $accent; }
-QPushButton:disabled, QToolButton:disabled, QLineEdit:disabled, QComboBox:disabled {
-    color: $muted; background: $sunken; border-color: $line; }
+QComboBox:focus, QDoubleSpinBox:focus, QKeySequenceEdit:focus { border-color: $accent; }
+QPushButton:disabled, QToolButton:disabled, QLineEdit:disabled, QComboBox:disabled,
+QDoubleSpinBox:disabled { color: $muted; background: $sunken; border-color: $line; }
 
 QPushButton#toggle, QPushButton#primary { background: $accent; color: $ink;
     border: 1px solid $accent; font-weight: bold; }
@@ -179,6 +179,7 @@ QTabBar::tab:selected { color: $text; font-weight: bold; border-bottom-color: $a
 
 /* ---------- inputs & lists ---------- */
 QComboBox { min-width: 86px; }
+QDoubleSpinBox { min-width: 56px; padding: 4px 6px; }
 QComboBox QAbstractItemView { background: $panel_alt; border: 1px solid $line;
     selection-background-color: $selected; selection-color: $accent; padding: 4px; outline: 0; }
 QCheckBox { spacing: 9px; }
@@ -253,12 +254,62 @@ QFrame#tarkovLegendCard { background: $panel; border: 1px solid $line;
 QLabel#tarkovLegendTitle { font-size: 14px; font-weight: bold; }
 QTreeWidget#tarkovLegendTree { background: transparent; border: none; outline: 0; }
 QTreeWidget#tarkovLegendTree::item { padding: 4px 2px; }
+QFrame#tarkovMarkerCard { background: $panel; border: 1px solid $line;
+    border-radius: ${radius}px; }
+QLabel#tarkovMarkerTitle { font-size: 14px; font-weight: bold; }
+QTreeWidget#tarkovMarkerTree { background: $sunken; border: 1px solid $line;
+    border-radius: ${radius_sm}px; outline: 0; padding: 2px; }
+QTreeWidget#tarkovMarkerTree::item { padding: 4px 2px; }
+QTreeWidget#tarkovMarkerTree::item:hover:!selected { background: $hover; }
+QTreeWidget#tarkovMarkerTree::item:selected { background: $selected; color: $accent; }
+QFrame#tarkovMarkerForm { background: $sunken; border: 1px solid $line;
+    border-radius: ${radius_sm}px; }
+QPushButton#tarkovMarkerButton { background: $field; color: $text; border: 1px solid $line;
+    border-radius: ${radius_sm}px; padding: 0 6px; font-size: 12px; }
+QPushButton#tarkovMarkerButton:hover { background: $hover; border-color: $line_strong; }
+QPushButton#tarkovMarkerButton:pressed { background: $sunken; }
+QPushButton#tarkovMarkerButton:focus { border-color: $accent; }
+QPushButton#tarkovMarkerButton:disabled { color: $muted; background: $sunken;
+    border-color: $line; }
+QPushButton#tarkovMarkerSaveButton { background: $accent; color: $ink; border: 1px solid $accent;
+    border-radius: ${radius_sm}px; padding: 0 6px; font-size: 12px; font-weight: bold; }
+QPushButton#tarkovMarkerSaveButton:hover { border-color: $text; }
+QPushButton#tarkovMarkerSaveButton:pressed { border-color: $ink; }
+QPushButton#tarkovMarkerSaveButton:focus { border-color: $text; }
+QPushButton#tarkovMarkerSaveButton:disabled { color: $muted; background: $sunken;
+    border-color: $line; }
+QLabel#tarkovMarkerError { color: $danger; font-size: 11px; }
 QLabel#tarkovPageTitle { font-size: 17px; font-weight: bold; }
 QLabel#tarkovPageDescription { color: $muted; font-size: 13px; }
 QFrame#tarkovEmpty { background: $panel; border: 1px dashed $line_strong;
     border-radius: ${radius}px; }
 QLabel#tarkovEmptyTitle { font-size: 15px; font-weight: bold; }
 QLabel#tarkovEmptyHint { color: $muted; font-size: 12px; }
+QScrollArea#tarkovSettingsScroll { background: transparent; border: none; }
+QWidget#tarkovSettingsBody { background: transparent; }
+QFrame#tarkovSettingsCard { background: $panel; border: 1px solid $line;
+    border-radius: ${radius}px; }
+QSpinBox#tarkovSettingSpin { background: $field; color: $text; border: 1px solid $line;
+    border-radius: ${radius_sm}px; padding: 4px 8px; min-width: 110px; }
+QSpinBox#tarkovSettingSpin:hover { border-color: $line_strong; }
+QSpinBox#tarkovSettingSpin:focus { border-color: $accent; }
+QLabel#tarkovSettingsHint { color: $muted; font-size: 12px; }
+
+/* ---------- tarkov radar overlay ---------- */
+QWidget#radarOverlay { background: transparent; }
+QWidget#radarControls { background: rgba(8, 12, 16, 210); border-bottom: 1px solid $line;
+    border-top-left-radius: 12px; border-top-right-radius: 12px; }
+QPushButton#radarControlButton { background: $field; color: $text; border: 1px solid $line;
+    border-radius: ${radius_sm}px; padding: 2px 6px; font-size: 11px; }
+QPushButton#radarControlButton:hover { background: $hover; border-color: $line_strong; }
+QPushButton#radarControlButton:pressed { background: $sunken; }
+QPushButton#radarControlButton:focus { border-color: $accent; }
+QLabel#radarZoomLabel { color: $text; font-size: 11px; font-weight: bold; }
+QPushButton#radarRetryButton { background: $accent; color: $ink; border: 1px solid $accent;
+    border-radius: ${radius_sm}px; padding: 4px 10px; font-size: 12px; font-weight: bold; }
+QPushButton#radarRetryButton:hover { border-color: $text; }
+QPushButton#radarRetryButton:pressed { border-color: $ink; }
+QPushButton#radarRetryButton:focus { border-color: $text; }
 
 QProgressBar { background: $sunken; border: 1px solid $line; border-radius: 3px;
     min-height: 6px; max-height: 6px; }

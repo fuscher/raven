@@ -271,6 +271,8 @@ class CategoryButton(QToolButton):
 
 
 class ReferenceWindow(QWidget):
+    module_changed = Signal(bool)
+
     def __init__(self, cards: list[Card], preferences: Preferences, compact: bool = False,
                  cache: WikiCache | None = None, images: ImageCache | None = None,
                  maps: WikiMapCache | None = None):
@@ -404,7 +406,8 @@ class ReferenceWindow(QWidget):
         self.tarkov_shell = None
         if not compact:
             self.tarkov_shell = TarkovShell(
-                marker_store=preferences.path.parent / "tarkov-markers.json"
+                marker_store=preferences.path.parent / "tarkov-markers.json",
+                preferences=preferences,
             )
             layout.addWidget(self.tarkov_shell, 1)
             self.tarkov_shell.hide()
@@ -680,6 +683,7 @@ class ReferenceWindow(QWidget):
         self.shortcut.setVisible(self.hunt_selected)
         self.library_hint.setVisible(self.hunt_selected and self.tabs.currentIndex() == 0)
         self.find.setEnabled(self.hunt_selected and self.tabs.currentIndex() == 0)
+        self.module_changed.emit(self.hunt_selected)
 
     def select_tab(self, index: int) -> None:
         if index >= 0 and index != self.tabs.currentIndex():

@@ -12,6 +12,25 @@ from PySide6.QtWidgets import (
 
 HOTKEY_LABEL = "Ctrl+Alt+F9"
 OVERLAY_HOTKEY_LABEL = "Ctrl+Alt+F10"
+RADAR_SHORTCUTS = {
+    "radar_toggle_hotkey": "Ctrl+Alt+F7",
+    "radar_mode_hotkey": "Ctrl+Alt+F8",
+    "radar_edit_hotkey": "Ctrl+Alt+F11",
+}
+HUNT_SHORTCUTS = {
+    "hotkey": HOTKEY_LABEL,
+    "overlay_hotkey": OVERLAY_HOTKEY_LABEL,
+}
+TARKOV_SHORTCUTS = {"overlay_hotkey": OVERLAY_HOTKEY_LABEL, **RADAR_SHORTCUTS}
+
+
+def shortcut_conflicts(options, key, codes, defaults):
+    return any(
+        codes == shortcut_codes(options[other])
+        for other in defaults if other != key
+    )
+
+
 logger = logging.getLogger(__name__)
 
 MOD_ALT = 0x0001
@@ -77,9 +96,10 @@ class HotkeyReceiver(QWidget):
     MODIFIER_KEYS = (0x11, 0x12, 0x10, 0x5B, 0x5C)  # Ctrl, Alt, Shift, Win
     HOOKPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
 
-    def __init__(self, toggle: Callable[[], None]):
+    def __init__(self, toggle: Callable[[], None], accept: Callable[[], bool] | None = None):
         super().__init__()
         self.toggle = toggle
+        self.accept = accept
         self.handle: int | None = None
         self.user32 = None
         self.active_id = 0
@@ -92,7 +112,17 @@ class HotkeyReceiver(QWidget):
         self.pending = QTimer(self)
         self.pending.setSingleShot(True)
         self.pending.setInterval(0)
-        self.pending.timeout.connect(toggle)
+        self.pending.timeout.connect(self._fire)
+
+    def _fire(self) -> None:
+        if self.accept is not None:
+            try:
+                if not self.accept():
+                    return
+            except Exception:
+                logger.exception("Shortcut guard failed")
+                return
+        self.toggle()
 
     def register(self, label=HOTKEY_LABEL, persist=None) -> bool:
         modifiers, key = shortcut_codes(label)
@@ -137,12 +167,21 @@ class HotkeyReceiver(QWidget):
         else:
             logger.warning("%s is taken elsewhere (Win32 error %s)", label, ctypes.get_last_error())
             return False
-        if persist and not persist():
-            return False
-        self.unregister()
-        self.hook_key = key
+        had_hook = self.hook is not None
         if not self._watch():
             return False
+        if persist and not persist():
+            if not had_hook:
+                self._unwatch()
+            return False
+        self.pending.stop()
+        self.pressed.clear()
+        if self.handle is not None:
+            self._release(self.handle, self.active_id)
+            self.handle = None
+        if WATCHED.get(self.hook_key) is self:
+            del WATCHED[self.hook_key]
+        self.hook_key = key
         WATCHED[key] = self
         self.label = label
         return True
@@ -164,8 +203,8 @@ class HotkeyReceiver(QWidget):
         call_next.argtypes = (wintypes.HHOOK, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
         call_next.restype = ctypes.c_ssize_t
         if not self.hook:
-            logger.warning("Could not watch %#x (Win32 error %s)", self.hook_key, ctypes.get_last_error())
-            self.hook_key = None
+            logger.warning("Could not install shortcut hook (Win32 error %s)", ctypes.get_last_error())
+            self.hook = None
             return False
         return True
 
@@ -182,6 +221,7 @@ class HotkeyReceiver(QWidget):
         self.pressed.clear()
 
     def unregister(self) -> None:
+        self.pending.stop()
         if self.handle is not None:
             self._release(self.handle, self.active_id)
         self._unwatch()
@@ -230,6 +270,6 @@ class HotkeyReceiver(QWidget):
         if self.handle is not None and event_type == b"windows_generic_MSG":
             native = wintypes.MSG.from_address(int(message))
             if native.message == self.WM_HOTKEY and native.wParam == self.active_id:
-                self.toggle()
+                self._fire()
                 return True, 0
         return super().nativeEvent(event_type, message)

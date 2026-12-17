@@ -3,18 +3,38 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QSize, QStandardPaths, Qt
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QKeySequence, QIcon
 from PySide6.QtWidgets import QApplication
 
 from . import ASSETS_DIR, __version__
+from .calibration import CalibrationError, load_calibration
+from .foreground import ForegroundGuard
 from .hotkey import HotkeyReceiver
 from .images import ImageCache
 from .library import Preferences, load_cards
+from .radar_model import RadarModel
+from .radar_overlay import RadarOverlay
+from .theme import PALETTES, stylesheet
 from .titlebar import transparent_icon
+from .tarkov_map_view import MARKER_LAYERS, interchange_map_dir
+from .watcher import ScreenshotWatcher, default_screenshot_directory
 from .windows import ReferenceWindow
-from .theme import stylesheet
 from .wiki import WikiCache
 from .wiki_map import WikiMapCache
+
+# 塔科夫模块描述符中的前景策略：仅游戏本体（或渡鸦自身）位于前台时允许切换悬浮层。
+TARKOV_PROCESS_NAMES = frozenset({"escapefromtarkov.exe"})
+
+
+def _load_radar_calibration(map_id: str):
+    path = interchange_map_dir() / "calibration-outdoor.json"
+    try:
+        calibration = load_calibration(path)
+    except CalibrationError:
+        return None
+    if map_id and calibration.map_id != map_id:
+        return None
+    return calibration
 
 
 def main() -> int:
@@ -26,13 +46,7 @@ def main() -> int:
     app.setWindowIcon(transparent_icon(source.pixmap(QSize(256, 256), 1.0).toImage()))
     settings_dir = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
     preferences = Preferences(Path(settings_dir) / "preferences.json")
-
-    def update_theme(key):
-        if key == "theme":
-            app.setStyleSheet(stylesheet(preferences.options["theme"]))
-
-    update_theme("theme")
-    preferences.option_changed.connect(update_theme)
+    app.setStyleSheet(stylesheet(preferences.options["theme"]))
     cards = load_cards()
     cache_root = preferences.cache_root
     cache = WikiCache(cache_root, cards)
@@ -40,7 +54,107 @@ def main() -> int:
     maps = WikiMapCache(cache_root / "maps")
     main_window = ReferenceWindow(cards, preferences, cache=cache, images=images, maps=maps)
     floating = ReferenceWindow(cards, preferences, compact=True, maps=maps)
+    shell = main_window.tarkov_shell
 
+    # ------------------------------------------------------------ 雷达悬浮层
+    radar_overlay = RadarOverlay(preferences, cache_root)
+    radar_model = RadarModel(
+        log_path=cache_root / "tarkov" / "logs" / "radar.log",
+        position_timeout_s=int(preferences.module_option("tarkov", "position_timeout_s")),
+    )
+    map_id = str(preferences.module_option("tarkov", "map_id"))
+    radar_model.set_map(map_id)
+    radar_model.set_calibration(_load_radar_calibration(map_id))
+    radar_overlay.set_model(radar_model)
+    radar_overlay.set_palette(PALETTES[preferences.options["theme"]])
+
+    def screenshot_directory() -> Path:
+        override = str(preferences.module_option("tarkov", "screenshot_dir") or "").strip()
+        if override:
+            try:
+                return Path(override).expanduser()
+            except (OSError, RuntimeError):
+                return default_screenshot_directory()
+        return default_screenshot_directory()
+
+    radar_watcher = ScreenshotWatcher(screenshot_directory())
+    radar_watcher.discovered.connect(radar_model.handle_file)
+    radar_watcher.availability_changed.connect(radar_model.set_directory_available)
+
+    def overlay_markers():
+        if shell is None or shell.map_canvas is None:
+            return []
+        try:
+            visibility = preferences.tarkov_overlay().get("layer_visibility", {})
+        except Exception:
+            visibility = {}
+        return [
+            marker
+            for marker in shell.map_canvas.markers_for_floor("outdoor")
+            if visibility.get(marker.layer, True)
+        ]
+
+    radar_overlay.set_marker_source(overlay_markers)
+    if shell is not None and shell.map_canvas is not None:
+        try:
+            saved_layers = preferences.tarkov_overlay().get("layer_visibility", {})
+        except Exception:
+            saved_layers = {}
+        if shell.legend_card is not None:
+            for layer, item in shell.legend_card.rows.items():
+                visible = bool(saved_layers.get(layer, True))
+                item.setCheckState(0, Qt.CheckState.Checked if visible else Qt.CheckState.Unchecked)
+        else:
+            for layer, _, _ in MARKER_LAYERS:
+                shell.map_canvas.set_layer_visible(layer, bool(saved_layers.get(layer, True)))
+
+        def save_overlay_layers(layer: str, visible: bool) -> None:
+            try:
+                current = dict(preferences.tarkov_overlay().get("layer_visibility", {}))
+            except Exception:
+                current = {}
+            current[layer] = bool(visible)
+            preferences.set_tarkov_overlay(layer_visibility=current)
+
+        shell.map_canvas.markers_changed.connect(lambda *_: radar_overlay.update())
+        shell.map_canvas.layer_visibility_changed.connect(save_overlay_layers)
+        shell.map_canvas.layer_visibility_changed.connect(lambda *_: radar_overlay.update())
+
+    def show_radar_overlay() -> None:
+        radar_overlay.show()
+        radar_overlay.raise_()
+
+    def activate_radar() -> None:
+        radar_watcher.start()
+        radar_model.set_radar_enabled(True)
+        show_radar_overlay()
+
+    def deactivate_radar() -> None:
+        radar_watcher.stop()
+        radar_model.set_radar_enabled(False)
+        if radar_overlay.editing:
+            radar_overlay.lock()
+        radar_overlay.hide_radar()
+
+    def toggle_radar(enabled: bool) -> None:
+        enabled = bool(enabled)
+        preferences.set_module_option("tarkov", "radar_enabled", enabled)
+        actual = bool(preferences.module_option("tarkov", "radar_enabled"))
+        if shell is not None:
+            shell.set_radar_enabled(actual)
+        if actual and not main_window.hunt_selected:
+            activate_radar()
+        else:
+            deactivate_radar()
+
+    def open_overlay_editor() -> None:
+        if main_window.hunt_selected:
+            return
+        if not bool(preferences.module_option("tarkov", "radar_enabled")):
+            return
+        radar_overlay.edit()
+
+    # ------------------------------------------------------------ Hunt 小窗与悬浮层
     def show_floating() -> None:
         if not main_window.hunt_selected:
             return
@@ -50,23 +164,14 @@ def main() -> int:
         floating.raise_()
 
     def toggle_floating() -> None:
+        if not main_window.hunt_selected:
+            return
         if floating.isVisible() and not floating.isMinimized():
             floating.hide()
         else:
             show_floating()
 
-    def shutdown() -> None:
-        hotkey.unregister()
-        overlay_hotkey.unregister()
-        main_window.remember_position()
-        floating.remember_position()
-        preferences.save()
-
-    main_window.window_button.clicked.connect(show_floating)
-    floating.window_button.clicked.connect(floating.hide)
-    hotkey = HotkeyReceiver(toggle_floating)
-
-    def toggle_overlay() -> None:
+    def toggle_hunt_overlay() -> None:
         if not main_window.hunt_selected:
             return
         page = main_window.map_page
@@ -80,20 +185,67 @@ def main() -> int:
         main_window.activateWindow()
         page.hint.setText("请先缓存当前地图，再用快捷键打开悬浮图层。")
 
-    overlay_hotkey = HotkeyReceiver(toggle_overlay)
+    # 塔科夫下悬浮层快捷键只切显示/隐藏，不改变监听；守卫在触发回调内判定。
+    radar_guard = ForegroundGuard(process_names=TARKOV_PROCESS_NAMES)
 
-    def bind_shortcut(key, label, receiver):
+    def toggle_tarkov_overlay() -> None:
+        if main_window.hunt_selected:
+            return
+        if not bool(preferences.module_option("tarkov", "radar_enabled")):
+            return
+        if not radar_model.radar_enabled:
+            return
+        radar_overlay.toggle_visibility()
+
+    def toggle_radar_enabled() -> None:
+        toggle_radar(not bool(preferences.module_option("tarkov", "radar_enabled")))
+
+    def toggle_radar_mode() -> None:
+        if radar_model.radar_enabled:
+            radar_overlay.set_mode("overview" if radar_overlay.mode == "local" else "local")
+
+    def accept_radar_shortcut() -> bool:
+        return not main_window.hunt_selected and radar_guard.allows()
+
+    tarkov_hotkeys = {
+        "overlay_hotkey": HotkeyReceiver(toggle_tarkov_overlay, accept_radar_shortcut),
+        "radar_toggle_hotkey": HotkeyReceiver(toggle_radar_enabled, accept_radar_shortcut),
+        "radar_mode_hotkey": HotkeyReceiver(toggle_radar_mode, accept_radar_shortcut),
+        "radar_edit_hotkey": HotkeyReceiver(open_overlay_editor, accept_radar_shortcut),
+    }
+    def accept_hunt_shortcut() -> bool:
+        return main_window.hunt_selected
+
+    hunt_hotkeys = {
+        "hotkey": HotkeyReceiver(toggle_floating, accept_hunt_shortcut),
+        "overlay_hotkey": HotkeyReceiver(toggle_hunt_overlay, accept_hunt_shortcut),
+    }
+
+    def bind_shortcut(hunt: bool, key: str, label: str) -> None:
+        if hunt != main_window.hunt_selected:
+            return
+        if hunt:
+            receiver = hunt_hotkeys[key]
+            current = preferences.options[key]
+            settings = main_window.settings
+        else:
+            receiver = tarkov_hotkeys[key]
+            current = preferences.module_option("tarkov", key)
+            settings = shell
         saved = True
 
         def persist():
             nonlocal saved
-            saved = preferences.set_option(key, label)
+            if hunt:
+                saved = preferences.set_option(key, label)
+            else:
+                saved = preferences.set_module_option("tarkov", key, label)
             return saved
 
-        ok = receiver.register(label, persist if label != preferences.options[key] else None)
-        if key == "overlay_hotkey":
+        ok = receiver.register(label, persist if label != current else None)
+        if hunt and key == "overlay_hotkey":
             main_window.map_page.set_overlay_shortcut(receiver.label)
-        else:
+        elif hunt and key == "hotkey":
             for window in (main_window, floating):
                 window.set_hotkey_available(bool(receiver.label))
         if ok:
@@ -102,14 +254,95 @@ def main() -> int:
             message = "无法注册该组合，可能已被占用。" if saved else "无法保存设置。"
             if receiver.label:
                 message += f" 仍使用 {receiver.label}。"
-        main_window.settings.shortcut_feedback[key].setText(message)
+        if settings is not None:
+            if not ok:
+                settings.shortcut_editors[key].setKeySequence(QKeySequence(current))
+            settings.shortcut_feedback[key].setText(message)
 
-    main_window.settings.shortcut_requested.connect(lambda label: bind_shortcut("hotkey", label, hotkey))
+    def unregister_shortcuts() -> None:
+        for receiver in (*hunt_hotkeys.values(), *tarkov_hotkeys.values()):
+            receiver.unregister()
+
+    def activate_shortcuts(hunt: bool) -> None:
+        unregister_shortcuts()
+        active = hunt_hotkeys if hunt else tarkov_hotkeys
+        for key in active:
+            label = preferences.options[key] if hunt else preferences.module_option("tarkov", key)
+            bind_shortcut(hunt, key, label)
+
+    def on_module_changed(hunt: bool) -> None:
+        activate_shortcuts(hunt)
+        if hunt:
+            deactivate_radar()
+        else:
+            enabled = bool(preferences.module_option("tarkov", "radar_enabled"))
+            if shell is not None:
+                shell.set_radar_enabled(enabled)
+            if enabled:
+                activate_radar()
+
+    # ------------------------------------------------------------ 偏好变更与生命周期
+    def restart_watcher() -> None:
+        was_running = radar_watcher.running
+        if was_running:
+            radar_watcher.stop()
+        radar_watcher.directory = screenshot_directory()
+        radar_model.reset_position()
+        if was_running:
+            radar_watcher.start()
+            radar_model.set_directory_available(radar_watcher.available)
+
+    def on_module_option_changed(module: str, key: str) -> None:
+        if module != "tarkov":
+            return
+        if key == "position_timeout_s":
+            radar_model.set_position_timeout(
+                int(preferences.module_option("tarkov", "position_timeout_s"))
+            )
+        elif key == "screenshot_dir":
+            restart_watcher()
+        elif key.startswith("overlay."):
+            radar_overlay.update()
+
+    def update_theme(key: str) -> None:
+        if key != "theme":
+            return
+        palette = PALETTES[preferences.options["theme"]]
+        app.setStyleSheet(stylesheet(preferences.options["theme"]))
+        radar_overlay.set_palette(palette)
+        if shell is not None:
+            shell.sync_icons(palette)
+
+    def shutdown() -> None:
+        unregister_shortcuts()
+        radar_watcher.stop()
+        if radar_overlay.editing:
+            radar_overlay.lock()
+        radar_overlay.hide_radar()
+        main_window.remember_position()
+        floating.remember_position()
+        preferences.save()
+
+    main_window.window_button.clicked.connect(show_floating)
+    floating.window_button.clicked.connect(floating.hide)
+    preferences.option_changed.connect(update_theme)
+    preferences.module_option_changed.connect(on_module_option_changed)
+    radar_overlay.close_requested.connect(lambda: toggle_radar(False))
+    if shell is not None:
+        shell.radar_toggled.connect(toggle_radar)
+        shell.edit_overlay_requested.connect(open_overlay_editor)
+        mode_combo = shell.overlay_mode_combo
+        mode_combo.setCurrentIndex(mode_combo.findData(radar_overlay.mode))
+        mode_combo.currentIndexChanged.connect(lambda _: radar_overlay.set_mode(mode_combo.currentData()))
+        radar_overlay.mode_changed.connect(lambda mode: mode_combo.setCurrentIndex(mode_combo.findData(mode)))
+        shell.shortcut_requested.connect(lambda key, label: bind_shortcut(False, key, label))
+        shell.set_radar_enabled(bool(preferences.module_option("tarkov", "radar_enabled")))
+    main_window.settings.shortcut_requested.connect(lambda label: bind_shortcut(True, "hotkey", label))
     main_window.settings.overlay_shortcut_requested.connect(
-        lambda label: bind_shortcut("overlay_hotkey", label, overlay_hotkey)
+        lambda label: bind_shortcut(True, "overlay_hotkey", label)
     )
-    bind_shortcut("hotkey", preferences.options["hotkey"], hotkey)
-    bind_shortcut("overlay_hotkey", preferences.options["overlay_hotkey"], overlay_hotkey)
+    main_window.module_changed.connect(on_module_changed)
+    on_module_changed(main_window.hunt_selected)
     app.aboutToQuit.connect(shutdown)
     main_window.show()
     if preferences.options["show_on_start"]:
