@@ -25,7 +25,6 @@ TARGET_FRAMING = {
     "hellhound": (.54, .43, 1.24), "water-devil": (.52, .58, 1.42),
     "weaver": (.51, .66, 1.06), "bileweaver": (.56, .41, 1.0),
     "bloodweaver": (.69, .49, 1.32), "ursa-mortis": (.56, .36, 1.0),
-    "leech": (.5, .5, 1.0),
 }
 
 

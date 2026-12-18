@@ -148,6 +148,10 @@ QPushButton#quietButton:hover, QToolButton#quietButton:hover { background: $hove
 QPushButton#quietButton:checked, QToolButton#quietButton:checked { background: $accent_soft;
     color: $accent; border-color: transparent; }
 
+QPushButton#mapAction { background: $panel; border-radius: ${radius_sm}px; padding: 0 8px; font-size: 13px; }
+QPushButton#mapAction:hover:enabled { background: $hover; }
+QPushButton#mapAction:pressed:enabled, QPushButton#mapAction:disabled { background: $sunken; }
+
 QPushButton#dangerButton { background: transparent; border-color: $line; color: $danger; }
 QPushButton#dangerButton:hover { border-color: $danger; background: $sunken; }
 
@@ -194,10 +198,13 @@ QMenu#categoryMenu::separator { height: 1px; background: transparent; margin: 5p
 QTabWidget::pane { border: 0; top: 0; }
 QTabWidget::tab-bar { left: 0; }
 QTabBar { background: transparent; }
-QTabBar::tab { color: $muted; background: transparent; padding: 10px 14px; margin-right: 2px;
+QTabBar::tab { color: $muted; background: transparent; padding: 10px 14px;
     border: none; border-bottom: 2px solid transparent; }
+QTabBar#headerTabs::tab, QTabBar#mapTabs::tab { padding: 9px 12px; border: none; }
+QTabBar#headerTabs::tab { min-width: 60px; }
+QTabBar#mapTabs::tab { min-width: 86px; }
 QTabBar::tab:hover { color: $text; }
-QTabBar::tab:selected { color: $text; font-weight: bold; border-bottom-color: $accent; }
+QTabBar::tab:selected { color: $text; font-weight: bold; }
 
 /* ---------- inputs & lists ---------- */
 QComboBox { min-width: 86px; }

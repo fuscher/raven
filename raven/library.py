@@ -45,6 +45,7 @@ class Card:
     xp: int = 0
     banish_xp: int = 0
     multipliers: dict[str, float | None] = field(default_factory=dict)
+    encounter_details: dict[str, dict[str, str]] = field(default_factory=dict)
 
     @property
     def filter_sections(self) -> tuple[str, ...]:
@@ -306,6 +307,9 @@ class Preferences(QObject):
         favorites = data.get("favorites")
         if isinstance(favorites, list):
             self.favorites.update(item for item in favorites if isinstance(item, str))
+            if "leech" in self.favorites:
+                self.favorites.remove("leech")
+                self.favorites.add("meathead")
         windows = data.get("windows")
         if isinstance(windows, dict):
             self.windows.update(

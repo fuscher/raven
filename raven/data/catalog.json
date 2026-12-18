@@ -310,10 +310,23 @@
     "name": "肉瘤怪",
     "english_name": "Meathead",
     "aliases": [
-      "肉山"
+      "肉山",
+      "水蛭",
+      "蚂蟥",
+      "Leech"
     ],
     "summary": "视力极弱，却能感知中毒的猎人。",
-    "notes": "经常带着水蛭在据点附近游荡。水蛭会爬向附近猎人，叮咬可导致中毒。",
+    "notes": "经常带着水蛭在据点附近游荡。",
+    "encounter_details": {
+      "zh": {
+        "heading": "水蛭",
+        "text": "肉瘤怪释放的小型吸血虫，会爬向附近的猎人，叮咬可导致中毒。每只水蛭有 10 点生命值，可单独击杀，奖励 10 点经验。"
+      },
+      "en": {
+        "heading": "Leeches",
+        "text": "Meatheads release small bloodsucking leeches that crawl toward nearby Hunters and can poison them with a bite. Each leech has 10 HP and awards 10 XP when killed."
+      }
+    },
     "wiki_page": "Monsters/Meathead",
     "wiki_revision": 14301,
     "wiki_image": "File:Meathead.jpg",
@@ -326,24 +339,6 @@
       "arms": 0.85,
       "legs": 0.75
     }
-  },
-  {
-    "id": "leech",
-    "section": "怪物",
-    "name": "水蛭",
-    "english_name": "Leech",
-    "aliases": [
-      "蚂蟥"
-    ],
-    "summary": "由肉瘤怪带出的小型吸血虫。",
-    "notes": "会爬向附近的猎人，叮咬可导致中毒。脱离肉瘤怪后仍可单独击杀，奖励 10 经验。",
-    "wiki_page": "Monsters/Meathead",
-    "wiki_revision": 14301,
-    "wiki_anchor": "Leech",
-    "health": 10,
-    "xp": 10,
-    "banish_xp": 0,
-    "multipliers": {}
   },
   {
     "id": "hellhound",

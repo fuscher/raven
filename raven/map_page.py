@@ -46,6 +46,7 @@ from .library import DEFAULT_MAP_ID, MapPin, Preferences, search_key
 from .map_overlay import MapOverlay, default_overlay_geometry
 from .map_places import COMPOUND_TRANSLATIONS, STILLWATER
 from .theme import PALETTES
+from .titlebar import SegmentedTabBar
 from .wiki_map import (
     GROUP_STYLES,
     LOCAL_GROUPS,
@@ -399,29 +400,50 @@ class MapPage(QWidget):
         layout.setSpacing(8)
         toolbar = QHBoxLayout()
         toolbar.setSpacing(8)
-        self.selector = QComboBox()
-        self.selector.setAccessibleName("选择地图")
-        self.selector.setMinimumWidth(164)
-        self.selector.setToolTip("切换当前查看的地图。")
-        for map_id, (name, _) in MAPS.items():
-            self.selector.addItem(name, map_id)
-        toolbar.addWidget(self.selector)
+        self.map_tabs: SegmentedTabBar | None = None
+        self.selector: QComboBox | None = None
+        if compact:
+            self.selector = QComboBox()
+            self.selector.setAccessibleName("选择地图")
+            self.selector.setMinimumWidth(164)
+            self.selector.setToolTip("切换当前查看的地图。")
+            for map_id, (name, _) in MAPS.items():
+                self.selector.addItem(name, map_id)
+            toolbar.addWidget(self.selector)
+        else:
+            self.map_tabs = SegmentedTabBar(PALETTES[self.preferences.options["theme"]], self)
+            self.map_tabs.setObjectName("mapTabs")
+            self.map_tabs.setAccessibleName("选择地图")
+            self.map_tabs.setToolTip("切换当前查看的地图。")
+            self.map_tabs.setDrawBase(False)
+            self.map_tabs.setExpanding(False)
+            self.map_tabs.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            self.map_tabs.setUsesScrollButtons(True)
+            self.map_tabs.setElideMode(Qt.TextElideMode.ElideRight)
+            for map_id, (name, _) in MAPS.items():
+                index = self.map_tabs.addTab(name)
+                self.map_tabs.setTabData(index, map_id)
+            self.map_tabs.setCurrentIndex(0)
+            toolbar.addWidget(self.map_tabs, 0, Qt.AlignmentFlag.AlignVCenter)
+        toolbar.addStretch()
         self.cache_button: QPushButton | None = None
         self.overlay_button: QPushButton | None = None
         self.overlay: MapOverlay | None = None
         self.overlay_shortcut = ""
         self.overlay_from_hotkey = False
         if not compact and maps is not None:
-            self.cache_button = QPushButton("缓存 Wiki 地图")
-            self.cache_button.setToolTip("从 Hunt: Showdown Wiki 缓存当前地图，供离线查看。")
+            self.cache_button = QPushButton("缓存地图")
+            self.cache_button.setObjectName("mapAction")
+            self.cache_button.setFixedHeight(32)
             self.cache_button.clicked.connect(self.request_cache)
             toolbar.addWidget(self.cache_button)
             self.overlay_button = QPushButton("悬浮图层…")
-            self.overlay_button.setObjectName("quietButton")
-            self.overlay_button.setToolTip("直接在桌面上显示当前地图的图注。")
+            self.overlay_button.setObjectName("mapAction")
+            self.overlay_button.setFixedHeight(32)
             self.overlay_button.clicked.connect(self.open_map_overlay)
             toolbar.addWidget(self.overlay_button)
-        toolbar.addStretch()
+        viewport_controls = QHBoxLayout()
+        viewport_controls.setSpacing(4)
         for label, description, factor in (("−", "缩小地图", 1 / 1.2), ("+", "放大地图", 1.2)):
             button = QPushButton(label)
             button.setObjectName("quietButton")
@@ -429,12 +451,14 @@ class MapPage(QWidget):
             button.setToolTip(description)
             button.setFixedSize(30, 30)
             button.clicked.connect(lambda _checked, scale=factor: self.view.zoom(scale))
-            toolbar.addWidget(button)
+            viewport_controls.addWidget(button)
         overview = QPushButton("全图")
         overview.setObjectName("quietButton")
         overview.setToolTip("恢复为完整地图视图。")
         overview.clicked.connect(self.view.overview)
-        toolbar.addWidget(overview)
+        viewport_controls.addWidget(overview)
+        if compact:
+            toolbar.addLayout(viewport_controls)
         layout.addLayout(toolbar)
 
         self.hint = QLabel()
@@ -467,7 +491,11 @@ class MapPage(QWidget):
             sidebar.setSpacing(10)
             title = QLabel("地图工具")
             title.setObjectName("indexTitle")
-            sidebar.addWidget(title)
+            heading = QHBoxLayout()
+            heading.addWidget(title)
+            heading.addStretch()
+            heading.addLayout(viewport_controls)
+            sidebar.addLayout(heading)
             self.search = QLineEdit()
             self.search.setPlaceholderText("搜索地点或标记")
             self.search.setAccessibleName("搜索地点或标记")
@@ -585,18 +613,73 @@ class MapPage(QWidget):
         self.preferences.pins_changed.connect(self.refresh_markers)
         self.preferences.option_changed.connect(self.apply_map_option)
         self.view.marker_requested.connect(self.activate_marker)
-        self.selector.currentIndexChanged.connect(self.switch_map)
+        if self.map_tabs is not None:
+            self.map_tabs.currentChanged.connect(self.switch_map)
+        if self.selector is not None:
+            self.selector.currentIndexChanged.connect(self.switch_map)
+        if self.map_tabs is not None and self.map_caches is not None:
+            for map_id in MAPS:
+                self.map_caches.for_map(map_id).changed.connect(self._refresh_map_tabs)
         self.apply_map_option("map_id")
         self.update_cache_ui()
 
-    def switch_map(self) -> None:
-        if not self.preferences.set_option("map_id", self.selector.currentData()):
+    def switch_map(self, _index: int = 0) -> None:
+        map_id = self.current_map_id()
+        if not map_id or not self.preferences.set_option("map_id", map_id):
             self.apply_map_option("map_id")
+
+    def map_ids(self) -> tuple[str, ...]:
+        return tuple(MAPS)
+
+    def current_map_id(self) -> str:
+        if self.map_tabs is not None:
+            index = self.map_tabs.currentIndex()
+            if index >= 0:
+                return str(self.map_tabs.tabData(index))
+        elif self.selector is not None:
+            data = self.selector.currentData()
+            if data:
+                return str(data)
+        return self.map_id or DEFAULT_MAP_ID
+
+    def select_map(self, map_id: str) -> bool:
+        if self.map_tabs is not None:
+            for index in range(self.map_tabs.count()):
+                if self.map_tabs.tabData(index) == map_id:
+                    self.map_tabs.setCurrentIndex(index)
+                    return True
+            return False
+        if self.selector is not None:
+            index = self.selector.findData(map_id)
+            if index < 0:
+                return False
+            self.selector.setCurrentIndex(index)
+            return True
+        return False
+
+    def map_cached(self, map_id: str) -> bool:
+        if self.map_caches is None or map_id not in MAP_DEFINITIONS:
+            return False
+        return self.map_caches.for_map(map_id).loaded
+
+    def _refresh_map_tabs(self) -> None:
+        if self.map_tabs is None:
+            return
+        for index in range(self.map_tabs.count()):
+            map_id = self.map_tabs.tabData(index)
+            if map_id not in MAPS:
+                continue
+            status = "已缓存 Wiki 地图" if self.map_cached(map_id) else "未缓存 Wiki 地图"
+            self.map_tabs.setTabToolTip(index, f"{MAPS[map_id][0]} · {status}")
 
     def apply_map_option(self, key: str) -> None:
         if key == "theme":
-            self.view.colors = PALETTES[self.preferences.options[key]]
+            palette = PALETTES[self.preferences.options[key]]
+            self.view.colors = palette
             self.view.viewport().update()
+            if self.map_tabs is not None:
+                self.map_tabs.set_colors(palette)
+                self.map_tabs.sync_indicator()
             self.update_cache_ui()
             self.rebuild_legend()
             self.refresh_results()
@@ -612,8 +695,14 @@ class MapPage(QWidget):
         map_id = self.preferences.options[key]
         if map_id not in MAPS:
             map_id = DEFAULT_MAP_ID
-        with QSignalBlocker(self.selector):
-            self.selector.setCurrentIndex(self.selector.findData(map_id))
+        if self.map_tabs is not None:
+            if self.current_map_id() != map_id:
+                with QSignalBlocker(self.map_tabs):
+                    self.select_map(map_id)
+                self.map_tabs.sync_indicator()
+        elif self.selector is not None:
+            with QSignalBlocker(self.selector):
+                self.selector.setCurrentIndex(self.selector.findData(map_id))
         if self.map_id == map_id:
             return
         if self.overlay is not None:
@@ -649,6 +738,9 @@ class MapPage(QWidget):
         self.wiki = self.maps is not None and self.maps.loaded
         if self.overlay_button is not None:
             self.overlay_button.setEnabled(self.wiki)
+            self.overlay_button.setToolTip(
+                "在桌面上显示当前地图的图注。" if self.wiki else "缓存当前地图后可使用悬浮图层。"
+            )
         self.view.set_map_background(self.maps.pixmap if self.wiki else None)
         if self.wiki:
             self.view.set_bounds(WIKI_BOUNDS)
@@ -658,7 +750,7 @@ class MapPage(QWidget):
             self.view.set_bounds(MAP_BOUNDS)
             if self.map_id != DEFAULT_MAP_ID:
                 action = (
-                    "点击「缓存 Wiki 地图」下载底图与图层。"
+                    "点击「缓存地图」下载 Wiki 底图与图层。"
                     if self.cache_button is not None
                     else "在原窗口缓存后即可离线查看。"
                 )
@@ -965,6 +1057,7 @@ class MapPage(QWidget):
         self.cache_details.setVisible(self.cache_details.isHidden())
 
     def update_cache_ui(self) -> None:
+        self._refresh_map_tabs()
         if self.cache_button is None:
             return
         available = self.maps is not None
@@ -978,10 +1071,15 @@ class MapPage(QWidget):
             return
         loaded = self.maps.loaded
         pending = self.maps.pending
+        if pending:
+            action, tooltip = "正在缓存", "正在从 Hunt: Showdown Wiki 下载当前地图。"
+        elif loaded:
+            action, tooltip = "更新地图", "从 Hunt: Showdown Wiki 更新当前地图。"
+        else:
+            action, tooltip = "缓存地图", "从 Hunt: Showdown Wiki 缓存当前地图，供离线查看。"
         self.cache_button.setEnabled(not pending)
-        self.cache_button.setText(
-            "缓存中…" if pending else ("更新 Wiki 地图" if loaded else "缓存 Wiki 地图")
-        )
+        self.cache_button.setText(action)
+        self.cache_button.setToolTip(tooltip)
         self.cache_status.setVisible(available and loaded)
         if available and loaded:
             accent = PALETTES[self.preferences.options["theme"]].accent
@@ -1185,12 +1283,12 @@ class MapPage(QWidget):
         elif self.map_id == DEFAULT_MAP_ID:
             if self.maps is not None:
                 self.hint.setText(
-                    "当前为原创示意图。点击「缓存 Wiki 地图」可显示 Wiki 底图与全部标记。"
+                    "当前为原创示意图。点击「缓存地图」可显示 Wiki 底图与全部标记。"
                 )
             else:
                 self.hint.setText("据点按英文名排列，图上位置与游戏方位无关。拖动平移，滚轮缩放。")
         else:
-            self.hint.setText("点击「缓存 Wiki 地图」下载底图，缓存后可离线查看。")
+            self.hint.setText("点击「缓存地图」下载 Wiki 底图，缓存后可离线查看。")
 
     def toggle_placement(self, enabled: bool) -> None:
         self.view.set_placement(enabled)

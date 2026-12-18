@@ -45,6 +45,7 @@ from raven.screenshot_name import InvalidName, NoPosition, ParsedScreenshot, par
 from raven.watcher import ScreenshotFile, ScreenshotWatcher, default_screenshot_directory
 from raven.map_page import MAP_BOUNDS, MapPage
 from raven.map_overlay import MapOverlay, default_overlay_geometry
+from raven.titlebar import SegmentedTabBar
 from raven.wiki import WikiCache, extract, introduction, validate
 from raven.wiki_map import (
     WIKI_BOUNDS,
@@ -268,18 +269,15 @@ class LibraryTests(unittest.TestCase):
     def test_target_stats_and_variants(self):
         targets = [card for card in self.cards
                    if card.section in ("首领", "野外目标", "怪物")]
-        self.assertEqual(len(targets), 21)
+        self.assertEqual(len(targets), 20)
         self.assertTrue(all(card.health > 0 for card in targets))
         self.assertTrue(all(card.xp or card.banish_xp for card in targets))
         self.assertFalse(any(card.section in ("首领", "野外目标") and not card.banish_xp
                              for card in targets))
-        # Every target except the Leech has its own wiki artwork; the Leech is
-        # illustrated locally because the wiki has no image for it.
         illustrated = [card for card in targets if card.wiki_image]
         self.assertEqual(len(illustrated), 20)
         self.assertEqual(len({card.wiki_image for card in illustrated}), 20)
-        leech = next(card for card in targets if card.id == "leech")
-        self.assertFalse(leech.wiki_image)
+        self.assertNotIn("leech", {card.id for card in targets})
 
         butcher = next(card for card in targets if card.id == "butcher")
         self.assertEqual((butcher.health, butcher.banish_xp), (2000, 350))
@@ -340,7 +338,7 @@ class LibraryTests(unittest.TestCase):
             "特殊长型弹药": 21, "霰弹枪": 22, "特殊弹药": 14, "近战武器": 6,
             "弹药": 43,
             "全部装备": 80, "工具": 24, "消耗品": 40, "塔罗牌": 16,
-            "全部目标": 21, "首领": 5, "野外目标": 2, "怪物": 14,
+            "全部目标": 20, "首领": 5, "野外目标": 2, "怪物": 13,
             "全部特质": 87, "猎人特质": 65, "活动特质": 12, "历史特质": 10,
             "基础机制": 7,
         }
@@ -871,14 +869,14 @@ Additional information.
 
     def test_variant_anchors_keep_page_introduction(self):
         group = [card for card in self.cache.groups["怪物"]
-                 if card.id in ("bileweaver", "bloodweaver", "leech")]
+                 if card.id in ("bileweaver", "bloodweaver")]
         pages = [{"title": card.wiki_page, "revisions": [{
             "revid": card.wiki_revision,
             "slots": {"main": {"content": "Weavers are little spider-like creatures found at the nest."}},
         }]} for card in group]
         data = extract({"query": {"pages": pages}}, group)
         validate(data, group)
-        self.assertEqual(len(data["items"]), 3)
+        self.assertEqual(len(data["items"]), 2)
         for card in group:
             self.assertEqual(data["items"][card.wiki_key]["text"],
                              "Weavers are little spider-like creatures found at the nest.")
@@ -1547,28 +1545,29 @@ Additional information.
                 self.assertAlmostEqual(art.width() / art.height(), size[0] / size[1], delta=.05)
                 self.assertTrue(window.banner.rect().contains(art.geometry()))
 
-    def test_leech_uses_local_artwork(self):
-        empty = ImageCache(self.folder / "leech-images")
-        prefs = Preferences(self.folder / "leech-preferences.json")
-        window = ReferenceWindow(self.cards, prefs, cache=self.cache, images=empty)
+    def test_leech_search_and_favorite_open_meathead_details(self):
+        path = self.folder / "leech-preferences.json"
+        path.write_text(json.dumps({"favorites": ["leech"]}), encoding="utf-8")
+        prefs = Preferences(path)
+        self.assertEqual(prefs.favorites, {"meathead"})
+        window = ReferenceWindow(self.cards, prefs, cache=self.cache)
+        self.addCleanup(window.close)
         window.show()
         window.section.set_category("全部目标")
-        window.search.setText("水蛭")
-        self.app.processEvents()
-        self.assertEqual(window.active_card.id, "leech")
-        self.assertTrue(window.preview_column.isHidden())
-        self.assertTrue(window.cache_art.isHidden())
-        self.assertTrue(window.banner.item.isVisible())
-        self.assertFalse(window.banner.item.pixmap.isNull())
-        self.assertIn("本地示意图", window.banner.item.toolTip())
-        self.assertIn("本地示意图", window.artwork.text())
-        self.assertNotIn("<a", window.artwork.text())
-        with patch.object(empty, "request_group") as request_group, \
-                patch.object(empty, "request") as request:
-            window.preview.clicked.emit()
-            request_group.assert_not_called()
-            request.assert_not_called()
-        window.close()
+        window.favorites_only.setChecked(True)
+        for query in ("水蛭", "蚂蟥", "Leech"):
+            with self.subTest(query=query):
+                window.search.setText(query)
+                self.app.processEvents()
+                self.assertEqual([card.id for card in window.matches], ["meathead"])
+                self.assertEqual(window.active_card.id, "meathead")
+        text = window.reader.toPlainText()
+        self.assertIn("10 点生命值", text)
+        self.assertIn("10 点经验", text)
+        window.english.click()
+        text = window.reader.toPlainText()
+        self.assertIn("10 HP", text)
+        self.assertIn("10 XP", text)
 
     def test_image_batch_cache(self):
         tarot = self.cache.groups["塔罗牌"]
@@ -1844,7 +1843,7 @@ Additional information.
         prefs.set_option("map_layers", ["Compounds", "Hellborn_Spawns"])
         self.assertEqual(len(overlay.marker_scene.items()), 21)
         self.assertEqual(overlay.zoom_factor, 2.0)
-        page.selector.setCurrentIndex(page.selector.findData("lawson"))
+        self.assertTrue(page.select_map("lawson"))
         self.assertFalse(overlay.has_layer())
         self.assertFalse(page.toggle_map_overlay())
 
@@ -1920,7 +1919,7 @@ Additional information.
         }
         for map_id, (filename, page_id, rotjaw, hellborn) in cases.items():
             with self.subTest(map=map_id):
-                page.selector.setCurrentIndex(page.selector.findData(map_id))
+                self.assertTrue(page.select_map(map_id))
                 cache = page.maps
                 self.assertIs(cache, maps.for_map(map_id))
                 self.assertFalse(page.wiki)
@@ -2122,9 +2121,9 @@ Additional information.
         self.assertIn("军械库", page.place_details.text())
         self.assertIn("Wiki 互动地图", page.wiki_link.text())
         toolbar = page.layout().itemAt(0).layout()
-        self.assertIs(toolbar.itemAt(0).widget(), page.selector)
-        self.assertIs(toolbar.itemAt(1).widget(), page.cache_button)
-        self.assertEqual(page.cache_button.text(), "更新 Wiki 地图")
+        self.assertIs(toolbar.itemAt(0).widget(), page.map_tabs)
+        self.assertGreater(toolbar.indexOf(page.overlay_button), toolbar.indexOf(page.cache_button))
+        self.assertEqual(page.cache_button.text(), "更新地图")
         self.assertIn("已缓存", page.cache_status.text())
         self.assertIn("来源与许可", page.cache_status.text())
         self.assertTrue(page.cache_details.isHidden())
@@ -2218,18 +2217,18 @@ Additional information.
         self.assertEqual(reopened.preferences.pins, prefs.pins)
 
         page.cache_status.linkActivated.emit("details")
-        page.selector.setCurrentIndex(page.selector.findData("lawson"))
+        self.assertTrue(page.select_map("lawson"))
         self.assertFalse(page.cache_button.isHidden())
-        self.assertEqual(page.cache_button.text(), "缓存 Wiki 地图")
+        self.assertEqual(page.cache_button.text(), "缓存地图")
         self.assertTrue(page.cache_status.isHidden())
         self.assertTrue(page.cache_details.isHidden())
         self.assertTrue(page.cache_feedback.isHidden())
-        page.selector.setCurrentIndex(page.selector.findData("stillwater"))
+        self.assertTrue(page.select_map("stillwater"))
         self.assertFalse(page.cache_button.isHidden())
         self.assertFalse(page.cache_status.isHidden())
         self.assertTrue(page.cache_details.isHidden())
         cache.set_folder(self.folder / "empty-map-cache")
-        self.assertEqual(page.cache_button.text(), "缓存 Wiki 地图")
+        self.assertEqual(page.cache_button.text(), "缓存地图")
         self.assertTrue(page.cache_status.isHidden())
         self.assertTrue(page.cache_feedback.isHidden())
 
@@ -2273,7 +2272,7 @@ Additional information.
 
         for map_id in map_ids:
             with self.subTest(map=map_id):
-                page.selector.setCurrentIndex(page.selector.findData(map_id))
+                self.assertTrue(page.select_map(map_id))
                 self.assertTrue(page.wiki)
                 row = page.legend_rows["Christmas_Crates"]
                 self.assertEqual(row.text(0), "圣诞货箱  5")
@@ -2331,7 +2330,7 @@ Additional information.
         }
         for map_id in ("stillwater", "lawson", "desalle", "mammon"):
             with self.subTest(map=map_id):
-                page.selector.setCurrentIndex(page.selector.findData(map_id))
+                self.assertTrue(page.select_map(map_id))
                 rows = page.legend_rows
                 self.assertTrue(page.wiki)
                 self.assertTrue(core <= set(rows))
@@ -2359,13 +2358,98 @@ Additional information.
         prefs = Preferences(path)
         page = MapPage(prefs, False)
         self.addCleanup(page.close)
-        self.assertEqual(page.selector.count(), 4)
-        self.assertEqual(page.selector.findData("ashwater"), -1)
-        self.assertEqual(page.selector.currentData(), "stillwater")
+        self.assertEqual(page.map_tabs.count(), 4)
+        self.assertEqual(page.map_ids(), ("stillwater", "lawson", "desalle", "mammon"))
+        self.assertNotIn("ashwater", page.map_ids())
+        self.assertEqual(page.current_map_id(), "stillwater")
         self.assertEqual(prefs.options["map_id"], "stillwater")
         self.assertNotIn(("pin", "old-pin"), page.markers)
         self.assertTrue(prefs.save())
         self.assertEqual(Preferences(path).pins["old-pin"].map_id, "ashwater")
+
+    def test_map_tabs_show_cache_state_and_keep_dropdown_only_in_compact_mode(self):
+        path = self.folder / "map-tabs-preferences.json"
+        prefs = Preferences(path)
+        folder = self.folder / "map-tabs-cache"
+        folder.mkdir(parents=True)
+
+        def write_cache(map_id):
+            (folder / f"{map_id}-map.png").write_bytes(make_png())
+            (folder / f"{map_id}.json").write_text(json.dumps({
+                "schema": 1, "map_id": map_id, "revision": 1, "markers": {},
+            }), encoding="utf-8")
+
+        write_cache("stillwater")
+        maps = WikiMapCache(folder)
+        page = MapPage(prefs, False, maps=maps)
+        self.addCleanup(page.close)
+        tabs = page.map_tabs
+        self.assertIsInstance(tabs, SegmentedTabBar)
+        self.assertIsNone(page.selector)
+        self.assertEqual(tabs.accessibleName(), "选择地图")
+        self.assertEqual(
+            [tabs.tabText(index) for index in range(tabs.count())],
+            ["静水河口", "劳森三角洲", "德萨莱", "玛门峡谷"],
+        )
+        self.assertEqual(
+            [tabs.tabData(index) for index in range(tabs.count())],
+            ["stillwater", "lawson", "desalle", "mammon"],
+        )
+        self.assertEqual(page.current_map_id(), "stillwater")
+        self.assertTrue(page.map_cached("stillwater"))
+        self.assertFalse(page.map_cached("lawson"))
+        self.assertIn("已缓存", tabs.tabToolTip(0))
+        self.assertIn("未缓存", tabs.tabToolTip(1))
+        self.assertTrue(all(tabs.tabIcon(index).isNull() for index in range(tabs.count())))
+
+        page.resize(620, 600)
+        page.show()
+        self.app.processEvents()
+        self.assertEqual(page.width(), 620)
+        self.assertTrue(tabs.rect().contains(tabs.tabRect(tabs.count() - 1)))
+        self.assertLess(tabs.geometry().right(), page.cache_button.geometry().left())
+        self.assertLessEqual(abs(tabs.geometry().center().y() - page.cache_button.geometry().center().y()), 1)
+        tabs.set_animations_enabled(True)
+        start = tabs.indicator_rect()
+        QTest.mouseClick(tabs, Qt.MouseButton.LeftButton, pos=tabs.tabRect(1).center())
+        self.assertEqual(page.current_map_id(), "lawson")
+        self.assertEqual(prefs.options["map_id"], "lawson")
+        self.assertTrue(tabs.is_animating())
+        QTest.qWait(80)
+        self.assertGreater(tabs.indicator_rect().width(), start.width())
+        prefs.set_option("map_id", "desalle")
+        self.assertEqual(tabs.currentIndex(), 2)
+        self.assertEqual(page.current_map_id(), "desalle")
+        self.assertFalse(tabs.is_animating())
+        self.assertTrue(page.select_map("stillwater"))
+        self.assertEqual(tabs.currentIndex(), 0)
+        self.assertFalse(page.select_map("ashwater"))
+        self.assertEqual(tabs.currentIndex(), 0)
+
+        write_cache("lawson")
+        maps.set_folder(folder)
+        self.assertTrue(page.map_cached("lawson"))
+        self.assertIn("已缓存", tabs.tabToolTip(1))
+        self.assertIn("未缓存", tabs.tabToolTip(2))
+
+        prefs.set_option("theme", "atlas")
+        self.assertEqual(tabs.indicator_color().name(), PALETTES["atlas"].accent)
+
+        compact = MapPage(prefs, True, maps=maps)
+        self.addCleanup(compact.close)
+        self.assertIsNone(compact.map_tabs)
+        self.assertIsNotNone(compact.selector)
+        self.assertEqual(compact.selector.count(), 4)
+        self.assertEqual(compact.current_map_id(), "stillwater")
+        compact.selector.setCurrentIndex(compact.selector.findData("lawson"))
+        self.assertEqual(compact.current_map_id(), "lawson")
+        self.assertEqual(prefs.options["map_id"], "lawson")
+
+        reopened = MapPage(Preferences(path), False, maps=maps)
+        self.addCleanup(reopened.close)
+        self.assertEqual(reopened.map_tabs.currentIndex(), 1)
+        self.assertEqual(reopened.current_map_id(), "lawson")
+        self.assertTrue(reopened.wiki)
 
     def test_map_search_shows_scrollable_suggestions_only_while_searching(self):
         prefs = Preferences(self.folder / "suggestion-preferences.json")

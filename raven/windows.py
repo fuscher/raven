@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 from .catalog_view import EntryBanner, EntryDelegate
 from .category_navigation import CategoryNavigation
 from .theme import PALETTES, glyph, raven_mark, stylesheet, wordmark
-from .images import ImageCache, local_pixmap
+from .images import ImageCache
 from .library import CATEGORY_TREE, Card, Preferences
 from .map_page import MapPage
 from .settings import SettingsPage
@@ -501,7 +501,9 @@ class ReferenceWindow(QWidget):
         frame = WindowLayout(self)
         frame.setContentsMargins(0, 0, 0, 0)
         frame.setSpacing(0)
-        self.header = HeaderBar(self, "关闭速查窗" if compact else "关闭")
+        self.header = HeaderBar(
+            self, "关闭速查窗" if compact else "关闭", PALETTES[self.theme]
+        )
         if compact:
             # A docked lookup window only needs to close; minimizing a tool
             # window leaves it hard to bring back.
@@ -813,7 +815,6 @@ class ReferenceWindow(QWidget):
             self.tabs.currentChanged.connect(
                 lambda index: self.settings_button.setChecked(index == settings_index)
             )
-            self.tabs.currentChanged.connect(self.sync_tab_icons)
         preferences.option_changed.connect(self.apply_option)
 
         self.status = StatusLine()
@@ -918,15 +919,6 @@ class ReferenceWindow(QWidget):
         if index >= 0 and index != self.tabs.currentIndex():
             self.tabs.setCurrentIndex(index)
 
-    def sync_tab_icons(self, index: int) -> None:
-        if self.compact:
-            return
-        palette = PALETTES[self.theme]
-        for position, name in ((0, "book"), (1, "map")):
-            icon = glyph(name, palette.accent if position == index else palette.muted)
-            self.tabs.setTabIcon(position, icon)
-            self.header.tabs.setTabIcon(position, icon)
-
     def toggle_settings(self, opened: bool) -> None:
         if opened:
             if self.tabs.currentWidget() is not self.settings:
@@ -949,11 +941,11 @@ class ReferenceWindow(QWidget):
 
     def apply_appearance(self):
         palette = PALETTES[self.theme]
+        self.header.tabs.set_colors(palette)
+        self.header.tabs.sync_indicator()
         self.section.set_theme(palette)
         self.status.set_colors(palette.accent, palette.success, palette.danger, palette.text)
         if not self.compact:
-            self.tabs.setIconSize(QSize(16, 16))
-            self.sync_tab_icons(self.tabs.currentIndex())
             self.brand_mark.setPixmap(raven_mark(22))
             self.wordmark.setPixmap(wordmark(palette.text, 17))
             self.window_button.setIcon(glyph("window", palette.text))
@@ -1318,6 +1310,7 @@ class ReferenceWindow(QWidget):
     def render(self, card):
         card = self.preferences.translated_card(card)
         colors = PALETTES[self.theme]
+        english = not self.compact and self.english.isChecked()
         summary = escape(card.summary).replace("\n", "<br>")
         stats = self.stat_lines(card)
         weapon_card = bool(card.ammo_type and card.weapon_stats)
@@ -1329,8 +1322,7 @@ class ReferenceWindow(QWidget):
         if not self.compact:
             colors = PALETTES[self.theme]
             page = "https://huntshowdown.wiki.gg/wiki/" + quote(card.wiki_page)
-            local_art = local_pixmap(card)
-            self.artwork.setVisible(bool(card.wiki_image) or local_art is not None)
+            self.artwork.setVisible(bool(card.wiki_image))
             self.show_image(card)
             if card.wiki_image:
                 source = self.images.legacy_sources.get(card.id, card.wiki_image) if self.images else card.wiki_image
@@ -1340,13 +1332,10 @@ class ReferenceWindow(QWidget):
                 self.artwork.setText(f'<a style="color:{colors.accent}" '
                                      f'href="https://huntshowdown.wiki.gg/wiki/{image_path}">Wiki {noun} ↗</a>')
                 self.artwork.setToolTip("在浏览器打开 Wiki 图片页及其版权说明")
-            elif local_art is not None:
-                self.artwork.setText(f'<span style="color:{colors.muted}">本地示意图 · 无 Wiki 图像</span>')
-                self.artwork.setToolTip("由 RAVEN 本地绘制，未使用第三方图像素材")
             anchor = f"#{quote(card.wiki_anchor)}" if card.wiki_anchor else ""
             item = self.cache.cached_item(card) if self.cache else None
             english_url = page + anchor
-            if self.english.isChecked():
+            if english:
                 if item:
                     english_url = f'{page}?oldid={item["revision"]}{anchor}'
                     intro = escape(item["text"]).replace("\n", "<br>")
@@ -1376,6 +1365,9 @@ class ReferenceWindow(QWidget):
             )
             if self.sources.text() != sources:
                 self.sources.setText(sources)
+        detail = card.encounter_details.get("en" if english else "zh")
+        if detail:
+            body += self.article_section(escape(detail["heading"]), escape(detail["text"]))
         if self.reader.property("content") != body:
             self.reader.setProperty("content", body)
             self.reader.setHtml(body)
@@ -1453,11 +1445,11 @@ class ReferenceWindow(QWidget):
         group = self.image_group(card)
         item = group in ("weapons", "tools", "consumables", "target", "traits") or card.section == "弹药"
         available = self.images is not None and bool(card.wiki_image)
-        pixmap = self.images.pixmap(card) if item and available else local_pixmap(card)
+        pixmap = self.images.pixmap(card) if item and available else None
         legacy = bool(self.images and card.id in self.images.legacy_sources)
         previous = self.banner.item.kind if self.banner.item.pixmap is not None else None
         self.banner.set_item(pixmap, legacy=legacy)
-        self.banner.item.setToolTip("本地示意图 · 点击放大" if not card.wiki_image else "点击查看完整图片")
+        self.banner.item.setToolTip("点击查看完整图片")
         self.cache_art.setText({"target": "缓存目标高清图", "traits": "缓存特质图标"}.get(group, ""))
         if previous != (self.banner.item.kind if pixmap is not None else None):
             self.adjust_article()
