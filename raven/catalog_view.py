@@ -2,15 +2,31 @@
 from math import cos, pi, sin
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
-from PySide6.QtWidgets import QStyle, QStyledItemDelegate, QWidget
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient
+from PySide6.QtWidgets import QAbstractButton, QGraphicsDropShadowEffect, QStyle, QStyledItemDelegate, QWidget
 
 from . import ASSETS_DIR
+from .images import TARGET_WIDTHS
 from .theme import PALETTES, glyph
 
 # Sections whose subject is the bayou itself; the photographic plate belongs
 # there.  Cards, tools and traits read better against drawn cartography.
-PHOTO_SECTIONS = {"首领", "怪物", "野外目标", "基础机制"}
+PHOTO_SECTIONS = {*TARGET_WIDTHS, "基础机制"}
+
+# Normalised subject centres and magnification for the scene on the right.
+TARGET_FRAMING = {
+    "butcher": (.53, .31, 1.0), "assassin": (.51, .30, 1.1),
+    "bloodskin": (.51, .40, 1.0), "scrapbeak": (.66, .32, 1.0),
+    "spider": (.55, .53, 1.0), "hellborn": (.72, .26, 1.0),
+    "rotjaw": (.43, .42, 1.12), "grunt": (.46, .29, 1.08),
+    "armored": (.49, .33, 1.0), "brute": (.46, .34, 1.1),
+    "firebreather": (.52, .41, 1.08), "hive": (.50, .54, 1.48),
+    "immolator": (.52, .50, 1.26), "meathead": (.53, .41, 1.0),
+    "hellhound": (.54, .43, 1.24), "water-devil": (.52, .58, 1.42),
+    "weaver": (.51, .66, 1.06), "bileweaver": (.56, .41, 1.0),
+    "bloodweaver": (.69, .49, 1.32), "ursa-mortis": (.56, .36, 1.0),
+    "leech": (.5, .5, 1.0),
+}
 
 
 def section_icon(section):
@@ -95,6 +111,65 @@ class EntryDelegate(QStyledItemDelegate):
         painter.restore()
 
 
+class ItemArtwork(QAbstractButton):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.pixmap = None
+        self.kind = "item"
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip("点击放大查看本地缓存图片")
+        shadow = QGraphicsDropShadowEffect(self)
+        shadow.setOffset(0, 3)
+        shadow.setBlurRadius(10)
+        shadow.setColor(QColor(0, 0, 0, 95))
+        self.setGraphicsEffect(shadow)
+        self.hide()
+
+    def paintEvent(self, event):
+        if self.pixmap is None:
+            return
+        with QPainter(self) as painter:
+            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            if self.kind == "badge":
+                self.paint_badge(painter)
+            elif self.kind != "scene":
+                painter.drawPixmap(self.rect(), self.pixmap)
+            if self.hasFocus():
+                painter.setPen(QColor(PALETTES[self.window().theme].accent))
+                painter.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), 4, 4)
+
+    def paint_badge(self, painter):
+        colors = PALETTES[self.window().theme]
+        section = self.parentWidget().card.section
+        box = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        painter.setRenderHint(QPainter.Antialiasing)
+        # The light monochrome emblems need a dark ground even on paper.
+        ground = QRadialGradient(box.center(), box.width() * .67)
+        ground.setColorAt(0, QColor("#353438" if self.window().theme != "signal" else "#193844"))
+        ground.setColorAt(1, QColor("#101317"))
+        edge = QColor(colors.accent if section != "历史特质" else colors.muted)
+        if self.window().theme == "atlas" and section != "历史特质":
+            edge = edge.lighter(180)
+        edge.setAlpha(155)
+        pen = QPen(edge, 1)
+        if section == "历史特质":
+            pen.setStyle(Qt.DashLine)
+        painter.setBrush(ground)
+        painter.setPen(pen)
+        painter.drawRoundedRect(box, 10, 10)
+        if section == "活动特质":
+            painter.setBrush(Qt.NoBrush)
+            painter.drawRoundedRect(box.adjusted(4, 4, -4, -4), 7, 7)
+            for x in (box.left() + 6, box.right() - 6):
+                for y in (box.top() + 6, box.bottom() - 6):
+                    painter.fillRect(QRectF(x - 1.5, y - 1.5, 3, 3), edge)
+        side = min(self.width() - 14, 64, max(self.pixmap.width(), self.pixmap.height()))
+        size = self.pixmap.size().scaled(side, side, Qt.KeepAspectRatio)
+        dest = QRect(0, 0, size.width(), size.height())
+        dest.moveCenter(self.rect().center())
+        painter.drawPixmap(dest, self.pixmap)
+
+
 class EntryBanner(QWidget):
     """Draw the heading inside a bounded area, even for long bilingual names."""
 
@@ -103,6 +178,52 @@ class EntryBanner(QWidget):
         self.card = None
         self.preview_theme = preview_theme
         self.art = QPixmap()
+        self.item = ItemArtwork(self)
+
+    def set_item(self, pixmap, *, legacy=False):
+        self.item.pixmap = pixmap
+        self.legacy = legacy
+        self.item.kind = ("scene" if self.card.section in TARGET_WIDTHS else
+                          "badge" if self.card.section.endswith("特质") else "item")
+        self.item.graphicsEffect().setEnabled(self.item.kind == "item")
+        if pixmap is not None:
+            self.item.setAccessibleName(f"放大查看{self.card.name}")
+            self.layout_item()
+        self.item.setVisible(pixmap is not None)
+        self.item.update()
+        self.update()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.layout_item()
+
+    def layout_item(self):
+        if self.item.pixmap is None:
+            return
+        w, h = self.width(), self.height()
+        if self.item.kind == "scene":
+            self.item.setGeometry(w // 2, 0, w - w // 2, h)
+            return
+        if self.item.kind == "badge":
+            side = min(92, h - 20)
+            self.item.setGeometry(16 if h < 112 else 24, (h - side) // 2, side, side)
+            return
+        # Preserve a readable title on narrow windows and for long variants.
+        title = QFontMetrics(font(20, True)).horizontalAdvance(self.card.name)
+        left = min(int(w * .58), max(int(w * .40), title + 48))
+        area = QRect(left, 12, max(1, w - left - 20), max(1, h - 24))
+        limit = area.size()
+        if self.card.section == "弹药":
+            limit = limit.boundedTo(QSize(96, 72))
+        elif self.card.section in ("工具", "消耗品"):
+            limit = limit.boundedTo(QSize(184, 104))
+        elif self.card.weapon_type_en == "Pistol":
+            # Pistol thumbnails include substantial transparent side margins.
+            limit = limit.boundedTo(QSize(408, 110))
+        size = self.item.pixmap.size().scaled(limit, Qt.AspectRatioMode.KeepAspectRatio)
+        rect = QRect(0, 0, size.width(), size.height())
+        rect.moveCenter(area.center())
+        self.item.setGeometry(rect)
 
     def set_card(self, card):
         self.card = card
@@ -125,7 +246,10 @@ class EntryBanner(QWidget):
         clip.addRoundedRect(QRectF(0, 0, w, h), colors.radius, colors.radius)
         painter.setClipPath(clip)
         photo = bool(self.card and theme == "copper" and self.card.section in PHOTO_SECTIONS)
-        if photo:
+        illustrated = self.item.pixmap is not None
+        if illustrated and self.item.kind == "scene":
+            self.paint_scene(painter, colors, w, h)
+        elif photo:
             self.paint_photo(painter, colors, w, h)
         else:
             self.paint_backdrop(painter, colors, theme, w, h,
@@ -139,9 +263,15 @@ class EntryBanner(QWidget):
         # Keep a calm field on the right for the cartographic motif.
         reserve = 74 if small else 112
         space = max(60, w - x - reserve)
+        if illustrated and self.item.kind == "badge":
+            x = self.item.geometry().right() + (14 if small else 20)
+            space = max(60, w - x - 24)
+        elif illustrated:
+            space = max(60, self.item.x() - x - 16)
         title = self.card.name
         title_size = 22 if small else 31
-        while title_size > 17 and QFontMetrics(font(title_size, True)).horizontalAdvance(title) > space:
+        minimum = 15 if small and self.item.pixmap is not None else 17
+        while title_size > minimum and QFontMetrics(font(title_size, True)).horizontalAdvance(title) > space:
             title_size -= 1
         if small:
             label_y, title_y, english_y = 9, 20, h - 26
@@ -149,6 +279,8 @@ class EntryBanner(QWidget):
             english_face = font(11)
         else:
             label_y, title_y, english_y = 18, 34, h - 34
+            if h > 122:
+                label_y, title_y, english_y = h // 2 - 45, h // 2 - 24, h // 2 + 23
             section_face = font(12, True)
             english_face = font(13, False, "Georgia" if theme != "signal" else "Microsoft YaHei UI")
 
@@ -160,6 +292,26 @@ class EntryBanner(QWidget):
         line(painter, QRect(x, english_y, space, 20), self.card.english_name,
              english_face, colors.muted if theme != "copper" else "#d8c9b6")
         painter.end()
+
+    def paint_scene(self, painter, colors, w, h):
+        pix = self.item.pixmap
+        fx, fy, zoom = TARGET_FRAMING.get(self.card.id, (.5, .5, 1.))
+        if self.legacy and self.card.id == "assassin":
+            fx, fy, zoom = .34, .5, 1.35
+        base = QColor(colors.panel_alt)
+        painter.fillRect(self.rect(), base)
+        dest = QRectF(w * .30, 0, w * .70, h)
+        scale = max(dest.width() / pix.width(), h / pix.height()) * zoom
+        sw, sh = dest.width() / scale, h / scale
+        sx = max(0., min(pix.width() - sw, pix.width() * fx - sw * .58))
+        sy = max(0., min(pix.height() - sh, pix.height() * fy - sh * .46))
+        painter.drawPixmap(dest, pix, QRectF(sx, sy, sw, sh))
+        shade = QLinearGradient(0, 0, w, 0)
+        for stop, alpha in ((.31, 255), (.42, 220), (.55, 46), (.63, 0)):
+            base.setAlpha(alpha)
+            shade.setColorAt(stop, base)
+        painter.fillRect(self.rect(), shade)
+        painter.fillRect(0, h - 1, w, 1, QColor(colors.line))
 
     def paint_photo(self, painter, colors, w, h):
         if self.art.isNull():
@@ -186,6 +338,16 @@ class EntryBanner(QWidget):
         """Drawn cartography: the identity for every non-photographic section."""
         base = QColor(colors.panel_alt if theme != "atlas" else colors.accent_soft)
         painter.fillRect(QRectF(0, 0, w, h), base)
+        if self.item.pixmap is not None and self.item.kind == "item":
+            glow = QLinearGradient(0, 0, w, h)
+            glow.setColorAt(0, Qt.GlobalColor.transparent)
+            tint = QColor(colors.accent)
+            tint.setAlpha(20)
+            glow.setColorAt(.74, tint)
+            glow.setColorAt(1, Qt.GlobalColor.transparent)
+            painter.fillRect(self.rect(), glow)
+            painter.fillRect(0, h - 1, w, 1, QColor(colors.line))
+            return
         faint = QColor(colors.accent)
         faint.setAlpha(46)
         strong = QColor(colors.accent)

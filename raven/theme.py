@@ -37,6 +37,7 @@ class Palette:
     line_strong: str = "#44484d"
     accent_soft: str = "#2a2118"
     danger: str = "#cf6f62"
+    success: str = "#8fbf8f"
     radius_sm: int = 4
     radius_lg: int = 10
 
@@ -47,21 +48,24 @@ PALETTES = {
         text="#f2ece2", muted="#9b9d9f", accent="#e2ad71", selected="#3a2c1e",
         hover="#232629", ink="#1c1308", radius=7,
         panel_alt="#131518", sunken="#121416", line_strong="#45494f",
-        accent_soft="#2b2218", danger="#cf6f62", radius_sm=4, radius_lg=10,
+        accent_soft="#2b2218", danger="#cf6f62", success="#8fbf8f",
+        radius_sm=4, radius_lg=10,
     ),
     "atlas": Palette(
         bg="#ecebe5", panel="#fbfaf6", field="#f4f2eb", line="#d7d6cc",
         text="#1e2b28", muted="#5f6f69", accent="#13695c", selected="#d9ece4",
         hover="#e8ece5", ink="#ffffff", radius=9,
         panel_alt="#f6f4ed", sunken="#f0eee6", line_strong="#b7bcb2",
-        accent_soft="#e2efe9", danger="#a5453b", radius_sm=5, radius_lg=13,
+        accent_soft="#e2efe9", danger="#a5453b", success="#2c7a55",
+        radius_sm=5, radius_lg=13,
     ),
     "signal": Palette(
         bg="#070d17", panel="#0e1725", field="#142134", line="#22374a",
         text="#e3f2fb", muted="#90a9c1", accent="#4fd8c6", selected="#10333c",
         hover="#162a3d", ink="#04201f", radius=3,
         panel_alt="#0b1420", sunken="#0a111d", line_strong="#34516a",
-        accent_soft="#0d2c30", danger="#e0786b", radius_sm=2, radius_lg=6,
+        accent_soft="#0d2c30", danger="#e0786b", success="#3ee6a8",
+        radius_sm=2, radius_lg=6,
     ),
 }
 
@@ -100,7 +104,11 @@ QLabel#subtitle, QLabel#shortcut, QLabel#details, QLabel#indexCount,
 QLabel#entrySources, QLabel#fieldHint, QLabel#pageDescription { color: $muted; }
 QLabel#shortcut, QLabel#indexCount, QLabel#entrySources, QLabel#fieldHint { font-size: 12px; }
 QLabel#pageDescription { font-size: 13px; }
-QLabel#status { color: $accent; font-size: 12px; }
+QWidget#statusLine { background: transparent; }
+QLabel#statusText { font-size: 12px; }
+QLabel#cacheCount { color: $accent; font-size: 12px; font-weight: bold; }
+QProgressBar#cacheTrack { background: $line_strong; border: none; border-radius: 2px; }
+QProgressBar#cacheTrack::chunk { background: $accent; border-radius: 2px; }
 QLabel#emptyTitle { font-size: 15px; font-weight: bold; }
 QLabel#emptyHint { color: $muted; font-size: 12px; }
 QLabel#badge { background: $accent_soft; color: $accent; border: 1px solid $accent;
@@ -128,6 +136,11 @@ QPushButton#toggle, QPushButton#primary { background: $accent; color: $ink;
 QPushButton#toggle:hover, QPushButton#primary:hover { border-color: $text; }
 QPushButton#toggle:focus, QPushButton#primary:focus { border-color: $text; }
 QPushButton#toggle:pressed, QPushButton#primary:pressed { border-color: $ink; }
+QPushButton#weaponDownload { background: $accent; color: $ink; font-weight: bold;
+    border: 1px solid $accent; padding: 4px 8px; margin-right: 6px; font-size: 13px; }
+QPushButton#weaponDownload:hover, QPushButton#weaponDownload:focus { border-color: $text; }
+QPushButton#weaponDownload:pressed { border-color: $ink; }
+QPushButton#weaponDownload:disabled { background: $accent_soft; color: $accent; }
 
 QPushButton#quietButton, QToolButton#quietButton { background: transparent; border-color: transparent;
     color: $muted; padding: 4px 7px; }
@@ -154,6 +167,12 @@ QPushButton#articleLanguage:checked { background: $accent_soft; color: $accent; 
 QPushButton#articleLanguage:focus { border-color: $accent; }
 QPushButton#saveEntry { padding: 4px 10px; }
 QToolButton#compactCategory { padding: 0; }
+QWidget#navigationStage, QWidget#indexListing { background: transparent; }
+QPushButton#categorySwitch {
+    background: $accent_soft; color: $accent; border: 1px solid $line_strong;
+    border-radius: 5px; font-weight: bold; text-align: left; padding: 0 8px;
+}
+QPushButton#categorySwitch:hover, QPushButton#categorySwitch:focus { border-color: $accent; }
 QPushButton#captionButton, QPushButton#captionClose {
     background: transparent; border: 1px solid transparent; border-radius: 0; padding: 0; }
 QPushButton#captionButton:hover { background: $hover; }
@@ -337,6 +356,7 @@ def stylesheet(key: str) -> str:
 
 
 _PATHS = {
+    "download": "M12 3V15M7 10L12 15L17 10M4 15V20H20V15",
     "book": "M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21",
     "map": "M3 6L9 3L15 6L21 3V18L15 21L9 18L3 21ZM9 3V18M15 6V21",
     "tarkov-map": "M3 6.5L9 4L15 6.5L21 4V17.5L15 20L9 17.5L3 20ZM9 4V17.5M15 6.5V20",

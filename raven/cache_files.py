@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 from PySide6.QtCore import QFile
 
-from .images import image_card_stem
+from .images import TARGET_WIDTHS, image_card_stem, target_filename
 
 
 LEGACY_SECTIONS = ("常用特质", "地图", "游戏模式")
@@ -31,6 +31,8 @@ def cache_paths(root: Path, wiki, images, maps) -> list[Path]:
         stems = {image_card_stem(card).lower() for group in wiki.groups.values()
                  for card in group if card.wiki_image}
         hashed_stems = {stem[:52] for stem in stems}
+        candidates.extend(Path("images", target_filename(card)) for group in wiki.groups.values()
+                          for card in group if card.wiki_image and card.section in TARGET_WIDTHS)
         for path in sorted((root / "images").iterdir()):
             if path.suffix.lower() != ".png":
                 continue

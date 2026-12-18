@@ -3,10 +3,11 @@ from math import cos, pi, sin
 from urllib.parse import quote
 
 from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFontMetrics, QKeySequence, QPainter, QPen, QPolygonF, QShortcut
+from PySide6.QtGui import QColor, QFontMetrics, QIcon, QKeySequence, QPainter, QPen, QPolygonF, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
+    QDialog,
     QListWidget,
     QMenu,
     QTextBrowser,
@@ -23,11 +24,13 @@ from PySide6.QtWidgets import (
 )
 
 from .catalog_view import EntryBanner, EntryDelegate
+from .category_navigation import CategoryNavigation
 from .theme import PALETTES, glyph, raven_mark, stylesheet, wordmark
 from .images import ImageCache, local_pixmap
 from .library import CATEGORY_TREE, Card, Preferences
 from .map_page import MapPage
 from .settings import SettingsPage
+from .status_mark import StatusLine
 from .tarkov_shell import TarkovShell
 from .titlebar import CornerGrip, HeaderBar
 from .wiki import WikiCache
@@ -40,6 +43,7 @@ IMAGE_GROUPS = {
     "consumables": ("消耗品", ("消耗品",), "图标"),
     "traits": ("特质", TRAIT_SECTIONS, "图标"),
     "target": ("目标", ("首领", "野外目标", "怪物"), "图像"),
+    "weapons": ("武器", ("武器",), "图像"),
 }
 WEAPON_STAT_LABELS = {
     "Damage": ("伤害", "Damage"),
@@ -477,6 +481,7 @@ class ReferenceWindow(QWidget):
         self.images = images
         self.maps = maps
         self.batch_state: dict[str, tuple[int, int]] = {}
+        self.batch_errors: dict[str, str] = {}
         self.preferences = preferences
         self.compact = compact
         self.settings_key = "floating" if compact else "main"
@@ -624,10 +629,11 @@ class ReferenceWindow(QWidget):
         self.favorites_only = QPushButton("仅收藏")
         self.favorites_only.setCheckable(True)
         search_row = QHBoxLayout()
-        self.section = CategoryButton()
         if compact:
+            self.section = CategoryButton()
             self.section.setObjectName("compactCategory")
             self.section.setFixedWidth(104)
+            search_row.addWidget(self.section)
             self.search.setPlaceholderText("搜索资料")
             for control in (self.section, self.search, self.favorites_only):
                 control.setFixedHeight(30)
@@ -636,12 +642,10 @@ class ReferenceWindow(QWidget):
             self.search_icon = self.search.addAction(glyph("search", PALETTES[self.theme].muted),
                                                      QLineEdit.ActionPosition.LeadingPosition)
             self.search_icon.triggered.connect(self.focus_search)
-            self.section.setFixedWidth(132)
             self.favorites_only.setFixedWidth(104)
-            for control in (self.section, self.search, self.favorites_only):
+            for control in (self.search, self.favorites_only):
                 control.setFixedHeight(36)
             search_row.setSpacing(8)
-        search_row.addWidget(self.section)
         search_row.addWidget(self.search, 1)
         search_row.addWidget(self.favorites_only)
         library_layout.addLayout(search_row)
@@ -654,15 +658,13 @@ class ReferenceWindow(QWidget):
         self.entries.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self.entries.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.entries.setTextElideMode(Qt.TextElideMode.ElideRight)
-        self.entries.setVisible(not compact)
         body = QHBoxLayout()
         body.setSpacing(14)
         library_layout.addLayout(body, 1)
-        self.index_panel = QFrame()
-        self.index_panel.setObjectName("index")
-        self.index_panel.setVisible(not compact)
-        index_layout = QVBoxLayout(self.index_panel)
-        index_layout.setContentsMargins(6, 8, 4, 6)
+        listing = QWidget(library)
+        listing.setObjectName("indexListing")
+        index_layout = QVBoxLayout(listing)
+        index_layout.setContentsMargins(0, 0, 0, 0)
         index_heading = QHBoxLayout()
         index_heading.setContentsMargins(10, 2, 10, 8)
         label = QLabel("资料索引")
@@ -675,7 +677,14 @@ class ReferenceWindow(QWidget):
         index_layout.addLayout(index_heading)
         index_layout.addWidget(self.entries, 1)
         self.entries.setItemDelegate(EntryDelegate(self))
-        body.addWidget(self.index_panel)
+        if compact:
+            listing.hide()
+        else:
+            self.section = CategoryNavigation(cards, listing, self.entries)
+            self.index_panel = self.section
+            body.addWidget(self.index_panel)
+            self.search.textChanged.connect(self.show_index)
+            self.favorites_only.toggled.connect(self.show_index)
         self.card = QFrame()
         self.card.setObjectName("card")
         card_layout = QVBoxLayout(self.card)
@@ -714,6 +723,20 @@ class ReferenceWindow(QWidget):
             chinese.setChecked(True)
             self.english.toggled.connect(self.update_cache)
             language_row.addStretch()
+            self.weapon_download = QPushButton()
+            self.weapon_download.setObjectName("weaponDownload")
+            self.weapon_download.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.weapon_download.clicked.connect(lambda: self.fetch_group("weapons"))
+            self.weapon_download.hide()
+            self.weapon_result = None
+            language_row.addWidget(self.weapon_download)
+            self.cache_art = QToolButton()
+            self.cache_art.setObjectName("quietButton")
+            self.cache_art.setFixedSize(28, 28)
+            self.cache_art.clicked.connect(self.fetch_image)
+            self.cache_art.hide()
+            language_row.addWidget(self.cache_art)
+            self.banner.item.clicked.connect(self.enlarge_item)
             language_row.addWidget(self.artwork)
             language_row.addSpacing(6)
             language_row.addWidget(self.favorite_button)
@@ -793,20 +816,20 @@ class ReferenceWindow(QWidget):
             self.tabs.currentChanged.connect(self.sync_tab_icons)
         preferences.option_changed.connect(self.apply_option)
 
-        self.status = QLabel()
-        self.status.setWordWrap(True)
-        self.status.setObjectName("status")
-        self.status.hide()
-        layout.addWidget(self.status)
-        self.shortcut = QLabel()
-        self.shortcut.setWordWrap(True)
-        self.shortcut.setObjectName("shortcut")
+        self.status = StatusLine()
+        self.hotkey_error = ""
+        self.hotkey_available = True
+        self.shortcut = None
         self.footer_bar = QWidget()
         footer = QHBoxLayout(self.footer_bar)
         footer.setContentsMargins(0, 0, 0, 0)
         footer.setSpacing(10)
-        footer.addWidget(self.shortcut, 1)
         if compact:
+            layout.addWidget(self.status)
+            self.shortcut = QLabel()
+            self.shortcut.setWordWrap(True)
+            self.shortcut.setObjectName("shortcut")
+            footer.addWidget(self.shortcut, 1)
             self.pager = QWidget()
             pager_row = QHBoxLayout(self.pager)
             pager_row.setContentsMargins(0, 0, 0, 0)
@@ -832,6 +855,8 @@ class ReferenceWindow(QWidget):
             footer.addWidget(self.pager)
             self.tabs.currentChanged.connect(lambda index: self.pager.setVisible(index == 0))
         else:
+            self.footer_bar.setMinimumHeight(22)
+            footer.addStretch(1)
             self.library_hint = QLabel("Ctrl K  搜索    ↑ ↓  切换条目")
             self.library_hint.setObjectName("shortcut")
             self.tabs.currentChanged.connect(
@@ -841,7 +866,15 @@ class ReferenceWindow(QWidget):
         size_grip = CornerGrip(self)
         self.header.maximized_changed.connect(size_grip.setHidden)
         footer.addWidget(size_grip, 0, Qt.AlignmentFlag.AlignBottom)
-        layout.addWidget(self.footer_bar)
+        if compact:
+            layout.addWidget(self.footer_bar)
+        else:
+            # Share the existing footer baseline, so a batch never resizes the reader.
+            bottom = QHBoxLayout()
+            bottom.setSpacing(12)
+            bottom.addWidget(self.status, 1, Qt.AlignmentFlag.AlignVCenter)
+            bottom.addWidget(self.footer_bar)
+            layout.addLayout(bottom)
 
         self.active_card: Card | None = None
         self.entries.currentRowChanged.connect(self.display)
@@ -851,7 +884,7 @@ class ReferenceWindow(QWidget):
         self.favorite_button.clicked.connect(self.toggle_favorite)
         self.preferences.favorites_changed.connect(self.refresh)
         self.preferences.translation_changed.connect(self.update_translation)
-        self.preferences.save_failed.connect(self.show_status)
+        self.preferences.save_failed.connect(self.status.show_failed)
         self.apply_appearance()
         self.refresh()
         if cache and not compact:
@@ -874,8 +907,10 @@ class ReferenceWindow(QWidget):
             self.body_layout.setSpacing(0)
         self.settings_button.setVisible(self.hunt_selected)
         self.window_button.setVisible(self.hunt_selected)
-        self.shortcut.setVisible(self.hunt_selected)
-        self.library_hint.setVisible(self.hunt_selected and self.tabs.currentIndex() == 0)
+        if self.shortcut is not None:
+            self.shortcut.setVisible(self.hunt_selected and self.hotkey_available)
+        if not self.compact:
+            self.library_hint.setVisible(self.hunt_selected and self.tabs.currentIndex() == 0)
         self.find.setEnabled(self.hunt_selected and self.tabs.currentIndex() == 0)
         self.module_changed.emit(self.hunt_selected)
 
@@ -915,6 +950,7 @@ class ReferenceWindow(QWidget):
     def apply_appearance(self):
         palette = PALETTES[self.theme]
         self.section.set_theme(palette)
+        self.status.set_colors(palette.accent, palette.success, palette.danger, palette.text)
         if not self.compact:
             self.tabs.setIconSize(QSize(16, 16))
             self.sync_tab_icons(self.tabs.currentIndex())
@@ -936,11 +972,20 @@ class ReferenceWindow(QWidget):
         narrow = self.width() < 860
         if hasattr(self, "preview"):
             self.preview.set_wide_allowed(not narrow)
+            if not self.weapon_download.isHidden():
+                self.update_weapon_download()
+            self.size_cache_button()
         self.index_panel.setFixedWidth(max(196, min(276, self.width() // 4)))
         self.article.setSpacing(6 if tight else 10)
         margin = 12 if tight else (16 if narrow else 24)
         self.article.setContentsMargins(margin, 6 if tight else 12, margin, 8 if tight else 14)
         height = 76 if tight else (100 if dense else (104 if narrow else 122))
+        if self.banner.item.pixmap is not None:
+            height = 96 if tight else (122 if narrow or dense else 148)
+            if self.banner.item.kind == "scene":
+                height = 108 if tight else (136 if narrow else 166)
+            elif self.banner.item.kind == "badge":
+                height = 96 if tight else (118 if narrow or dense else 132)
         self.banner.setFixedHeight(height)
 
     def resizeEvent(self, event):
@@ -949,8 +994,13 @@ class ReferenceWindow(QWidget):
         super().resizeEvent(event)
 
     def focus_search(self):
+        self.show_index()
         self.search.setFocus()
         self.search.selectAll()
+
+    def show_index(self):
+        if not self.compact and self.section.opened:
+            self.section.switch(focus=False)
 
     def clear_filters(self):
         self.search.clear()
@@ -969,14 +1019,28 @@ class ReferenceWindow(QWidget):
         return super().eventFilter(watched, event)
 
     def set_hotkey_available(self, available: bool) -> None:
+        self.hotkey_available = available
         label = self.preferences.options["hotkey"]
-        self.shortcut.setVisible(self.hunt_selected and (available or not self.compact))
+        description = f"{label}  显示或隐藏速查窗"
+        if self.compact:
+            self.shortcut.setVisible(self.hunt_selected and available)
+            if available:
+                self.shortcut.setText(label)
+                self.shortcut.setToolTip(description)
+                self.shortcut.setAccessibleName(description)
+            else:
+                self.shortcut.setText("")
+                self.shortcut.setToolTip("")
+                self.shortcut.setAccessibleName("")
+            return
         if available:
-            description = f"{label}  显示或隐藏速查窗"
-            self.shortcut.setText(label if self.compact else description)
-            self.shortcut.setToolTip(description)
-        else:
-            self.shortcut.setText(f"{label} 注册失败，请在设置中更换快捷键。")
+            if self.hotkey_error and self.status.message() == self.hotkey_error:
+                self.status.clear()
+            self.hotkey_error = ""
+            return
+        message = f"速查窗快捷键 {label} 注册失败，请在设置中更换快捷键。"
+        self.hotkey_error = message
+        self.status.show_failed(message)
 
     def refresh(self) -> None:
         query = self.search.text()
@@ -998,7 +1062,6 @@ class ReferenceWindow(QWidget):
         self.entries.setCurrentRow(row)
         self.entries.blockSignals(False)
         self.result_count.setText(f"{len(self.matches)} 条")
-        self.index_panel.setVisible(not self.compact and bool(self.matches))
         self.display(self.entries.currentRow())
 
     def navigate(self, step):
@@ -1042,8 +1105,8 @@ class ReferenceWindow(QWidget):
 
     def article_section(self, heading, text):
         colors = PALETTES[self.theme]
-        return (f'<p style="color:{colors.accent};font-size:14px;margin:8px 0 4px"><b>◆　{heading}</b></p>'
-                f'<p style="line-height:160%;margin:0 0 16px">{text}</p>')
+        title = f'<p style="color:{colors.accent};font-size:14px;margin:8px 0 4px"><b>◆　{heading}</b></p>'
+        return title + (f'<p style="line-height:160%;margin:0 0 16px">{text}</p>' if text else "")
 
     @staticmethod
     def weapon_stat_rows(card: Card) -> dict[str, str]:
@@ -1150,16 +1213,17 @@ class ReferenceWindow(QWidget):
         return ReferenceWindow._append_card_stats(card, english, lines)
 
     @staticmethod
-    def _append_card_stats(card: Card, english: bool, lines: list[str]) -> list[str]:
+    def target_pairs(card: Card, english: bool) -> list[tuple[str, str]]:
+        pairs = []
         if card.health:
-            lines.append(f"{'HP' if english else '生命值'}　{card.health:,}")
+            pairs.append(('HP' if english else '生命值', f'{card.health:,}'))
         if card.xp and card.banish_xp:
             kill, banish = ("Kill", "Banish") if english else ("击败", "驱逐")
-            lines.append(f"{'XP' if english else '经验'}　{kill} {card.xp:,} · {banish} {card.banish_xp:,}")
+            pairs.append(('XP' if english else '经验', f"{kill} {card.xp:,} · {banish} {card.banish_xp:,}"))
         elif card.banish_xp:
-            lines.append(f"{'XP' if english else '经验'}　{'Banish' if english else '驱逐'} {card.banish_xp:,}")
+            pairs.append(('XP' if english else '经验', f"{'Banish' if english else '驱逐'} {card.banish_xp:,}"))
         elif card.xp:
-            lines.append(f"{'XP' if english else '经验'}　{card.xp:,}")
+            pairs.append(('XP' if english else '经验', f"{card.xp:,}"))
         if card.multipliers:
             for key, label_en, label_zh in (("head", "Head", "头部"), ("chest", "Chest", "胸部"),
                                             ("arms", "Arms", "手臂"), ("legs", "Legs", "腿部")):
@@ -1167,8 +1231,32 @@ class ReferenceWindow(QWidget):
                     continue
                 value = card.multipliers[key]
                 shown = "—" if value is None else f"×{value:g}"
-                lines.append(f"{label_en if english else label_zh} {shown}")
+                pairs.append((label_en if english else label_zh, shown))
+        return pairs
+
+    @staticmethod
+    def _append_card_stats(card: Card, english: bool, lines: list[str]) -> list[str]:
+        for label, value in ReferenceWindow.target_pairs(card, english):
+            space = "　" if label in ("HP", "XP", "生命值", "经验") else " "
+            lines.append(label + space + value)
         return lines
+
+    def stats_table(self, items: list[tuple[str, str]]) -> str:
+        colors = PALETTES[self.theme]
+        parts = []
+        for index in range(0, len(items), 2):
+            bg = colors.panel if (index // 2) % 2 == 0 else colors.field
+            cells = []
+            for label, value in items[index:index + 2]:
+                cells.append(
+                    f'<td width="20%" style="color:{colors.muted};font-size:12px">{escape(label)}</td>'
+                    f'<td width="30%" style="color:{colors.text};font-size:13px">{escape(value)}</td>'
+                )
+            if len(items[index:index + 2]) == 1:
+                cells.append('<td width="20%"></td><td width="30%"></td>')
+            parts.append(f'<tr bgcolor="{bg}">' + "".join(cells) + "</tr>")
+        # Leave room for QTextDocument's fractional column rounding.
+        return '<table cellspacing="0" cellpadding="5" width="99%">' + "".join(parts) + "</table>"
 
     def weapon_stats_html(self, card: Card, english: bool = False) -> str:
         colors = PALETTES[self.theme]
@@ -1195,24 +1283,7 @@ class ReferenceWindow(QWidget):
             return (f'<p style="color:{colors.accent};font-size:14px;margin:10px 0 4px">'
                     f'<b>◆　{escape(text)}</b></p>')
 
-        def table_rows(items: list[tuple[str, str]]) -> str:
-            parts = []
-            for index in range(0, len(items), 2):
-                bg = colors.panel if (index // 2) % 2 == 0 else colors.field
-                cells = []
-                for label, value in items[index:index + 2]:
-                    cells.append(
-                        f'<td width="20%" style="color:{colors.muted};font-size:12px">{escape(label)}</td>'
-                        f'<td width="30%" style="color:{colors.text};font-size:13px">{escape(value)}</td>'
-                    )
-                if len(items[index:index + 2]) == 1:
-                    cells.append('<td width="20%"></td><td width="30%"></td>')
-                parts.append(f'<tr bgcolor="{bg}">' + "".join(cells) + "</tr>")
-            return "".join(parts)
-
-        sections = [heading("Weapon stats" if english else "基础参数"),
-                    '<table cellspacing="0" cellpadding="5" width="100%">',
-                    table_rows(pairs), "</table>"]
+        sections = [heading("Weapon stats" if english else "基础参数"), self.stats_table(pairs)]
 
         falloff = (card.weapon_stats or {}).get("damage_by_distance") or {}
         distances = [str(value) for value in falloff.get("distances") or []]
@@ -1240,7 +1311,7 @@ class ReferenceWindow(QWidget):
                     for v in row.get("values") or []
                 )
                 fall_parts.append(f'<tr bgcolor="{bg}">{cells}</tr>')
-            sections.extend(['<table cellspacing="0" cellpadding="4" width="100%">',
+            sections.extend(['<table cellspacing="0" cellpadding="4" width="99%">',
                              "".join(fall_parts), "</table>"])
         return "".join(sections)
 
@@ -1260,9 +1331,12 @@ class ReferenceWindow(QWidget):
             page = "https://huntshowdown.wiki.gg/wiki/" + quote(card.wiki_page)
             local_art = local_pixmap(card)
             self.artwork.setVisible(bool(card.wiki_image) or local_art is not None)
+            self.show_image(card)
             if card.wiki_image:
-                image_path = quote(card.wiki_image.replace(" ", "_"), safe=":")
-                _label, noun = self.group_text(self.image_group(card))
+                source = self.images.legacy_sources.get(card.id, card.wiki_image) if self.images else card.wiki_image
+                image_path = quote(source.replace(" ", "_"), safe=":")
+                group = self.image_group(card)
+                noun = "图像" if card.section == "弹药" else self.group_text(group)[1]
                 self.artwork.setText(f'<a style="color:{colors.accent}" '
                                      f'href="https://huntshowdown.wiki.gg/wiki/{image_path}">Wiki {noun} ↗</a>')
                 self.artwork.setToolTip("在浏览器打开 Wiki 图片页及其版权说明")
@@ -1280,18 +1354,17 @@ class ReferenceWindow(QWidget):
                 else:
                     body = (f'<p style="color:{colors.muted}">这条资料还没有英文缓存。'
                             '可在「设置 → 离线资料」更新所属板块，或打开下方的 Wiki 原文。</p>')
-                stats = self.stat_lines(card, True)
                 if weapon_card:
                     body += self.weapon_stats_html(card, True)
                 elif stats:
-                    body += '<p style="line-height:160%;margin:0 0 16px">' + "<br>".join(stats) + "</p>"
+                    body += self.article_section("Base stats", "") + self.stats_table(self.target_pairs(card, True))
             else:
                 notes = escape(card.notes).replace("\n", "<br>")
-                body = self.article_section("要点", summary)
+                body = self.article_section("特质效果" if card.section in TRAIT_SECTIONS else "要点", summary)
                 if weapon_card:
                     body += self.weapon_stats_html(card)
                 elif stats:
-                    body += self.article_section("基础数据", "<br>".join(stats))
+                    body += self.article_section("基础数据", "") + self.stats_table(self.target_pairs(card, False))
                 if notes:
                     body += self.article_section("补充说明", notes)
             sources = (
@@ -1303,7 +1376,6 @@ class ReferenceWindow(QWidget):
             )
             if self.sources.text() != sources:
                 self.sources.setText(sources)
-            self.show_image(card)
         if self.reader.property("content") != body:
             self.reader.setProperty("content", body)
             self.reader.setHtml(body)
@@ -1311,7 +1383,7 @@ class ReferenceWindow(QWidget):
     @staticmethod
     def image_group(card: Card) -> str:
         for group, (_, sections, _noun) in IMAGE_GROUPS.items():
-            if card.section in sections:
+            if any(section in card.filter_sections for section in sections):
                 return group
         return ""
 
@@ -1322,25 +1394,100 @@ class ReferenceWindow(QWidget):
 
     def group_cards(self, group: str) -> list[Card]:
         sections = IMAGE_GROUPS[group][1]
-        return [card for card in self.cards if card.section in sections and card.wiki_image]
+        return [card for card in self.cards
+                if card.wiki_image and any(section in card.filter_sections for section in sections)]
+
+    def enlarge_item(self) -> None:
+        pixmap = self.banner.item.pixmap
+        if pixmap is None:
+            return
+        dialog = QDialog(self)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.setWindowTitle(self.active_card.name + " · 图片预览")
+        layout = QVBoxLayout(dialog)
+        view = QLabel()
+        bounds = self.screen().availableGeometry().size() * .8
+        limit = pixmap.size() if self.banner.item.kind == "scene" else QSize(1024, 640)
+        if self.banner.item.kind == "badge":
+            limit = QSize(128, 128)
+            view.setStyleSheet("background: #181a1c; padding: 16px")
+        view.setPixmap(pixmap.scaled(bounds.boundedTo(limit),
+                                    Qt.AspectRatioMode.KeepAspectRatio,
+                                    Qt.TransformationMode.SmoothTransformation))
+        layout.addWidget(view)
+        dialog.open()
+
+    def update_weapon_download(self):
+        button = self.weapon_download
+        compact = self.width() < 830
+        progress = self.batch_state.get("weapons")
+        text = "缓存预览图"
+        short = "全部原图"
+        tip = "缓存全部武器原图，升级旧缩略图并跳过已有原图"
+        if progress:
+            done, total = progress
+            short = f"{done}/{total}"
+            text = tip = f"缓存中  {done}/{total}"
+        elif self.weapon_result:
+            cached, failed = self.weapon_result
+            if failed:
+                short = "重试"
+                text = tip = f"重试 {failed} 张失败原图"
+            else:
+                short = "已缓存"
+                text = tip = f"已缓存 {cached} 张原图"
+        button.setEnabled(progress is None)
+        button.setText(short if compact else text)
+        button.setToolTip(tip)
+        button.setAccessibleName(text)
+        button.setIcon(QIcon() if compact else glyph("download", PALETTES[self.theme].ink))
+
+    def size_cache_button(self):
+        wide = self.width() >= 860 and bool(self.cache_art.text())
+        self.cache_art.setToolButtonStyle(Qt.ToolButtonTextBesideIcon if wide else Qt.ToolButtonIconOnly)
+        self.cache_art.setFixedWidth(148 if wide else 28)
 
     def show_image(self, card: Card) -> None:
         if self.compact:
             return
-        local = local_pixmap(card)
-        if local is None and (self.images is None or not card.wiki_image):
+        group = self.image_group(card)
+        item = group in ("weapons", "tools", "consumables", "target", "traits") or card.section == "弹药"
+        available = self.images is not None and bool(card.wiki_image)
+        pixmap = self.images.pixmap(card) if item and available else local_pixmap(card)
+        legacy = bool(self.images and card.id in self.images.legacy_sources)
+        previous = self.banner.item.kind if self.banner.item.pixmap is not None else None
+        self.banner.set_item(pixmap, legacy=legacy)
+        self.banner.item.setToolTip("本地示意图 · 点击放大" if not card.wiki_image else "点击查看完整图片")
+        self.cache_art.setText({"target": "缓存目标高清图", "traits": "缓存特质图标"}.get(group, ""))
+        if previous != (self.banner.item.kind if pixmap is not None else None):
+            self.adjust_article()
+        else:
+            self.size_cache_button()
+        weapon = group == "weapons" and self.images is not None
+        self.weapon_download.setVisible(weapon)
+        self.cache_art.setVisible(not weapon and item and available and (bool(group) or pixmap is None))
+        if item:
+            self.preview.hide()
+            self.preview_column.hide()
+            if weapon:
+                self.update_weapon_download()
+            elif available:
+                label, noun = self.group_text(group) if group else ("弹药", "图像")
+                busy = self.images.is_fetching(card) or (group and self.images.is_batching(group))
+                action = f"缓存全部{label}{noun}" if group else "缓存弹药图像"
+                error = self.images.errors.get(card.id)
+                tip = f"正在{action}…" if busy else (f"{error}\n点击重试{action}" if error else action)
+                self.cache_art.setIcon(glyph("download", PALETTES[self.theme].accent))
+                self.cache_art.setEnabled(not busy)
+                self.cache_art.setToolTip(tip)
+                self.cache_art.setAccessibleName(tip)
+            return
+        if not available:
             self.preview.hide()
             self.preview_column.hide()
             return
         self.preview_column.show()
         self.preview.show()
-        if local is not None:
-            self.preview.show_pixmap(local)
-            self.preview.setCursor(Qt.CursorShape.ArrowCursor)
-            self.preview.setToolTip("本地示意图：由 RAVEN 绘制，未使用第三方图像素材")
-            self.set_preview_cached(True)
-            return
-        group = self.image_group(card)
         label, noun = self.group_text(group) if group else ("", "牌面")
         if group and self.images.is_batching(group):
             done, total = self.batch_state.get(group, (0, 0))
@@ -1387,15 +1534,18 @@ class ReferenceWindow(QWidget):
         self.preview.style().unpolish(self.preview)
         self.preview.style().polish(self.preview)
 
+    def fetch_group(self, group: str) -> None:
+        if self.images is not None and not self.images.is_batching(group):
+            self.images.request_group(self.group_cards(group), group)
+        self.refresh_batch_preview(group)
+
     def fetch_image(self) -> None:
         card = self.active_card
         if card is None or self.images is None or not card.wiki_image:
             return
         group = self.image_group(card)
         if group:
-            if not self.images.is_batching(group):
-                self.images.request_group(self.group_cards(group), group)
-            self.show_image(card)
+            self.fetch_group(group)
             return
         if self.images.is_fetching(card) or self.images.has(card):
             return
@@ -1404,18 +1554,35 @@ class ReferenceWindow(QWidget):
         self.show_image(card)
 
     def batch_progress(self, group: str, done: int, total: int) -> None:
+        self.batch_errors.pop(group, None)
         self.batch_state[group] = (done, total)
-        label, noun = self.group_text(group)
-        self.show_status(f"正在缓存{label}{noun}… {done} / {total}")
+        self._show_batch_progress(group, done, total)
         self.refresh_batch_preview(group)
+
+    def _show_batch_progress(self, group: str, done: int, total: int) -> None:
+        label, noun = self.group_text(group)
+        self.status.show_batch(f"正在缓存{label}{noun}", done, total)
 
     def batch_finished(self, group: str, cached: int, failed: int) -> None:
         self.batch_state.pop(group, None)
+        if group == "weapons":
+            self.weapon_result = (cached, failed)
         label, noun = self.group_text(group)
         message = f"{label}{noun}缓存完成：{cached} 张"
         if failed:
             message += f"，{failed} 张失败"
-        self.show_status(message)
+            self.batch_errors[group] = message
+        else:
+            self.batch_errors.pop(group, None)
+        if self.batch_state:
+            active_group, (done, total) = next(reversed(self.batch_state.items()))
+            self._show_batch_progress(active_group, done, total)
+        elif self.batch_errors:
+            # A later successful batch must not hide a concurrent failure.
+            self.status.show_failed("；".join(self.batch_errors.values()), persistent=True)
+            self.batch_errors.clear()
+        else:
+            self.status.show_done(message)
         self.refresh_batch_preview(group)
 
     def refresh_batch_preview(self, group: str) -> None:
@@ -1423,8 +1590,12 @@ class ReferenceWindow(QWidget):
             self.show_image(self.active_card)
 
     def update_images(self, card_id: str) -> None:
+        if not card_id:
+            self.weapon_result = None
+            self.batch_state.clear()
+            self.batch_errors.clear()
         if self.active_card and (not card_id or self.active_card.id == card_id):
-            self.show_image(self.active_card)
+            self.render(self.active_card)
 
     def image_failed(self, card_id: str, message: str) -> None:
         if self.active_card and self.active_card.id == card_id:
@@ -1433,16 +1604,13 @@ class ReferenceWindow(QWidget):
                 return
             noun = self.group_text(group)[1] if group else "牌面"
             self.show_image(self.active_card)
-            self.show_status(f"{noun}获取失败：{message}")
+            self.status.show_failed(f"{noun}获取失败：{message}", persistent=True)
 
     def toggle_favorite(self) -> None:
         if self.active_card is not None:
-            self.status.hide()
+            if self.status.status not in ("running", "done") and not self.status.persistent:
+                self.status.clear()
             self.preferences.toggle_favorite(self.active_card.id)
-
-    def show_status(self, message: str) -> None:
-        self.status.setText(message)
-        self.status.show()
 
     def restore_position(self) -> None:
         saved = self.preferences.geometry(self.settings_key)

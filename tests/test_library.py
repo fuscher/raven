@@ -15,7 +15,7 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsEllipseItem, QLineEdit, QMessageBox
+from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsEllipseItem, QLabel, QLineEdit, QMessageBox
 from PySide6.QtCore import QBuffer, QEvent, QIODevice, QPoint, QPointF, QRect, QRectF, QSize, Qt, QUrl
 from PySide6.QtGui import QImage, QKeySequence, QMouseEvent, QPixmap
 from PySide6.QtNetwork import QNetworkReply
@@ -29,7 +29,7 @@ from raven.hotkey import (
     HOTKEY_LABEL, OVERLAY_HOTKEY_LABEL, TARKOV_SHORTCUTS, HotkeyReceiver,
     KeyboardHookEvent, hooked_key, shortcut_codes,
 )
-from raven.images import ImageCache, image_info_url, image_url, png_bytes
+from raven.images import ImageCache, image_info_url, image_stem, image_url, png_bytes
 from raven.library import CATEGORY_TREE, Preferences, load_cards
 from raven.radar_model import RadarModel, RadarState, WARNING_TEXT
 from raven.radar_overlay import (
@@ -55,7 +55,7 @@ from raven.wiki_map import (
     map_identity,
     parse_markers,
 )
-from raven.windows import ImagePreview, ReferenceWindow, STYLE
+from raven.windows import ReferenceWindow, STYLE
 from raven.theme import PALETTES, glyph, stylesheet
 from raven.tarkov_shell import NAV_ITEMS
 from raven.tarkov_map_view import INTERCHANGE_MAPS, MARKER_STORE_VERSION, MapMarker, TarkovMapView, interchange_map_dir
@@ -146,6 +146,19 @@ class LibraryTests(unittest.TestCase):
                 self.assertEqual(sum(card.matches(query) for card in tarot), 1)
         self.assertTrue(self.cards[0].matches("ＢＯＳＳ 屠戶"))
         self.assertEqual([card.id for card in self.cards if card.matches("腐鳄")], ["rotjaw"])
+
+    def test_weapon_image_metadata(self):
+        weapons = [card for card in self.cards if card.wiki_page.startswith("Weapons/")]
+        illustrated = [card for card in weapons if card.wiki_image]
+        self.assertEqual(len(illustrated), 150)
+        self.assertEqual(len({card.wiki_image for card in illustrated}), 150)
+        self.assertTrue(all(card.wiki_image.startswith("File:Weapon ")
+                            and card.wiki_image.endswith(".png")
+                            for card in illustrated))
+        self.assertEqual({card.id for card in weapons if not card.wiki_image},
+                         {"weapon-lancaster", "weapon-lancaster-cleaver"})
+        self.assertEqual(ReferenceWindow.image_group(illustrated[0]), "weapons")
+        self.assertEqual(ReferenceWindow.group_text("weapons"), ("武器", "图像"))
 
     def test_weapon_classification_and_metadata(self):
         weapons = [card for card in self.cards if card.wiki_page.startswith("Weapons/")]
@@ -312,13 +325,15 @@ class LibraryTests(unittest.TestCase):
                     return action
             return None
 
-        ammo = find_action(window.section.menu(), "弹药")
+        compact = ReferenceWindow(self.cards, window.preferences, compact=True)
+        self.addCleanup(compact.close)
+        ammo = find_action(compact.section.menu(), "弹药")
         ammo.trigger()
-        self.assertEqual(window.section.selected_label, "弹药")
-        self.assertTrue(any(action.text().startswith("✓ ") for action in window.section.menu().actions()))
+        self.assertEqual(compact.section.selected_label, "弹药")
+        self.assertTrue(any(action.text().startswith("✓ ") for action in compact.section.menu().actions()))
         ammo.trigger()
-        self.assertEqual(window.section.text(), "全部分类")
-        self.assertFalse(any(action.text().startswith("✓ ") for action in window.section.menu().actions()))
+        self.assertEqual(compact.section.text(), "全部分类")
+        self.assertFalse(any(action.text().startswith("✓ ") for action in compact.section.menu().actions()))
 
         counts = {
             "全部武器": 152, "紧凑弹药": 34, "中型弹": 37, "长型弹药": 18,
@@ -345,6 +360,76 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(len(window.matches), len(self.cards))
         with self.assertRaises(ValueError):
             window.section.set_category("全部资料")
+
+    def test_sidebar_navigation_and_detail_selection(self):
+        window = ReferenceWindow(self.cards, Preferences(self.folder / "sidebar.json"))
+        self.addCleanup(window.close)
+        window.resize(1120, 780)
+        window.show()
+        nav = window.section
+        nav.set_category("中型弹")
+        self.app.processEvents()
+        original = window.active_card
+        bounds = window.card.geometry()
+        QTest.mouseClick(nav.toggle, Qt.MouseButton.LeftButton)
+        QTest.qWait(300)
+        tree = nav.tree
+        self.assertTrue(tree.isVisible())
+        self.assertFalse(window.entries.isVisible())
+        self.assertEqual(tree.expanded, "武器")
+        self.assertTrue(tree.buttons["中型弹"].hasFocus())
+        QTest.mouseClick(tree.buttons["装备"], Qt.MouseButton.LeftButton)
+        QTest.qWait(300)
+        self.assertEqual(tree.groups["武器"].height(), 0)
+        self.assertEqual(tree.expanded, "装备")
+        self.assertEqual(window.active_card, original)
+        self.assertEqual(window.card.geometry(), bounds)
+        QTest.mouseClick(tree.buttons["工具"], Qt.MouseButton.LeftButton)
+        QTest.qWait(280)
+        self.assertEqual(nav.selected_label, "工具")
+        self.assertEqual(len(window.matches), 24)
+        self.assertEqual(window.active_card.section, "工具")
+        self.assertTrue(window.entries.hasFocus())
+        self.assertTrue(tree.isHidden())
+        self.assertEqual(nav.listing.size(), nav.stage.size())
+
+    def test_sidebar_reversal_keyboard_and_empty_results(self):
+        window = ReferenceWindow(self.cards, Preferences(self.folder / "sidebar-keys.json"))
+        self.addCleanup(window.close)
+        window.resize(700, 500)
+        window.show()
+        nav = window.section
+        nav.set_category("近战武器")
+        self.app.processEvents()
+        for _ in range(3):
+            nav.toggle.click()
+            QTest.qWait(45)
+        QTest.qWait(300)
+        tree = nav.tree
+        self.assertTrue(nav.opened)
+        self.assertEqual(nav.progress, 1.)
+        self.assertGreater(tree.verticalScrollBar().maximum(), 0)
+        self.assertTrue(tree.buttons["近战武器"].hasFocus())
+        QTest.keyClick(tree.buttons["近战武器"], Qt.Key.Key_Left)
+        self.assertTrue(tree.buttons["武器"].hasFocus())
+        QTest.keyClick(tree.buttons["武器"], Qt.Key.Key_Right)
+        QTest.keyClick(tree.buttons["全部武器"], Qt.Key.Key_Down)
+        self.assertTrue(tree.buttons["紧凑弹药"].hasFocus())
+        QTest.keyClick(tree.buttons["紧凑弹药"], Qt.Key.Key_Return)
+        self.assertEqual(nav.selected_label, "紧凑弹药")
+        nav.toggle.click()
+        QTest.keyClick(tree.buttons["紧凑弹药"], Qt.Key.Key_Escape)
+        self.assertFalse(nav.opened)
+        self.assertEqual(nav.selected_label, "紧凑弹药")
+        nav.toggle.click()
+        window.focus_search()
+        window.search.setText("no-such-entry-123")
+        self.assertFalse(nav.opened)
+        self.assertTrue(window.search.hasFocus())
+        self.assertFalse(window.matches)
+        self.assertTrue(nav.toggle.isVisible())
+        window.clear_filters()
+        self.assertEqual(window.matches, self.cards)
 
     def test_translation_backup_round_trip(self):
         source = Preferences(self.folder / "source.json")
@@ -600,6 +685,7 @@ class LibraryTests(unittest.TestCase):
         images = ImageCache(source / "images")
         maps = WikiMapCache(source / "maps")
         tarot = wiki.groups["塔罗牌"][0]
+        weapon = next(card for card in wiki.groups["步枪"] if card.wiki_image)
         paths = {
             wiki.path("首领"): json.dumps({
                 "updated": "2026-12-12T12:00",
@@ -608,6 +694,8 @@ class LibraryTests(unittest.TestCase):
             }).encode("utf-8"),
             wiki.path("地图"): b"{}",
             images.path(tarot): make_png(),
+            images.path(weapon): make_png(),
+            images.path(wiki.groups["首领"][0]): b"cached target JPEG",
             images.folder / f"{tarot.id}.png": make_png(),
             maps.data_path(): json.dumps({
                 "schema": 1, "revision": 1, "markers": {"Compounds": [[10, 20, {"label": "Farm"}]]},
@@ -617,7 +705,8 @@ class LibraryTests(unittest.TestCase):
         for path, data in paths.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
-        private = [Path("notes.json"), Path("images/personal.png"), Path("maps/personal.json")]
+        private = [Path("notes.json"), Path("images/personal.png"), Path("images/personal.jpg"),
+                   Path("maps/personal.json")]
         for path in private:
             (source / path).write_bytes(b"personal")
         prefs.toggle_favorite(tarot.id)
@@ -807,7 +896,8 @@ Additional information.
         self.assertIn("生命值", text)
         self.assertIn("2,000", text)
         self.assertIn("驱逐 350", text)
-        self.assertIn("头部 ×0\n胸部 ×0.75\n手臂 ×0.5\n腿部 ×0.5", text)
+        self.assertIn("头部\n×0\n胸部\n×0.75\n手臂\n×0.5\n腿部\n×0.5", text)
+        self.assertIn("<table", window.reader.property("content"))
         self.assertEqual(ReferenceWindow.stat_lines(window.active_card)[-4:],
                          ["头部 ×0", "胸部 ×0.75", "手臂 ×0.5", "腿部 ×0.5"])
 
@@ -816,7 +906,7 @@ Additional information.
         text = window.reader.toPlainText()
         self.assertIn("HP", text)
         self.assertIn("Banish 350", text)
-        self.assertIn("Head ×0\nChest ×0.75\nArms ×0.5\nLegs ×0.5", text)
+        self.assertIn("Head\n×0\nChest\n×0.75\nArms\n×0.5\nLegs\n×0.5", text)
         self.assertEqual(ReferenceWindow.stat_lines(window.active_card, True)[-4:],
                          ["Head ×0", "Chest ×0.75", "Arms ×0.5", "Legs ×0.5"])
         next(button for button in window.english.group().buttons()
@@ -827,7 +917,7 @@ Additional information.
         window.search.setText("肉瘤怪")
         self.app.processEvents()
         self.assertEqual(window.active_card.id, "meathead")
-        self.assertIn("头部 —", window.reader.toPlainText())
+        self.assertIn("头部\n—", window.reader.toPlainText())
         window.search.setText("胆汁织网者")
         self.app.processEvents()
         self.assertEqual(window.active_card.id, "bileweaver")
@@ -950,8 +1040,8 @@ Additional information.
         window.reset_filters.click()
         self.assertEqual(window.matches, self.cards)
         self.assertTrue(window.search.hasFocus())
-        self.assertFalse(window.preview.isHidden())
-        self.assertFalse(window.preview_column.isHidden())
+        self.assertTrue(window.preview_column.isHidden())
+        self.assertTrue(window.cache_art.isVisible())
 
     def test_windows(self):
         prefs = Preferences(self.folder / "preferences.json")
@@ -1161,12 +1251,12 @@ Additional information.
         window.search.setText("医生")
         self.app.processEvents()
         self.assertEqual(window.active_card.id, "doctor")
-        self.assertFalse(window.preview.isHidden())
-        self.assertEqual(window.preview.text(), "点击获取全部特质图标")
-        self.assertEqual(window.preview.mapTo(window, QPoint(0, 0)).y(),
-                         window.reader.mapTo(window, QPoint(0, 0)).y())
+        self.assertTrue(window.preview_column.isHidden())
+        self.assertTrue(window.banner.item.isHidden())
+        self.assertTrue(window.cache_art.isVisible())
+        self.assertEqual(window.cache_art.toolTip(), "缓存全部特质图标")
         with patch.object(empty, "request_group") as request_group:
-            window.preview.clicked.emit()
+            window.cache_art.click()
             request_group.assert_called_once()
             cards, group = request_group.call_args.args
             self.assertEqual(group, "traits")
@@ -1183,12 +1273,12 @@ Additional information.
         window.search.setText("屠夫")
         self.app.processEvents()
         self.assertEqual(window.active_card.id, "butcher")
-        self.assertFalse(window.preview.isHidden())
-        self.assertEqual(window.preview.text(), "点击获取全部目标图像")
-        self.assertEqual(window.preview.mapTo(window, QPoint(0, 0)).y(),
-                         window.reader.mapTo(window, QPoint(0, 0)).y())
+        self.assertTrue(window.preview_column.isHidden())
+        self.assertTrue(window.banner.item.isHidden())
+        self.assertTrue(window.cache_art.isVisible())
+        self.assertEqual(window.cache_art.toolTip(), "缓存全部目标图像")
         with patch.object(empty, "request_group") as request_group:
-            window.preview.clicked.emit()
+            window.cache_art.click()
             request_group.assert_called_once()
             cards, group = request_group.call_args.args
             self.assertEqual(group, "target")
@@ -1212,11 +1302,11 @@ Additional information.
                 window.search.setText(query)
                 self.app.processEvents()
                 self.assertEqual(window.active_card.id, card_id)
-                self.assertFalse(window.preview.isHidden())
-                self.assertEqual(window.preview.text(), f"点击获取全部{label}")
+                self.assertTrue(window.preview_column.isHidden())
+                self.assertEqual(window.cache_art.toolTip(), f"缓存全部{label}")
                 self.assertEqual(window.image_group(window.active_card), group)
                 with patch.object(empty, "request_group") as request_group:
-                    window.preview.clicked.emit()
+                    window.cache_art.click()
                     request_group.assert_called_once()
                     cards, sent_group = request_group.call_args.args
                     self.assertEqual(sent_group, group)
@@ -1225,28 +1315,237 @@ Additional information.
                     self.assertNotIn("consumable-wormseed-shot", {card.id for card in cards})
                 window.close()
 
-    def test_wide_target_preview_gets_a_larger_column(self):
-        card = next(card for card in self.cards if card.id == "butcher")
-        images = ImageCache(self.folder / "wide-target-images")
-        images.path(card).parent.mkdir(parents=True, exist_ok=True)
-        images.path(card).write_bytes(make_png(240, 135))
-        prefs = Preferences(self.folder / "wide-target-preferences.json")
-        window = ReferenceWindow(self.cards, prefs, cache=self.cache, images=images)
+    def test_weapon_image_batch_click(self):
+        empty = ImageCache(self.folder / "weapon-images")
+        prefs = Preferences(self.folder / "weapon-preferences.json")
+        window = ReferenceWindow(self.cards, prefs, cache=self.cache, images=empty)
+        window.show()
+        window.section.set_category("全部武器")
+        window.search.setText("1865 卡宾枪")
+        self.app.processEvents()
+        self.assertEqual(window.active_card.id, "weapon-1865-carbine")
+        self.assertTrue(window.preview_column.isHidden())
+        window.resize(1120, 740)
+        self.assertEqual(window.weapon_download.text(), "缓存预览图")
+        self.assertIn("缓存全部武器原图", window.weapon_download.toolTip())
+        self.assertTrue(window.weapon_download.isVisible())
+        self.assertTrue(window.banner.item.isHidden())
+        with patch.object(empty, "request_group") as request_group:
+            window.weapon_download.click()
+            request_group.assert_called_once()
+            cards, group = request_group.call_args.args
+            self.assertEqual(group, "weapons")
+            self.assertEqual(len(cards), 150)
+            self.assertTrue(all(card.wiki_image for card in cards))
+            self.assertNotIn("ammo-compact-ammo", {card.id for card in cards})
+            self.assertNotIn("weapon-lancaster", {card.id for card in cards})
+        window.batch_progress("weapons", 30, 150)
+        self.assertIn("30/150", window.weapon_download.text())
+        self.assertFalse(window.weapon_download.isEnabled())
+        window.batch_finished("weapons", 148, 2)
+        self.assertTrue(window.weapon_download.isEnabled())
+        self.assertIn("重试", window.weapon_download.text())
+        window.close()
+
+    def test_weapon_original_upgrade_keeps_thumbnail_until_success(self):
+        card = next(c for c in self.cards if c.id == "weapon-1865-carbine")
+        images = ImageCache(self.folder)
+        legacy = self.folder / f"{image_stem(card)}.png"
+        legacy.write_bytes(make_png(240, 60))
+        self.assertEqual(images.pixmap(card).width(), 240)
+        with patch.object(images.network, "get", return_value=Mock()) as get:
+            images.request_group([card], "weapons")
+            self.assertNotIn("iiurlwidth", get.call_args.args[0].url().query())
+        with self.assertLogs(level="WARNING"):
+            images._fail(card, "offline")
+        self.assertEqual(images.pixmap(card).width(), 240)
+        with patch.object(images, "_request_info"):
+            images.request_group([card], "weapons")
+        url = "https://huntshowdown.wiki.gg/images/Weapon_1865_Carbine.png"
+        info = {"url": url, "mime": "image/png", "thumburl": url + "?small"}
+        reply = json_reply({"query": {"pages": [{"imageinfo": [info]}]}})
+        with patch.object(images, "_request_image") as fetch:
+            images._info_finished(reply, card)
+            fetch.assert_called_once_with(card, url)
+        reply = Mock()
+        reply.error.return_value = QNetworkReply.NetworkError.NoError
+        reply.url.return_value = QUrl(url)
+        reply.readAll.return_value = make_png(512, 128)
+        images._image_finished(reply, card)
+        self.assertEqual(images.pixmap(card).width(), 512)
+        self.assertTrue(legacy.exists())
+        with patch.object(images, "_request_info") as request:
+            images.request_group([card], "weapons")
+            request.assert_not_called()
+
+    def test_weapon_without_wiki_image_hides_preview(self):
+        empty = ImageCache(self.folder / "missing-weapon-images")
+        prefs = Preferences(self.folder / "missing-weapon-preferences.json")
+        window = ReferenceWindow(self.cards, prefs, cache=self.cache, images=empty)
+        window.show()
+        window.section.set_category("全部武器")
+        window.search.setText("Lancaster")
+        self.app.processEvents()
+        row = next(index for index, card in enumerate(window.matches)
+                   if card.id == "weapon-lancaster")
+        window.entries.setCurrentRow(row)
+        self.app.processEvents()
+        self.assertEqual(window.active_card.id, "weapon-lancaster")
+        self.assertTrue(window.preview.isHidden())
+        self.assertTrue(window.preview_column.isHidden())
+        self.assertTrue(window.artwork.isHidden())
+        with patch.object(empty, "request_group") as request_group:
+            window.preview.clicked.emit()
+            request_group.assert_not_called()
+        window.close()
+
+    def test_target_banner_upgrade_and_legacy_fallback(self):
+        card = next(c for c in self.cards if c.id == "assassin")
+        images = ImageCache(self.folder)
+        old = replace(card, wiki_image="File:Assassin.jpg")
+        legacy = self.folder / f"{image_stem(old)}.png"
+        legacy.write_bytes(make_png(240, 135))
+        window = ReferenceWindow(self.cards, Preferences(self.folder / "prefs.json"), images=images)
+        self.addCleanup(window.close)
         window.resize(1120, 740)
         window.show()
         window.section.set_category("全部目标")
-        window.search.setText("屠夫")
+        window.search.setText("变异刺客")
         self.app.processEvents()
-        self.assertEqual(window.active_card.id, "butcher")
-        self.assertFalse(window.preview.pixmap().isNull())
-        self.assertEqual(window.preview.content_width, ImagePreview.WIDE_IMAGE_WIDTH)
-        self.assertEqual(window.preview_column.width(), window.preview.width())
-        self.assertEqual(window.preview.pixmap().width(), ImagePreview.WIDE_IMAGE_WIDTH)
+        self.assertTrue(window.preview_column.isHidden())
+        self.assertEqual(window.banner.item.kind, "scene")
+        self.assertEqual(window.banner.item.pixmap.width(), 240)
+        self.assertIn("File:Assassin.jpg", window.artwork.text())
+        self.assertGreaterEqual(window.banner.height(), 150)
+        self.assertGreater(window.reader.width(), window.banner.width() - 60)
+        with patch.object(images.network, "get", return_value=Mock()) as get:
+            images.request_group([card], "target")
+            self.assertIn("iiurlwidth=1920", get.call_args.args[0].url().query())
+        reply = Mock()
+        reply.error.return_value = QNetworkReply.NetworkError.NoError
+        reply.url.return_value = QUrl("https://huntshowdown.wiki.gg/images/test.jpg")
+        reply.readAll.return_value = b"bad"
+        with self.assertLogs(level="WARNING"):
+            images._image_finished(reply, card)
+        self.assertEqual(window.banner.item.pixmap.width(), 240)
+        self.assertFalse(images.path(card).exists())
+        picture = QImage(1920, 1080, QImage.Format.Format_RGB32)
+        picture.fill(Qt.GlobalColor.black)
+        buffer = QBuffer()
+        buffer.open(QIODevice.WriteOnly)
+        self.assertTrue(picture.save(buffer, "JPEG"))
+        reply.readAll.return_value = bytes(buffer.data())
+        with patch.object(images, "_request_info"):
+            images.request_group([card], "target")
+        images._image_finished(reply, card)
+        self.assertEqual(window.banner.item.pixmap.width(), 1920)
+        self.assertTrue(images.path(card).read_bytes().startswith(b"\xff\xd8"))
+        self.assertTrue(legacy.exists())
+        self.assertIn("Winter_Solstice_Assassin", window.artwork.text())
+        with patch.object(images, "_request_info") as fetch:
+            images.request_group([card], "target")
+            fetch.assert_not_called()
+        monster = next(c for c in self.cards if c.id == "grunt")
+        with patch.object(images.network, "get", return_value=Mock()) as get:
+            images.request(monster)
+            self.assertIn("iiurlwidth=960", get.call_args.args[0].url().query())
+        images._image_finished(reply, monster)
+        self.assertEqual(images.pixmap(monster).size(), QSize(960, 540))
+        images.path(card).write_bytes(b"broken JPEG")
+        reopened = ImageCache(self.folder)
+        self.assertEqual(reopened.pixmap(card).width(), 240)
+        self.assertFalse(reopened._ready(card))
         window.resize(window.minimumSize())
         self.app.processEvents()
-        self.assertEqual(window.preview.content_width, ImagePreview.IMAGE_WIDTH)
-        self.assertEqual(window.preview_column.width(), window.preview.width())
+        self.assertTrue(window.banner.rect().contains(window.banner.item.geometry()))
+        self.assertTrue(window.preview_column.isHidden())
+
+    def test_trait_badges_keep_source_size_and_hide_side_column(self):
+        images = ImageCache(self.folder)
+        window = ReferenceWindow(self.cards, Preferences(self.folder / "prefs.json"), images=images)
+        self.addCleanup(window.close)
+        window.show()
+        for section in ("猎人特质", "活动特质", "历史特质"):
+            card = next(c for c in self.cards if c.section == section)
+            images.path(card).write_bytes(make_png(64, 64))
+            window.section.set_category(section)
+            self.app.processEvents()
+            self.assertEqual(window.banner.item.kind, "badge")
+            self.assertTrue(window.banner.item.isVisible())
+            self.assertEqual(window.banner.item.pixmap.width(), 64)
+            self.assertLess(window.banner.item.x(), 30)
+            self.assertTrue(window.preview_column.isHidden())
+            self.assertIn("特质效果", window.reader.toPlainText())
+        window.section.set_category("塔罗牌")
+        self.assertTrue(window.banner.item.isHidden())
+        self.assertFalse(window.preview_column.isHidden())
+
+    def test_weapon_art_uses_banner_and_full_width_reader(self):
+        card = next(card for card in self.cards if card.id == "weapon-1865-carbine")
+        images = ImageCache(self.folder / "wide-weapon-images")
+        images.path(card).parent.mkdir(parents=True, exist_ok=True)
+        images.path(card).write_bytes(make_png(512, 128))
+        prefs = Preferences(self.folder / "wide-weapon-preferences.json")
+        window = ReferenceWindow(self.cards, prefs, cache=self.cache, images=images)
+        window.resize(1120, 740)
+        window.show()
+        window.section.set_category("全部武器")
+        window.search.setText("1865 卡宾枪")
+        self.app.processEvents()
+        self.assertEqual(window.active_card.id, "weapon-1865-carbine")
+        art = window.banner.item
+        self.assertTrue(art.isVisible())
+        self.assertTrue(window.preview_column.isHidden())
+        self.assertGreater(art.width(), 360)
+        self.assertAlmostEqual(art.width() / art.height(), 4, delta=.05)
+        self.assertGreater(window.reader.width(), window.banner.width() - 60)
+        self.assertEqual(window.reader.horizontalScrollBar().maximum(), 0)
+        art.click()
+        dialog = self.app.activeModalWidget()
+        self.assertIsNotNone(dialog)
+        dialog.close()
+        window.resize(window.minimumSize())
+        self.app.processEvents()
+        self.assertTrue(window.banner.rect().contains(art.geometry()))
+        self.assertGreater(art.x(), window.banner.width() * .35)
+        self.assertTrue(window.preview_column.isHidden())
+        window.search.clear()
+        window.section.set_category("弹药")
+        self.app.processEvents()
+        self.assertTrue(art.isHidden())
+        self.assertTrue(window.cache_art.isHidden())
+        self.assertIsNone(art.pixmap)
         window.close()
+
+    def test_banner_item_cache_updates_and_category_sizes(self):
+        images = ImageCache(self.folder / "banner-items")
+        prefs = Preferences(self.folder / "banner-preferences.json")
+        window = ReferenceWindow(self.cards, prefs, cache=self.cache, images=images)
+        self.addCleanup(window.close)
+        window.resize(1120, 740)
+        window.show()
+        for category, size, limit in (
+            ("手枪", (480, 120), 408),
+            ("近战武器", (100, 400), 124),
+            ("工具", (128, 128), 104),
+            ("消耗品", (128, 128), 104),
+        ):
+            with self.subTest(category=category):
+                card = next(c for c in self.cards if c.section == category and c.wiki_image)
+                window.search.setText(card.english_name)
+                window.entries.setCurrentRow(window.matches.index(card))
+                self.app.processEvents()
+                art = window.banner.item
+                self.assertTrue(art.isHidden())
+                self.assertTrue(window.preview_column.isHidden())
+                images.pixmaps[card.id] = QPixmap(*size)
+                images.pixmaps[card.id].fill(Qt.GlobalColor.white)
+                images.changed.emit(card.id)
+                self.app.processEvents()
+                self.assertTrue(art.isVisible())
+                self.assertLessEqual(max(art.width(), art.height()), limit)
+                self.assertAlmostEqual(art.width() / art.height(), size[0] / size[1], delta=.05)
+                self.assertTrue(window.banner.rect().contains(art.geometry()))
 
     def test_leech_uses_local_artwork(self):
         empty = ImageCache(self.folder / "leech-images")
@@ -1257,11 +1556,11 @@ Additional information.
         window.search.setText("水蛭")
         self.app.processEvents()
         self.assertEqual(window.active_card.id, "leech")
-        self.assertFalse(window.preview.isHidden())
-        self.assertIsNotNone(window.preview.original)
-        self.assertFalse(window.preview.pixmap().isNull())
-        self.assertEqual(window.preview.text(), "")
-        self.assertIn("本地示意图", window.preview.toolTip())
+        self.assertTrue(window.preview_column.isHidden())
+        self.assertTrue(window.cache_art.isHidden())
+        self.assertTrue(window.banner.item.isVisible())
+        self.assertFalse(window.banner.item.pixmap.isNull())
+        self.assertIn("本地示意图", window.banner.item.toolTip())
         self.assertIn("本地示意图", window.artwork.text())
         self.assertNotIn("<a", window.artwork.text())
         with patch.object(empty, "request_group") as request_group, \
@@ -2390,7 +2689,8 @@ Additional information.
         self.assertFalse(shell.isHidden())
         self.assertTrue(window.settings_button.isHidden())
         self.assertTrue(window.window_button.isHidden())
-        self.assertTrue(window.shortcut.isHidden())
+        self.assertIsNone(window.shortcut)
+        self.assertTrue(window.library_hint.isHidden())
         self.assertTrue(window.footer_bar.isHidden())
         self.assertFalse(window.find.isEnabled())
         self.assertEqual(window.body_layout.contentsMargins().left(), 0)
@@ -2404,7 +2704,8 @@ Additional information.
         self.assertFalse(window.footer_bar.isHidden())
         self.assertFalse(window.settings_button.isHidden())
         self.assertFalse(window.window_button.isHidden())
-        self.assertFalse(window.shortcut.isHidden())
+        self.assertIsNone(window.shortcut)
+        self.assertFalse(window.library_hint.isHidden())
         self.assertTrue(window.find.isEnabled())
         self.assertEqual(window.body_layout.contentsMargins().left(), 20)
 
@@ -2412,6 +2713,160 @@ Additional information.
         self.assertEqual(shell.current_index, 2)
         self.assertEqual(shell.stack.currentIndex(), 2)
         self.assertFalse(prefs.path.exists())
+
+    def test_main_footer_omits_hotkey_hint(self):
+        prefs = Preferences(self.folder / "footer-preferences.json")
+        window = ReferenceWindow(self.cards, prefs, cache=self.cache)
+        self.addCleanup(window.close)
+        window.show()
+        self.app.processEvents()
+        self.assertIsNone(window.shortcut)
+        self.assertIn("Ctrl K", window.library_hint.text())
+        self.assertFalse(window.library_hint.isHidden())
+        labels = [label.text() for label in window.footer_bar.findChildren(QLabel)]
+        self.assertFalse(any("显示或隐藏速查窗" in text for text in labels))
+        self.assertEqual([label.text() for label in window.footer_bar.findChildren(QLabel)],
+                         [window.library_hint.text()])
+
+    def test_compact_shortcut_shows_bare_key_and_syncs(self):
+        prefs = Preferences(self.folder / "compact-shortcut.json")
+        mini = ReferenceWindow(self.cards, prefs, compact=True)
+        self.addCleanup(mini.close)
+        mini.show()
+        mini.set_hotkey_available(True)
+        self.assertFalse(mini.shortcut.isHidden())
+        self.assertEqual(mini.shortcut.text(), prefs.options["hotkey"])
+        self.assertIn("显示或隐藏速查窗", mini.shortcut.toolTip())
+        mini.set_hotkey_available(False)
+        self.assertTrue(mini.shortcut.isHidden())
+        self.assertEqual(mini.shortcut.text(), "")
+
+        self.assertTrue(prefs.set_option("hotkey", "Ctrl+Shift+K"))
+        mini.set_hotkey_available(True)
+        self.assertEqual(mini.shortcut.text(), "Ctrl+Shift+K")
+        self.assertFalse(mini.shortcut.isHidden())
+
+    def test_cache_progress_shares_footer_without_shifting_content(self):
+        prefs = Preferences(self.folder / "footer-cache.json")
+        images = ImageCache(self.folder / "footer-images")
+        window = ReferenceWindow(self.cards, prefs, cache=self.cache, images=images)
+        self.addCleanup(window.close)
+        window.status.set_animations_enabled(False)
+        window.section.set_category("全部武器")
+        window.show()
+        for width, height in ((1120, 740), (660, 480)):
+            with self.subTest(width=width):
+                window.status.clear()
+                window.resize(width, height)
+                self.app.processEvents()
+                index, card = window.index_panel.geometry(), window.card.geometry()
+                window.batch_progress("weapons", 45, 150)
+                self.app.processEvents()
+                self.assertEqual(index, window.index_panel.geometry())
+                self.assertEqual(card, window.card.geometry())
+                self.assertEqual(window.status.mapTo(window, QPoint()).x(),
+                                 window.index_panel.mapTo(window, QPoint()).x())
+                self.assertEqual(window.status.geometry().center().y(),
+                                 window.footer_bar.geometry().center().y())
+                count = window.status.findChild(QLabel, "cacheCount")
+                self.assertEqual(count.text(), "45 / 150")
+                self.assertTrue(count.isVisible())
+                self.assertLess(count.mapTo(window, count.rect().topRight()).x(),
+                                window.footer_bar.x())
+                window.favorite_button.click()
+                self.assertEqual(window.status.status, "running")
+                window.batch_finished("weapons", 150, 0)
+                self.app.processEvents()
+                self.assertTrue(count.isHidden())
+                self.assertEqual(index, window.index_panel.geometry())
+                self.assertEqual(card, window.card.geometry())
+
+    def test_hotkey_failure_uses_status_line_and_recovers(self):
+        prefs = Preferences(self.folder / "hotkey-status.json")
+        window = ReferenceWindow(self.cards, prefs)
+        self.addCleanup(window.close)
+        window.show()
+        window.set_hotkey_available(False)
+        self.assertFalse(window.status.isHidden())
+        self.assertEqual(window.status.status, "failed")
+        self.assertIn("注册失败", window.status.message())
+        self.assertIn(prefs.options["hotkey"], window.status.message())
+        self.assertIn(prefs.options["hotkey"], window.status.accessibleName())
+
+        window.status.show_done("其他状态")
+        window.set_hotkey_available(True)
+        self.assertEqual(window.status.status, "done")
+        self.assertEqual(window.status.message(), "其他状态")
+
+        window.set_hotkey_available(False)
+        window.set_hotkey_available(True)
+        self.assertTrue(window.status.isHidden())
+
+    def test_status_line_tracks_cache_and_errors(self):
+        images = ImageCache(self.folder / "status-images")
+        prefs = Preferences(self.folder / "status-preferences.json")
+        window = ReferenceWindow(self.cards, prefs, cache=self.cache, images=images)
+        self.addCleanup(window.close)
+        window.status.set_animations_enabled(False)
+        window.resize(1120, 740)
+        window.show()
+        window.section.set_category("全部武器")
+        window.search.setText("1865 卡宾枪")
+        self.app.processEvents()
+        self.assertEqual(window.active_card.id, "weapon-1865-carbine")
+
+        window.batch_progress("weapons", 30, 150)
+        self.assertFalse(window.status.isHidden())
+        self.assertEqual(window.status.status, "running")
+        self.assertAlmostEqual(window.status.progress, 0.2)
+        self.assertIn("30 / 150", window.status.message())
+        self.assertIn("20%", window.status.accessibleName())
+
+        window.batch_progress("tarot", 1, 16)
+        window.batch_finished("tarot", 16, 0)
+        self.assertEqual(window.status.status, "running")
+        self.assertIn("武器图像", window.status.message())
+        self.assertAlmostEqual(window.status.progress, 0.2)
+
+        window.batch_finished("weapons", 150, 0)
+        self.assertEqual(window.status.status, "done")
+        self.assertIn("150 张", window.status.message())
+        self.assertIn("已完成", window.status.accessibleName())
+
+        window.batch_progress("tools", 0, 24)
+        window.batch_finished("tools", 22, 2)
+        self.assertEqual(window.status.status, "failed")
+        self.assertIn("2 张失败", window.status.message())
+        window.favorite_button.click()
+        self.assertEqual(window.status.status, "failed")
+        window.batch_progress("weapons", 30, 150)
+        window.batch_progress("tools", 1, 24)
+        window.batch_finished("tools", 23, 1)
+        self.assertEqual(window.status.status, "running")
+        window.batch_finished("weapons", 150, 0)
+        self.assertEqual(window.status.status, "failed")
+        self.assertIn("1 张失败", window.status.message())
+
+        window.image_failed(window.active_card.id, "操作超时")
+        self.assertEqual(window.status.status, "failed")
+        self.assertEqual(window.status.message(), "图像获取失败：操作超时")
+
+        prefs.save_failed.emit("本地设置保存失败，请检查用户数据目录的写入权限。")
+        self.assertEqual(window.status.status, "failed")
+        self.assertIn("本地设置保存失败", window.status.message())
+
+        window.favorite_button.click()
+        self.assertTrue(window.status.isHidden())
+        self.assertEqual(window.status.status, "pending")
+        self.assertEqual(window.status.message(), "")
+        self.assertFalse(window.status.glyph.is_animating)
+
+        window.status.show_done("主题状态")
+        for key, palette in PALETTES.items():
+            with self.subTest(theme=key):
+                window.theme = key
+                window.apply_appearance()
+                self.assertEqual(window.status.glyph.state_color().name(), palette.success)
 
     def test_tarkov_nav_icons_follow_theme_and_selection(self):
         prefs = Preferences(self.folder / "tarkov-theme.json")

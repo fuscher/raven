@@ -14,6 +14,7 @@ from .images import ImageCache
 from .library import Preferences, load_cards
 from .radar_model import RadarModel
 from .radar_overlay import RadarOverlay
+from .startup_intro import StartupIntro
 from .theme import PALETTES, stylesheet
 from .titlebar import transparent_icon
 from .tarkov_map_view import MARKER_LAYERS, interchange_map_dir
@@ -344,7 +345,9 @@ def main() -> int:
     main_window.module_changed.connect(on_module_changed)
     on_module_changed(main_window.hunt_selected)
     app.aboutToQuit.connect(shutdown)
+    intro = StartupIntro(main_window, PALETTES[preferences.options["theme"]])
     main_window.show()
+    intro.play()
     if preferences.options["show_on_start"]:
         show_floating()
     if preferences.options["auto_cache"]:
