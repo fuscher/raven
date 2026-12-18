@@ -1835,7 +1835,8 @@
     "summary": "落地时模拟一声枪响，可误导怪物和其他猎人。",
     "notes": "默认携带 6 个；「诱饵补给」允许从弹药箱补充。",
     "wiki_page": "Tools/Blank Fire Decoys",
-    "wiki_revision": 16863
+    "wiki_revision": 16863,
+    "wiki_image": "File:Tool Blank Fire Decoys.png"
   },
   {
     "id": "tool-decoys",
@@ -1849,7 +1850,8 @@
     "summary": "抛出后在落点发出声响，用于转移注意。",
     "notes": "默认携带 12 个；可配合「诱饵补给」补充。",
     "wiki_page": "Tools/Decoys",
-    "wiki_revision": 16865
+    "wiki_revision": 16865,
+    "wiki_image": "File:Tool Decoys.png"
   },
   {
     "id": "tool-decoy-fuses",
@@ -1864,7 +1866,8 @@
     "summary": "模仿爆炸物被点燃的声音，可打破游戏内关闭的门或窗板。",
     "notes": "默认携带 3 个。枪声诱饵模拟的是开火声。",
     "wiki_page": "Tools/Decoy Fuses",
-    "wiki_revision": 17250
+    "wiki_revision": 17250,
+    "wiki_image": "File:Tool Decoy Fuses.png"
   },
   {
     "id": "tool-first-aid-kit",
@@ -1879,7 +1882,8 @@
     "summary": "每次基础回复 50 点生命并止血，默认可用 3 次。",
     "notes": "「医生」提高回复量，「医师」缩短包扎时间。与放置后互动的「便携医疗包」分属两类。",
     "wiki_page": "Tools/First Aid Kit",
-    "wiki_revision": 17378
+    "wiki_revision": 17378,
+    "wiki_image": "File:Tool First Aid Kit.png"
   },
   {
     "id": "tool-flare-pistol",
@@ -1894,7 +1898,8 @@
     "summary": "发射照明弹，照亮游戏内暗处，并能点燃可燃游戏物件。",
     "notes": "归入工具栏，与手持照明棒是不同条目。",
     "wiki_page": "Tools/Flare Pistol",
-    "wiki_revision": 16869
+    "wiki_revision": 16869,
+    "wiki_image": "File:Tool Flare Pistol.png"
   },
   {
     "id": "tool-fusees",
@@ -1908,7 +1913,8 @@
     "summary": "投出的照明棒可照亮暗处，也能点燃游戏内可燃物。",
     "notes": "默认携带 5 根；游戏内持续照明约 5 分钟。",
     "wiki_page": "Tools/Fusees",
-    "wiki_revision": 16871
+    "wiki_revision": 16871,
+    "wiki_image": "File:Tool Fusees.png"
   },
   {
     "id": "tool-dusters",
@@ -1922,7 +1928,8 @@
     "summary": "提供钝击类型的近战伤害。",
     "notes": "归入工具栏，伤害类型与小刀的穿刺不同。",
     "wiki_page": "Tools/Dusters",
-    "wiki_revision": 17612
+    "wiki_revision": 17612,
+    "wiki_image": "File:Tool Dusters.png"
   },
   {
     "id": "tool-heavy-knife",
@@ -1937,7 +1944,8 @@
     "summary": "以挥砍为主的近战工具。",
     "notes": "与普通「小刀」的攻击动作和伤害类型不同。",
     "wiki_page": "Tools/Heavy Knife",
-    "wiki_revision": 17563
+    "wiki_revision": 17563,
+    "wiki_image": "File:Tool Heavy Knife.png"
   },
   {
     "id": "tool-knife",
@@ -1951,7 +1959,8 @@
     "summary": "通用近战工具，包含穿刺动作，可造成流血。",
     "notes": "",
     "wiki_page": "Tools/Knife",
-    "wiki_revision": 17564
+    "wiki_revision": 17564,
+    "wiki_image": "File:Tool Knife.png"
   },
   {
     "id": "tool-knuckle-knife",
@@ -1966,7 +1975,8 @@
     "summary": "轻击属于钝击，重击属于穿刺。",
     "notes": "在一个游戏工具栏位内提供两类近战伤害。",
     "wiki_page": "Tools/Knuckle Knife",
-    "wiki_revision": 17615
+    "wiki_revision": 17615,
+    "wiki_image": "File:Tool Knuckle Knife.png"
   },
   {
     "id": "tool-throwing-axes",
@@ -1980,7 +1990,8 @@
     "summary": "可投掷的近战工具，命中后能够在游戏中回收。",
     "notes": "默认 2 把，支持回收后重复使用。",
     "wiki_page": "Tools/Throwing Axes",
-    "wiki_revision": 17617
+    "wiki_revision": 17617,
+    "wiki_image": "File:Tool Throwing Axes.png"
   },
   {
     "id": "tool-throwing-knives",
@@ -1994,7 +2005,8 @@
     "summary": "投出时声音较小，命中后可在游戏中回收。",
     "notes": "默认可携带 8 把。",
     "wiki_page": "Tools/Throwing Knives",
-    "wiki_revision": 17332
+    "wiki_revision": 17332,
+    "wiki_image": "File:Tool Throwing Knives.png"
   },
   {
     "id": "tool-throwing-spear",
@@ -2008,7 +2020,8 @@
     "summary": "兼具近战和投掷动作，落地后可回收。",
     "notes": "默认只带 1 支，占用工具栏位。",
     "wiki_page": "Tools/Throwing Spear",
-    "wiki_revision": 17057
+    "wiki_revision": 17057,
+    "wiki_image": "File:Tool Throwing Spear.png"
   },
   {
     "id": "tool-derringer-pennyshot",
@@ -2023,7 +2036,8 @@
     "summary": "使用硬币弹的游戏内备用手枪，占用工具栏位。",
     "notes": "基础弹容量为 2 发。",
     "wiki_page": "Tools/Derringer Pennyshot",
-    "wiki_revision": 17338
+    "wiki_revision": 17338,
+    "wiki_image": "File:Tool Derringer Pennyshot.png"
   },
   {
     "id": "tool-quad-derringer",
@@ -2038,7 +2052,8 @@
     "summary": "占用工具栏位的小型备用手枪。",
     "notes": "基础弹容量为 4 发，与硬币弹和长弹型德林杰分列。",
     "wiki_page": "Tools/Quad Derringer",
-    "wiki_revision": 17448
+    "wiki_revision": 17448,
+    "wiki_image": "File:Tool Quad Derringer.png"
   },
   {
     "id": "tool-long-derringer",
@@ -2053,7 +2068,8 @@
     "summary": "使用长弹药的单发备用手枪，占用工具栏位。",
     "notes": "在「Blood Testament」社区活动中首次推出，Wiki 列入现行工具。",
     "wiki_page": "Tools/Long Derringer",
-    "wiki_revision": 17577
+    "wiki_revision": 17577,
+    "wiki_image": "File:Tool Long Derringer.png"
   },
   {
     "id": "tool-alert-trip-mines",
@@ -2068,7 +2084,8 @@
     "summary": "触发时发出明显声响并产生小型闪光，用来提示游戏内有动静。",
     "notes": "默认携带 4 个。",
     "wiki_page": "Tools/Alert Trip Mines",
-    "wiki_revision": 16891
+    "wiki_revision": 16891,
+    "wiki_image": "File:Tool Alert Trip Mines.png"
   },
   {
     "id": "tool-concertina-trip-mines",
@@ -2082,7 +2099,8 @@
     "summary": "触发后展开一小团铁丝网，造成流血并阻碍移动。",
     "notes": "默认携带 2 个；与消耗品「铁丝网炸弹」分开。",
     "wiki_page": "Tools/Concertina Trip Mines",
-    "wiki_revision": 16927
+    "wiki_revision": 16927,
+    "wiki_image": "File:Tool Concertina Trip Mines.png"
   },
   {
     "id": "tool-poison-trip-mines",
@@ -2097,7 +2115,8 @@
     "summary": "触发后生成毒雾，使进入雾区的猎人中毒。",
     "notes": "默认携带 2 个。",
     "wiki_page": "Tools/Poison Trip Mines",
-    "wiki_revision": 16928
+    "wiki_revision": 16928,
+    "wiki_image": "File:Tool Poison Trip Mines.png"
   },
   {
     "id": "tool-bear-traps",
@@ -2112,7 +2131,8 @@
     "summary": "触发时发出夹合声，造成流血并短暂限制移动。",
     "notes": "工具版默认携带 2 个。",
     "wiki_page": "Tools/Bear Traps",
-    "wiki_revision": 17610
+    "wiki_revision": 17610,
+    "wiki_image": "File:Tool Bear Traps.png"
   },
   {
     "id": "tool-choke-bombs",
@@ -2127,7 +2147,8 @@
     "summary": "生成窒息烟云，熄灭火焰、暂时阻止新火焰，并使进入的猎人咳嗽。",
     "notes": "默认携带 2 枚，烟云约持续 60 秒。",
     "wiki_page": "Tools/Choke Bombs",
-    "wiki_revision": 17404
+    "wiki_revision": 17404,
+    "wiki_image": "File:Tool Choke Bombs.png"
   },
   {
     "id": "tool-spyglass",
@@ -2141,7 +2162,8 @@
     "summary": "放大远处景物，便于观察远处的游戏场景。",
     "notes": "使用时标记，可显示到标记点的距离。",
     "wiki_page": "Tools/Spyglass",
-    "wiki_revision": 16996
+    "wiki_revision": 16996,
+    "wiki_image": "File:Tool Spyglass.png"
   },
   {
     "id": "tool-multitool",
@@ -2155,7 +2177,8 @@
     "summary": "早期原型曾允许猎人剪断铁丝、开启上锁的门和解除陷阱。",
     "notes": "已移除的历史工具。",
     "wiki_page": "Tools/Multitool",
-    "wiki_revision": 13088
+    "wiki_revision": 13088,
+    "wiki_image": "File:Tool Multitool.png"
   },
   {
     "id": "tool-electric-lamp",
@@ -2169,7 +2192,8 @@
     "summary": "旧版肩挂电灯可照亮夜间环境，也曾有近距离致目眩效果。",
     "notes": "在 2.0 更新中移除。",
     "wiki_page": "Tools/Electric Lamp",
-    "wiki_revision": 10079
+    "wiki_revision": 10079,
+    "wiki_image": "File:Tool Electric Lamp.png"
   },
   {
     "id": "consumable-ammo-box",
@@ -2183,7 +2207,8 @@
     "summary": "补充部分武器备弹，也能补充特殊弹药。",
     "notes": "不同弹种的补给量有所不同。每名猎人可对同一个弹药箱使用一次。",
     "wiki_page": "Consumables/Ammo Box",
-    "wiki_revision": 17093
+    "wiki_revision": 17093,
+    "wiki_image": "File:Consumable Ammo Box.png"
   },
   {
     "id": "consumable-tool-box",
@@ -2196,7 +2221,8 @@
     "summary": "补充已消耗的工具次数。",
     "notes": "从 2.8 起，工具箱不再补给消耗品。",
     "wiki_page": "Consumables/Tool Box",
-    "wiki_revision": 16929
+    "wiki_revision": 16929,
+    "wiki_image": "File:Consumable Tool Box.png"
   },
   {
     "id": "consumable-fire-bomb",
@@ -2210,7 +2236,8 @@
     "summary": "撞击后在地面形成持续燃烧的区域。",
     "notes": "与爆燃的「地狱火炸弹」及可在水面燃烧的「液态燃烧瓶」分列。",
     "wiki_page": "Consumables/Fire Bomb",
-    "wiki_revision": 16905
+    "wiki_revision": 16905,
+    "wiki_image": "File:Consumable Fire Bomb.png"
   },
   {
     "id": "consumable-hellfire-bomb",
@@ -2224,7 +2251,8 @@
     "summary": "撞击时产生一团火球，造成即时火焰伤害。",
     "notes": "效果侧重瞬间爆燃。",
     "wiki_page": "Consumables/Hellfire Bomb",
-    "wiki_revision": 16930
+    "wiki_revision": 16930,
+    "wiki_image": "File:Consumable Hellfire Bomb.png"
   },
   {
     "id": "consumable-liquid-fire-bomb",
@@ -2239,7 +2267,8 @@
     "summary": "撞击后形成燃烧区域，火焰也能留在水面上。",
     "notes": "适用于游戏中的水面火焰机制。",
     "wiki_page": "Consumables/Liquid Fire Bomb",
-    "wiki_revision": 16909
+    "wiki_revision": 16909,
+    "wiki_image": "File:Consumable Liquid Fire Bomb.png"
   },
   {
     "id": "consumable-dynamite-stick",
@@ -2252,7 +2281,8 @@
     "summary": "投掷后造成范围爆炸伤害的一次性消耗品。",
     "notes": "Wiki 将它与成束型号及防水型号分别列出。",
     "wiki_page": "Consumables/Dynamite Stick",
-    "wiki_revision": 17273
+    "wiki_revision": 17273,
+    "wiki_image": "File:Consumable Dynamite Stick.png"
   },
   {
     "id": "consumable-dynamite-bundle",
@@ -2265,7 +2295,8 @@
     "summary": "比单根炸药更强的范围爆炸消耗品。",
     "notes": "为普通炸药束，与巨型炸药束分列。",
     "wiki_page": "Consumables/Dynamite Bundle",
-    "wiki_revision": 17586
+    "wiki_revision": 17586,
+    "wiki_image": "File:Consumable Dynamite Bundle.png"
   },
   {
     "id": "consumable-waxed-dynamite-stick",
@@ -2280,7 +2311,8 @@
     "summary": "与普通炸药相比，可在游戏内水中或窒息烟云中起爆。",
     "notes": "",
     "wiki_page": "Consumables/Waxed Dynamite Stick",
-    "wiki_revision": 17274
+    "wiki_revision": 17274,
+    "wiki_image": "File:Consumable Waxed Dynamite Stick.png"
   },
   {
     "id": "consumable-big-dynamite-bundle",
@@ -2294,7 +2326,8 @@
     "summary": "高威力的范围爆炸消耗品。",
     "notes": "与普通炸药束拥有独立的条目。",
     "wiki_page": "Consumables/Big Dynamite Bundle",
-    "wiki_revision": 17580
+    "wiki_revision": 17580,
+    "wiki_image": "File:Consumable Big Dynamite Bundle.png"
   },
   {
     "id": "consumable-sticky-bomb",
@@ -2308,7 +2341,8 @@
     "summary": "接触时可附着在游戏目标或场景物体上，随后爆炸。",
     "notes": "触发等待比普通单根炸药更长。",
     "wiki_page": "Consumables/Sticky Bomb",
-    "wiki_revision": 17380
+    "wiki_revision": 17380,
+    "wiki_image": "File:Consumable Sticky Bomb.png"
   },
   {
     "id": "consumable-frag-bomb",
@@ -2322,7 +2356,8 @@
     "summary": "爆炸产生破片，对附近猎人造成撕裂和流血。",
     "notes": "Wiki 区分了它与炸药的场景效果：它不会摧毁门或铁丝网。",
     "wiki_page": "Consumables/Frag Bomb",
-    "wiki_revision": 17592
+    "wiki_revision": 17592,
+    "wiki_image": "File:Consumable Frag Bomb.png"
   },
   {
     "id": "consumable-dark-dynamite-satchel",
@@ -2337,7 +2372,8 @@
     "summary": "在游戏中放置后，通过黑暗视域遥控触发。",
     "notes": "属于可放置的消耗品。",
     "wiki_page": "Consumables/Dark Dynamite Satchel",
-    "wiki_revision": 16921
+    "wiki_revision": 16921,
+    "wiki_image": "File:Consumable Dark Dynamite Satchel.png"
   },
   {
     "id": "consumable-hive-bomb",
@@ -2351,7 +2387,8 @@
     "summary": "释放追踪猎人的毒蜂群，使其受到骚扰并中毒。",
     "notes": "Wiki 标注蜂群对怪物无效。",
     "wiki_page": "Consumables/Hive Bomb",
-    "wiki_revision": 16959
+    "wiki_revision": 16959,
+    "wiki_image": "File:Consumable Hive Bomb.png"
   },
   {
     "id": "consumable-poison-bomb",
@@ -2366,7 +2403,8 @@
     "summary": "在落点形成持续的毒气云，进入云中的角色会中毒。",
     "notes": "",
     "wiki_page": "Consumables/Poison Bomb",
-    "wiki_revision": 17596
+    "wiki_revision": 17596,
+    "wiki_image": "File:Consumable Poison Bomb.png"
   },
   {
     "id": "consumable-chaos-bomb",
@@ -2381,7 +2419,8 @@
     "summary": "连续模拟枪声等噪声，干扰附近猎人的听觉判断。",
     "notes": "模拟声响约持续 30 秒。",
     "wiki_page": "Consumables/Chaos Bomb",
-    "wiki_revision": 17372
+    "wiki_revision": 17372,
+    "wiki_image": "File:Consumable Chaos Bomb.png"
   },
   {
     "id": "consumable-antidote-shot",
@@ -2396,7 +2435,8 @@
     "summary": "立刻解除中毒，并在 10 分钟内防止再次中毒。",
     "notes": "与中毒攻击一同造成的物理伤害仍可能生效。",
     "wiki_page": "Consumables/Antidote Shot",
-    "wiki_revision": 16957
+    "wiki_revision": 16957,
+    "wiki_image": "File:Consumable Antidote Shot.png"
   },
   {
     "id": "consumable-antidote-shot-weak",
@@ -2411,7 +2451,8 @@
     "summary": "立刻解除中毒，并在 5 分钟内防止再次中毒。",
     "notes": "作用与普通版相同，持续时间较短。",
     "wiki_page": "Consumables/Antidote Shot (Weak)",
-    "wiki_revision": 16958
+    "wiki_revision": 16958,
+    "wiki_image": "File:Consumable Antidote Shot Weak.png"
   },
   {
     "id": "consumable-regeneration-shot",
@@ -2426,7 +2467,8 @@
     "summary": "使猎人持续恢复生命，持续 7 分钟。",
     "notes": "受伤后有短暂停顿再开始恢复。持续再生与活力针的一次性回复不同。",
     "wiki_page": "Consumables/Regeneration Shot",
-    "wiki_revision": 17567
+    "wiki_revision": 17567,
+    "wiki_image": "File:Consumable Regeneration Shot.png"
   },
   {
     "id": "consumable-regeneration-shot-weak",
@@ -2441,7 +2483,8 @@
     "summary": "使猎人持续恢复生命，持续 4 分钟。",
     "notes": "持续时间短于普通版。",
     "wiki_page": "Consumables/Regeneration Shot (Weak)",
-    "wiki_revision": 17600
+    "wiki_revision": 17600,
+    "wiki_image": "File:Consumable Regeneration Shot Weak.png"
   },
   {
     "id": "consumable-stamina-shot",
@@ -2456,7 +2499,8 @@
     "summary": "立即补满耐力，随后 7 分钟内不消耗耐力。",
     "notes": "",
     "wiki_page": "Consumables/Stamina Shot",
-    "wiki_revision": 17347
+    "wiki_revision": 17347,
+    "wiki_image": "File:Consumable Stamina Shot.png"
   },
   {
     "id": "consumable-stamina-shot-weak",
@@ -2471,7 +2515,8 @@
     "summary": "立即补满耐力，随后 4 分钟内不消耗耐力。",
     "notes": "",
     "wiki_page": "Consumables/Stamina Shot (Weak)",
-    "wiki_revision": 16942
+    "wiki_revision": 16942,
+    "wiki_image": "File:Consumable Stamina Shot Weak.png"
   },
   {
     "id": "consumable-medical-pack",
@@ -2486,7 +2531,8 @@
     "summary": "放置后可互动，每名猎人可使用一次以恢复 100 点生命。",
     "notes": "属于可放置消耗品，与随身急救包分开。",
     "wiki_page": "Consumables/Medical Pack",
-    "wiki_revision": 17594
+    "wiki_revision": 17594,
+    "wiki_image": "File:Consumable Medical Pack.png"
   },
   {
     "id": "consumable-vitality-shot",
@@ -2501,7 +2547,8 @@
     "summary": "立刻补满仍保有的生命格。",
     "notes": "恢复的是现有生命值。恢复已失去的生命格使用「恢复针」。",
     "wiki_page": "Consumables/Vitality Shot",
-    "wiki_revision": 17566
+    "wiki_revision": 17566,
+    "wiki_image": "File:Consumable Vitality Shot.png"
   },
   {
     "id": "consumable-vitality-shot-weak",
@@ -2517,7 +2564,8 @@
     "summary": "立刻恢复 75 点生命值。",
     "notes": "受猎人当前生命上限限制。",
     "wiki_page": "Consumables/Vitality Shot (Weak)",
-    "wiki_revision": 17608
+    "wiki_revision": 17608,
+    "wiki_image": "File:Consumable Vitality Shot Weak.png"
   },
   {
     "id": "consumable-recovery-shot",
@@ -2532,7 +2580,8 @@
     "summary": "恢复一格已失去的生命上限。",
     "notes": "Wiki 记载自 2.6 起，恢复的生命格带有 24 点烧灼。",
     "wiki_page": "Consumables/Recovery Shot",
-    "wiki_revision": 17598
+    "wiki_revision": 17598,
+    "wiki_image": "File:Consumable Recovery Shot.png"
   },
   {
     "id": "consumable-stalker-beetle",
@@ -2547,7 +2596,8 @@
     "summary": "可遥控飞行，以甲虫视角观察场景，并可产生小范围爆炸。",
     "notes": "与窒息、火焰两个版本的效果不同。",
     "wiki_page": "Consumables/Stalker Beetle",
-    "wiki_revision": 17604
+    "wiki_revision": 17604,
+    "wiki_image": "File:Consumable Stalker Beetle.png"
   },
   {
     "id": "consumable-choke-beetle",
@@ -2561,7 +2611,8 @@
     "summary": "可遥控观察场景，引爆后生成窒息烟云。",
     "notes": "烟云约持续 60 秒，沿用灭火和诱发咳嗽的游戏效果。",
     "wiki_page": "Consumables/Choke Beetle",
-    "wiki_revision": 17605
+    "wiki_revision": 17605,
+    "wiki_image": "File:Consumable Choke Beetle.png"
   },
   {
     "id": "consumable-fire-beetle",
@@ -2575,7 +2626,8 @@
     "summary": "可遥控观察场景，在游戏中爆开后散布火焰。",
     "notes": "",
     "wiki_page": "Consumables/Fire Beetle",
-    "wiki_revision": 17606
+    "wiki_revision": 17606,
+    "wiki_image": "File:Consumable Fire Beetle.png"
   },
   {
     "id": "consumable-concertina-bomb",
@@ -2589,7 +2641,8 @@
     "summary": "落地后展开一大团铁丝网，阻碍移动并可引发流血。",
     "notes": "与范围较小的工具「铁丝网绊雷」分开。",
     "wiki_page": "Consumables/Concertina Bomb",
-    "wiki_revision": 17425
+    "wiki_revision": 17425,
+    "wiki_image": "File:Consumable Concertina Bomb.png"
   },
   {
     "id": "consumable-flash-bomb",
@@ -2602,7 +2655,8 @@
     "summary": "爆发强光，使近处的猎人暂时致盲。",
     "notes": "防御特质「堡垒」可缩短完全致盲的时间。",
     "wiki_page": "Consumables/Flash Bomb",
-    "wiki_revision": 16967
+    "wiki_revision": 16967,
+    "wiki_image": "File:Consumable Flash Bomb.png"
   },
   {
     "id": "consumable-wormseed-shot",
@@ -2628,7 +2682,8 @@
     "summary": "曾使自己和队友获得额外 20% 活动积分，并随机送出一份奖励。",
     "notes": "「As the Crow Flies」限定消耗品，已移除。",
     "wiki_page": "Consumables/Iron Reliquary",
-    "wiki_revision": 12096
+    "wiki_revision": 12096,
+    "wiki_image": "File:Consumable Reliquary Iron.png"
   },
   {
     "id": "consumable-silver-reliquary",
@@ -2641,7 +2696,8 @@
     "summary": "曾使自己和队友获得额外 50% 活动积分，并为三名随机玩家送出奖励。",
     "notes": "「As the Crow Flies」限定消耗品，已移除。",
     "wiki_page": "Consumables/Silver Reliquary",
-    "wiki_revision": 12097
+    "wiki_revision": 12097,
+    "wiki_image": "File:Consumable Reliquary Silver.png"
   },
   {
     "id": "consumable-ivory-reliquary",
@@ -2654,7 +2710,8 @@
     "summary": "曾使自己和队友获得额外 100% 活动积分，并向本场玩家赠送奖励。",
     "notes": "「As the Crow Flies」限定消耗品，已移除。",
     "wiki_page": "Consumables/Ivory Reliquary",
-    "wiki_revision": 12098
+    "wiki_revision": 12098,
+    "wiki_image": "File:Consumable Reliquary Ivory.png"
   },
   {
     "id": "consumable-15-proof-vapours",
@@ -2668,7 +2725,8 @@
     "summary": "曾增加 15% 活动积分，并让黑暗视域探查活动物件的距离增加 5 米。",
     "notes": "「Light the Shadow」限定消耗品，已移除。",
     "wiki_page": "Consumables/15-Proof Vapours",
-    "wiki_revision": 12114
+    "wiki_revision": 12114,
+    "wiki_image": "File:Consumable 15 Proof Vapour.png"
   },
   {
     "id": "consumable-25-proof-vapours",
@@ -2682,7 +2740,8 @@
     "summary": "曾增加 25% 活动积分，并让黑暗视域探查活动物件的距离增加 10 米。",
     "notes": "「Light the Shadow」限定消耗品，已移除。",
     "wiki_page": "Consumables/25-Proof Vapours",
-    "wiki_revision": 12115
+    "wiki_revision": 12115,
+    "wiki_image": "File:Consumable 25 Proof Vapour.png"
   },
   {
     "id": "consumable-50-proof-vapours",
@@ -2696,7 +2755,8 @@
     "summary": "曾增加 50% 活动积分，并让黑暗视域探查活动物件的距离增加 15 米。",
     "notes": "「Light the Shadow」限定消耗品，已移除。",
     "wiki_page": "Consumables/50-Proof Vapours",
-    "wiki_revision": 12113
+    "wiki_revision": 12113,
+    "wiki_image": "File:Consumable 50 Proof Vapour.png"
   },
   {
     "id": "consumable-bronze-wormseed-shot",
@@ -2709,7 +2769,8 @@
     "summary": "曾增加 15% 活动积分，并让黑暗视域探查活动物件的距离增加 5 米。",
     "notes": "「The Harvest」限定消耗品，已移除。",
     "wiki_page": "Consumables/Bronze Wormseed Shot",
-    "wiki_revision": 12112
+    "wiki_revision": 12112,
+    "wiki_image": "File:Consumable Wormseed Shot Bronze.png"
   },
   {
     "id": "consumable-silver-wormseed-shot",
@@ -2722,7 +2783,8 @@
     "summary": "曾增加 25% 活动积分，并让黑暗视域探查活动物件的距离增加 10 米。",
     "notes": "「The Harvest」限定消耗品，已移除。",
     "wiki_page": "Consumables/Silver Wormseed Shot",
-    "wiki_revision": 12111
+    "wiki_revision": 12111,
+    "wiki_image": "File:Consumable Wormseed Shot Silver.png"
   },
   {
     "id": "consumable-gold-wormseed-shot",
@@ -2735,7 +2797,8 @@
     "summary": "曾增加 50% 活动积分，并让黑暗视域探查活动物件的距离增加 15 米。",
     "notes": "「The Harvest」限定消耗品，已移除。",
     "wiki_page": "Consumables/Gold Wormseed Shot",
-    "wiki_revision": 12110
+    "wiki_revision": 12110,
+    "wiki_image": "File:Consumable Wormseed Shot Gold.png"
   },
   {
     "id": "tarot-atlas",

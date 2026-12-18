@@ -35,6 +35,12 @@ class Card:
     wiki_revision: int
     wiki_anchor: str = ""
     wiki_image: str = ""
+    ammo_type: str = ""
+    ammo_type_en: str = ""
+    weapon_type_en: str = ""
+    slot_size: int = 0
+    price: int | None = None
+    weapon_stats: dict = field(default_factory=dict)
     health: int = 0
     xp: int = 0
     banish_xp: int = 0
@@ -43,7 +49,7 @@ class Card:
     @property
     def filter_sections(self) -> tuple[str, ...]:
         if self.wiki_page.startswith("Weapons/"):
-            return self.section, "武器"
+            return (self.ammo_type, "武器") if self.ammo_type else ("武器",)
         return (self.section,)
 
     @property
@@ -51,8 +57,13 @@ class Card:
         return f"{self.wiki_page}#{self.wiki_anchor}" if self.wiki_anchor else self.wiki_page
 
     def matches(self, query: str) -> bool:
-        category = "首领 Boss" if self.section == "首领" else " ".join(self.filter_sections)
-        title = search_key(" ".join((self.name, self.english_name, category, *self.aliases)))
+        category = "首领 Boss" if self.section == "首领" else self.section
+        title = search_key(" ".join(
+            part for part in (
+                self.name, self.english_name, category, *self.filter_sections,
+                self.ammo_type_en, self.weapon_type_en, *self.aliases,
+            ) if part
+        ))
         return all(word in title for word in search_key(query).split())
 
 
@@ -60,14 +71,14 @@ class Card:
 # 否则父项只作为分组，子项为 (显示名, 匹配的 Card.filter_sections 键)。
 CATEGORY_TREE = (
     ("武器", (
-        ("全部武器", ("武器", "步枪", "手枪", "霰弹枪", "弓弩", "近战武器", "组合武器", "特殊武器")),
-        ("步枪", ("步枪",)),
-        ("手枪", ("手枪",)),
+        ("全部武器", ("武器", "紧凑弹药", "中型弹", "长型弹药", "特殊长型弹药", "霰弹枪", "特殊弹药", "近战武器")),
+        ("紧凑弹药", ("紧凑弹药",)),
+        ("中型弹", ("中型弹",)),
+        ("长型弹药", ("长型弹药",)),
+        ("特殊长型弹药", ("特殊长型弹药",)),
         ("霰弹枪", ("霰弹枪",)),
-        ("弓弩", ("弓弩",)),
+        ("特殊弹药", ("特殊弹药",)),
         ("近战武器", ("近战武器",)),
-        ("组合武器", ("组合武器",)),
-        ("特殊武器", ("特殊武器",)),
     )),
     ("弹药", ()),
     ("装备", (
@@ -94,11 +105,15 @@ CATEGORY_TREE = (
 
 def load_cards() -> list[Card]:
     folder = DATA_DIR
-    return [
-        Card(**entry)
-        for name in ("catalog.json", "arsenal.json")
-        for entry in json.loads((folder / name).read_text(encoding="utf-8"))
-    ]
+    stats_file = folder / "weapon_stats.json"
+    stats = json.loads(stats_file.read_text(encoding="utf-8")).get("weapons", {}) if stats_file.exists() else {}
+    cards = []
+    for name in ("catalog.json", "arsenal.json"):
+        for entry in json.loads((folder / name).read_text(encoding="utf-8")):
+            if entry["id"] in stats:
+                entry = {**entry, "weapon_stats": stats[entry["id"]]}
+            cards.append(Card(**entry))
+    return cards
 
 
 def write_json(path: Path, data: dict) -> None:

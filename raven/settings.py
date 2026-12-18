@@ -16,7 +16,6 @@ from .cache_files import cache_entry_exists, cache_paths, copy_cache_files
 from .cache_panel import CachePanel
 from .catalog_view import EntryBanner
 from .hotkey import HUNT_SHORTCUTS, shortcut_codes, shortcut_conflicts
-from .watcher import default_screenshot_directory
 from .library import MAP_LABEL_LANGUAGES, THEMES
 from .theme import PALETTES, glyph, wordmark
 from .translation_editor import TranslationPanel
@@ -121,37 +120,13 @@ class SettingsPage(QWidget):
         language_row.addWidget(self.map_label_language)
         language_row.addStretch()
         general.addLayout(language_row)
-        hint = QLabel("切换后立即应用到互动地图，离线状态下同样生效。")
-        hint.setObjectName("subtitle")
-        hint.setWordWrap(True)
-        general.addWidget(hint)
-        self.section(general, "塔科夫截图目录", "小地图监听此目录中的新截图。")
-        self.screenshot_dir_label = QLabel()
-        self.screenshot_dir_label.setTextFormat(Qt.TextFormat.PlainText)
-        self.screenshot_dir_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.screenshot_dir_label.setWordWrap(True)
-        general.addWidget(self.screenshot_dir_label)
-        directory_actions = QHBoxLayout()
-        choose = QPushButton("选择目录…")
-        choose.clicked.connect(self.choose_screenshot_dir)
-        directory_actions.addWidget(choose)
-        reset = QPushButton("恢复自动")
-        reset.clicked.connect(lambda: self.save_screenshot_dir(""))
-        directory_actions.addWidget(reset)
-        directory_actions.addStretch()
-        general.addLayout(directory_actions)
-        self.screenshot_dir_feedback = QLabel()
-        self.screenshot_dir_feedback.setObjectName("status")
-        general.addWidget(self.screenshot_dir_feedback)
-        self.sync_screenshot_dir("tarkov", "screenshot_dir")
-        preferences.module_option_changed.connect(self.sync_screenshot_dir)
         general.addStretch()
         version = QLabel(f"RAVEN 渡鸦 · 版本 {__version__}（Beta）")
         version.setObjectName("subtitle")
         version.setAlignment(Qt.AlignmentFlag.AlignRight)
         general.addWidget(version)
 
-        keys = self.page("快捷键", "快捷键在渡鸦选中猎杀对决板块时生效，与其他程序的快捷键冲突时请更换组合。")
+        keys = self.page("快捷键", "选用猎杀对决板块时生效。")
         self.shortcut_editors = {}
         self.shortcut_feedback = {}
         self.section(keys, "速查窗")
@@ -160,11 +135,6 @@ class SettingsPage(QWidget):
         self.add_shortcut_editor(keys, "overlay_hotkey", "显示或隐藏悬浮图层")
         self.editor = self.shortcut_editors["hotkey"]
         self.feedback = self.shortcut_feedback["hotkey"]
-        hint = QLabel("点击输入框，按下新快捷键后点「应用」。支持 F1–F11、Ctrl / Alt 加字母或数字（可搭配 Shift），"
-                      "也支持 A–Z、0–9、Tab 单键。单键不会独占，游戏里仍能输入该键；在渡鸦的输入框里打字不会触发。")
-        hint.setWordWrap(True)
-        hint.setObjectName("subtitle")
-        keys.addWidget(hint)
         keys.addStretch()
         if cache:
             offline = self.page("离线资料", "Wiki 英文简介、卡面、特质图标和互动地图都会保存在本地，联网后只需补齐缺失内容。")
@@ -198,10 +168,6 @@ class SettingsPage(QWidget):
             self.delete_cache_button.clicked.connect(self.delete_cache)
             folder_row.addWidget(self.delete_cache_button)
             inner.addLayout(folder_row)
-            hint = QLabel("切换目录不会移动已有文件，可先选择目录再迁移或重新下载。")
-            hint.setWordWrap(True)
-            hint.setObjectName("subtitle")
-            inner.addWidget(hint)
             self.folder_feedback = QLabel()
             self.folder_feedback.setWordWrap(True)
             self.folder_feedback.setObjectName("status")
@@ -223,27 +189,6 @@ class SettingsPage(QWidget):
         self.fit_nav()
         preferences.option_changed.connect(self.sync_theme)
         preferences.option_changed.connect(self.sync_shortcut)
-
-    def sync_screenshot_dir(self, module: str, key: str) -> None:
-        if (module, key) != ("tarkov", "screenshot_dir"):
-            return
-        folder = self.preferences.module_option(module, key)
-        self.screenshot_dir_label.setText(folder or f"自动 · {default_screenshot_directory()}")
-        self.screenshot_dir_feedback.clear()
-
-    def choose_screenshot_dir(self) -> None:
-        current = self.preferences.module_option("tarkov", "screenshot_dir")
-        folder = QFileDialog.getExistingDirectory(self, "选择截图目录", current or str(default_screenshot_directory()))
-        if folder:
-            self.save_screenshot_dir(folder)
-
-    def save_screenshot_dir(self, folder: str) -> None:
-        if len(folder) > 512:
-            self.screenshot_dir_feedback.setText("目录路径过长，请选择其他目录。")
-        elif not self.preferences.set_module_option("tarkov", "screenshot_dir", folder):
-            self.screenshot_dir_feedback.setText("无法保存截图目录。")
-        else:
-            self.screenshot_dir_feedback.clear()
 
     def sync_shortcut(self, key: str) -> None:
         editor = self.shortcut_editors.get(key)
@@ -366,6 +311,7 @@ class SettingsPage(QWidget):
         editor = ShortcutEdit(QKeySequence(self.preferences.options[key]))
         editor.setAccessibleName(f"{title}的全局快捷键")
         editor.setMaximumSequenceLength(1)
+        editor.setToolTip("支持 F1–F11、Ctrl / Alt 组合键及 A–Z、0–9、Tab 单键；单键不会独占。")
         self.shortcut_editors[key] = editor
         row = QHBoxLayout()
         row.addWidget(editor, 1)

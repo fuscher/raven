@@ -1,5 +1,5 @@
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QApplication, QGraphicsScene, QHBoxLayout, QLabel, QPushButton, QSizeGrip, QWidget
 
 
@@ -18,7 +18,7 @@ def default_overlay_geometry(screen: QRect) -> QRect:
 
 
 class MapOverlay(QWidget):
-    """An independent desktop window for a calibrated layer."""
+    """An independent desktop window for live map markers."""
 
     FLAGS = Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
 
@@ -28,10 +28,8 @@ class MapOverlay(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
         self.setMinimumSize(80, 80)
-        self.layer = QPixmap()
         self.marker_scene = QGraphicsScene(self)
         self.map_bounds: QRectF | None = None
-        self.aligned_geometry: QRect | None = None
         self.zoom_factor = 1.0
         self.offset = QPointF()
         self.editing = True
@@ -57,14 +55,7 @@ class MapOverlay(QWidget):
         self.grip = QSizeGrip(self)
         QApplication.instance().aboutToQuit.connect(self.close)
 
-    def set_layer(self, pixmap: QPixmap, geometry: QRect) -> None:
-        self.marker_scene.clear()
-        self.map_bounds = None
-        self.layer = pixmap
-        self.start_alignment(geometry)
-
     def set_live_markers(self, items, bounds: QRectF) -> None:
-        self.layer = QPixmap()
         self.marker_scene.clear()
         self.map_bounds = QRectF(bounds)
         self.marker_scene.setSceneRect(bounds)
@@ -73,7 +64,6 @@ class MapOverlay(QWidget):
         self.update()
 
     def start_alignment(self, geometry: QRect) -> None:
-        self.aligned_geometry = QRect(geometry)
         self.reset_alignment()
         self.setGeometry(geometry)
         self.controls.adjustSize()
@@ -89,20 +79,15 @@ class MapOverlay(QWidget):
         self.update()
 
     def reset_layout(self) -> None:
-        """恢复打开时的位置和尺寸，并复位图注缩放。
-
-        直连图注按当前屏幕重新计算游戏地图内框；截图校准图层回到校准时的区域。
-        """
+        """恢复打开时的位置和尺寸，并复位图注缩放。"""
         if self.map_bounds is not None:
             screen = self.screen() or QApplication.primaryScreen()
             self.start_alignment(default_overlay_geometry(screen.geometry()))
-        elif self.aligned_geometry is not None:
-            self.start_alignment(self.aligned_geometry)
         else:
             self.reset_alignment()
 
     def has_layer(self) -> bool:
-        return self.map_bounds is not None or not self.layer.isNull()
+        return self.map_bounds is not None
 
     def set_editing(self, editing: bool) -> None:
         geometry = self.geometry()
@@ -136,9 +121,7 @@ class MapOverlay(QWidget):
 
     def clear_layer(self) -> None:
         self.hide()
-        self.layer = QPixmap()
         self.map_bounds = None
-        self.aligned_geometry = None
         self.marker_scene.clear()
 
     def closeEvent(self, event):
@@ -158,8 +141,6 @@ class MapOverlay(QWidget):
                             self.width() * self.zoom_factor, self.height() * self.zoom_factor)
             if self.map_bounds is not None:
                 self.marker_scene.render(painter, target, self.map_bounds, Qt.AspectRatioMode.IgnoreAspectRatio)
-            elif not self.layer.isNull():
-                painter.drawPixmap(target, self.layer, QRectF(self.layer.rect()))
             if self.editing:
                 painter.setPen(QPen(QColor("#eab991"), 2, Qt.PenStyle.DashLine))
                 painter.drawRect(self.rect().adjusted(1, 1, -1, -1))

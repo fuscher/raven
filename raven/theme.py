@@ -153,8 +153,7 @@ QPushButton#articleLanguage:hover { background: $hover; color: $text; }
 QPushButton#articleLanguage:checked { background: $accent_soft; color: $accent; font-weight: bold; }
 QPushButton#articleLanguage:focus { border-color: $accent; }
 QPushButton#saveEntry { padding: 4px 10px; }
-QToolButton#compactCategory { min-width: 0; padding: 3px 6px; }
-QToolButton#mapLegendDisclosure { padding: 0; margin: 2px 0; }
+QToolButton#compactCategory { padding: 0; }
 QPushButton#captionButton, QPushButton#captionClose {
     background: transparent; border: 1px solid transparent; border-radius: 0; padding: 0; }
 QPushButton#captionButton:hover { background: $hover; }
@@ -167,6 +166,10 @@ QMenu::item { padding: 7px 28px 7px 11px; border-radius: ${radius_sm}px; }
 QMenu::item:selected { background: $selected; color: $accent; }
 QMenu::item:disabled { color: $muted; }
 QMenu::separator { height: 1px; background: $line; margin: 4px 6px; }
+QMenu#categoryMenu { background: transparent; border: none; padding: 6px; min-width: 156px; }
+QMenu#categoryMenu::item { padding: 7px 30px 7px 30px; background: transparent; }
+QMenu#categoryMenu::item:selected { background: transparent; }
+QMenu#categoryMenu::separator { height: 1px; background: transparent; margin: 5px 8px; }
 
 /* ---------- tabs ---------- */
 QTabWidget::pane { border: 0; top: 0; }
@@ -353,6 +356,8 @@ _PATHS = {
     "camera": "M3 7h4l2-3h6l2 3h4v13H3ZM16 13.5a4 4 0 1 1-8 0a4 4 0 0 1 8 0",
     "compass": "M12 2a10 10 0 1 1 0 20a10 10 0 0 1 0-20M15.5 8.5L13 13l-4.5 2.5L11 11Z",
     "chevron": "M9 5l7 7-7 7",
+    "chevron-down": "M6 9l6 6 6-6",
+    "check": "M5 12.5l4.5 4.5L19 7.5",
     "close": "M6 6l12 12M18 6L6 18",
     "plus": "M12 5v14M5 12h14",
     "minus": "M5 12h14",

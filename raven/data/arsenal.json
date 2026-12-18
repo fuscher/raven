@@ -8,7 +8,12 @@
     "summary": "中型弹连发步枪，装填较快。",
     "notes": "游戏内占用 3 格，使用中型弹。\n不享受「杠杆速射」的效果。",
     "wiki_page": "Weapons/1865 Carbine",
-    "wiki_revision": 17619
+    "wiki_revision": 17619,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 70
   },
   {
     "id": "weapon-1865-carbine-aperture",
@@ -21,7 +26,12 @@
     "summary": "1865 卡宾枪系列。配有可切换的孔径瞄具。",
     "notes": "游戏内占用 3 格，使用中型弹。",
     "wiki_page": "Weapons/1865 Carbine/Aperture",
-    "wiki_revision": 17621
+    "wiki_revision": 17621,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 74
   },
   {
     "id": "weapon-1865-carbine-silencer",
@@ -34,7 +44,12 @@
     "summary": "1865 卡宾枪系列。游戏内发射声较低。",
     "notes": "游戏内占用 3 格，使用中型弹。",
     "wiki_page": "Weapons/1865 Carbine/Silencer",
-    "wiki_revision": 17626
+    "wiki_revision": 17626,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 80
   },
   {
     "id": "weapon-1890-cavalry",
@@ -48,7 +63,12 @@
     "summary": "长弹药单发步枪，游戏内定位为中距离单发输出。",
     "notes": "游戏内占用 3 格，使用大型弹。",
     "wiki_page": "Weapons/1890 Cavalry",
-    "wiki_revision": 16658
+    "wiki_revision": 16658,
+    "ammo_type": "长型弹药",
+    "ammo_type_en": "Long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 56
   },
   {
     "id": "weapon-berthier-1892",
@@ -61,7 +81,12 @@
     "summary": "使用特殊长弹的栓动卡宾枪。",
     "notes": "游戏内占用 3 格，使用特殊长弹。\n游戏里进行部分装填时，未发射弹药可能损失。",
     "wiki_page": "Weapons/Berthier 1892",
-    "wiki_revision": 16450
+    "wiki_revision": 16450,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 380
   },
   {
     "id": "weapon-berthier-1892-deadeye",
@@ -74,7 +99,12 @@
     "summary": "贝蒂埃 1892系列。配有 Deadeye 瞄镜。",
     "notes": "游戏内占用 3 格，使用特殊长弹。",
     "wiki_page": "Weapons/Berthier 1892/Deadeye",
-    "wiki_revision": 16454
+    "wiki_revision": 16454,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 397
   },
   {
     "id": "weapon-berthier-1892-marksman",
@@ -87,7 +117,12 @@
     "summary": "贝蒂埃 1892系列。配有 Marksman 瞄镜。",
     "notes": "游戏内占用 3 格，使用特殊长弹。",
     "wiki_page": "Weapons/Berthier 1892/Marksman",
-    "wiki_revision": 16452
+    "wiki_revision": 16452,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 423
   },
   {
     "id": "weapon-berthier-1892-riposte",
@@ -100,7 +135,12 @@
     "summary": "贝蒂埃 1892系列。配有长刃，游戏内近战效果与基础型不同。",
     "notes": "游戏内占用 3 格，使用特殊长弹。",
     "wiki_page": "Weapons/Berthier 1892/Riposte",
-    "wiki_revision": 17544
+    "wiki_revision": 17544,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 390
   },
   {
     "id": "weapon-centennial",
@@ -115,7 +155,12 @@
     "summary": "使用中型弹的杠杆步枪。",
     "notes": "游戏内占用 4 格，使用中型弹。\n同系列有紧凑、瞄镜和近战变体。",
     "wiki_page": "Weapons/Centennial",
-    "wiki_revision": 16510
+    "wiki_revision": 16510,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 157
   },
   {
     "id": "weapon-centennial-pointman",
@@ -130,7 +175,12 @@
     "summary": "百年纪念系列。紧凑枪托与射手镜版本。",
     "notes": "游戏内占用 2 格，使用中型弹。",
     "wiki_page": "Weapons/Centennial/Pointman",
-    "wiki_revision": 17634
+    "wiki_revision": 17634,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 2,
+    "price": 114
   },
   {
     "id": "weapon-centennial-shorty",
@@ -145,7 +195,12 @@
     "summary": "百年纪念系列。紧凑变体，栏位与基础型分别记录。",
     "notes": "游戏内占用 2 格，使用中型弹。",
     "wiki_page": "Weapons/Centennial/Shorty",
-    "wiki_revision": 17630
+    "wiki_revision": 17630,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 2,
+    "price": 103
   },
   {
     "id": "weapon-centennial-shorty-silencer",
@@ -160,7 +215,12 @@
     "summary": "百年纪念系列。兼具紧凑和低噪声的游戏内特性。",
     "notes": "游戏内占用 2 格，使用中型弹。",
     "wiki_page": "Weapons/Centennial/Shorty Silencer",
-    "wiki_revision": 17632
+    "wiki_revision": 17632,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 2,
+    "price": 118
   },
   {
     "id": "weapon-centennial-sniper",
@@ -175,7 +235,12 @@
     "summary": "百年纪念系列。配有 Sniper 瞄镜。",
     "notes": "游戏内占用 4 格，使用中型弹。",
     "wiki_page": "Weapons/Centennial/Sniper",
-    "wiki_revision": 16509
+    "wiki_revision": 16509,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 181
   },
   {
     "id": "weapon-centennial-trauma",
@@ -190,7 +255,12 @@
     "summary": "百年纪念系列。带钝击部件，近战伤害类型与基础型不同。",
     "notes": "游戏内占用 4 格，使用中型弹。",
     "wiki_page": "Weapons/Centennial/Trauma",
-    "wiki_revision": 16511
+    "wiki_revision": 16511,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 167
   },
   {
     "id": "weapon-frontier-73c",
@@ -203,7 +273,12 @@
     "summary": "使用小型弹的轻型杠杆步枪。",
     "notes": "游戏内占用 3 格，使用小型弹。\n与游骑兵 73 同系，游戏内弹容量较小。",
     "wiki_page": "Weapons/Frontier 73C",
-    "wiki_revision": 16291
+    "wiki_revision": 16291,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 41
   },
   {
     "id": "weapon-frontier-73c-marksman",
@@ -216,7 +291,12 @@
     "summary": "边境 73C系列。配有 Marksman 瞄镜。",
     "notes": "游戏内占用 3 格，使用小型弹。",
     "wiki_page": "Weapons/Frontier 73C/Marksman",
-    "wiki_revision": 16293
+    "wiki_revision": 16293,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 45
   },
   {
     "id": "weapon-frontier-73c-silencer",
@@ -229,7 +309,12 @@
     "summary": "边境 73C系列。游戏内发射声较低。",
     "notes": "游戏内占用 3 格，使用小型弹。",
     "wiki_page": "Weapons/Frontier 73C/Silencer",
-    "wiki_revision": 16295
+    "wiki_revision": 16295,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 47
   },
   {
     "id": "weapon-infantry-73l",
@@ -242,7 +327,12 @@
     "summary": "游戏内是游骑兵 73 的加长版本，使用小型弹。",
     "notes": "游戏内占用 4 格，使用小型弹。\n同系列还收录刺刀和狙击镜变体。",
     "wiki_page": "Weapons/Infantry 73L",
-    "wiki_revision": 17023
+    "wiki_revision": 17023,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 78
   },
   {
     "id": "weapon-infantry-73l-bayonet",
@@ -255,7 +345,12 @@
     "summary": "步兵 73L系列。带刺刀的变体，游戏内近战效果不同。",
     "notes": "游戏内占用 4 格，使用小型弹。",
     "wiki_page": "Weapons/Infantry 73L/Bayonet",
-    "wiki_revision": 17548
+    "wiki_revision": 17548,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 88
   },
   {
     "id": "weapon-infantry-73l-sniper",
@@ -268,7 +363,12 @@
     "summary": "步兵 73L系列。配有 Sniper 瞄镜。",
     "notes": "游戏内占用 4 格，使用小型弹。",
     "wiki_page": "Weapons/Infantry 73L/Sniper",
-    "wiki_revision": 17027
+    "wiki_revision": 17027,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 90
   },
   {
     "id": "weapon-krag",
@@ -281,7 +381,12 @@
     "summary": "特殊长弹栓动步枪，游戏内射击循环较快。",
     "notes": "游戏内占用 4 格，使用特殊长弹。\n可按武器系列搜到刺刀、消音和狙击镜变体。",
     "wiki_page": "Weapons/Krag",
-    "wiki_revision": 17474
+    "wiki_revision": 17474,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 450
   },
   {
     "id": "weapon-krag-bayonet",
@@ -294,7 +399,12 @@
     "summary": "克拉格系列。带刺刀的变体，游戏内近战效果不同。",
     "notes": "游戏内占用 4 格，使用特殊长弹。",
     "wiki_page": "Weapons/Krag/Bayonet",
-    "wiki_revision": 17549
+    "wiki_revision": 17549,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 460
   },
   {
     "id": "weapon-krag-silencer",
@@ -307,7 +417,12 @@
     "summary": "克拉格系列。游戏内发射声较低。",
     "notes": "游戏内占用 4 格，使用特殊长弹。",
     "wiki_page": "Weapons/Krag/Silencer",
-    "wiki_revision": 17653
+    "wiki_revision": 17653,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 517
   },
   {
     "id": "weapon-krag-sniper",
@@ -320,7 +435,12 @@
     "summary": "克拉格系列。配有 Sniper 瞄镜。",
     "notes": "游戏内占用 4 格，使用特殊长弹。",
     "wiki_page": "Weapons/Krag/Sniper",
-    "wiki_revision": 15568
+    "wiki_revision": 15568,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 517
   },
   {
     "id": "weapon-lebel-1886",
@@ -333,7 +453,12 @@
     "summary": "特殊长弹栓动步枪，游戏内弹容量较大。",
     "notes": "游戏内占用 4 格，使用特殊长弹。\n装填较慢。",
     "wiki_page": "Weapons/Lebel 1886",
-    "wiki_revision": 16610
+    "wiki_revision": 16610,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 397
   },
   {
     "id": "weapon-lebel-1886-aperture",
@@ -346,7 +471,12 @@
     "summary": "勒贝尔 1886系列。配有可切换的孔径瞄具。",
     "notes": "游戏内占用 4 格，使用特殊长弹。",
     "wiki_page": "Weapons/Lebel 1886/Aperture",
-    "wiki_revision": 16609
+    "wiki_revision": 16609,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 417
   },
   {
     "id": "weapon-lebel-1886-marksman",
@@ -359,7 +489,12 @@
     "summary": "勒贝尔 1886系列。配有 Marksman 瞄镜。",
     "notes": "游戏内占用 4 格，使用特殊长弹。",
     "wiki_page": "Weapons/Lebel 1886/Marksman",
-    "wiki_revision": 16612
+    "wiki_revision": 16612,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 437
   },
   {
     "id": "weapon-lebel-1886-talon",
@@ -372,7 +507,12 @@
     "summary": "勒贝尔 1886系列。枪托带刀刃，游戏内近战效果不同。",
     "notes": "游戏内占用 4 格，使用特殊长弹。",
     "wiki_page": "Weapons/Lebel 1886/Talon",
-    "wiki_revision": 16611
+    "wiki_revision": 16611,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 407
   },
   {
     "id": "weapon-mako-1895",
@@ -385,7 +525,12 @@
     "summary": "使用大型弹的杠杆式步枪。",
     "notes": "游戏内占用 4 格，使用大型弹。\n游戏内可以补装已有弹仓。",
     "wiki_page": "Weapons/Mako 1895",
-    "wiki_revision": 16297
+    "wiki_revision": 16297,
+    "ammo_type": "长型弹药",
+    "ammo_type_en": "Long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 360
   },
   {
     "id": "weapon-mako-1895-aperture",
@@ -398,7 +543,12 @@
     "summary": "马科 1895系列。配有可切换的孔径瞄具。",
     "notes": "游戏内占用 4 格，使用大型弹。",
     "wiki_page": "Weapons/Mako 1895/Aperture",
-    "wiki_revision": 16301
+    "wiki_revision": 16301,
+    "ammo_type": "长型弹药",
+    "ammo_type_en": "Long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 378
   },
   {
     "id": "weapon-mako-1895-claw",
@@ -411,7 +561,12 @@
     "summary": "马科 1895系列。带有用于游戏内近战的爪形刀刃。",
     "notes": "游戏内占用 4 格，使用大型弹。",
     "wiki_page": "Weapons/Mako 1895/Claw",
-    "wiki_revision": 16299
+    "wiki_revision": 16299,
+    "ammo_type": "长型弹药",
+    "ammo_type_en": "Long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 370
   },
   {
     "id": "weapon-marathon",
@@ -424,7 +579,12 @@
     "summary": "小型弹泵动步枪，游戏内有较大的弹容量。",
     "notes": "游戏内占用 4 格，使用小型弹。\n另有速装变体。",
     "wiki_page": "Weapons/Marathon",
-    "wiki_revision": 17657
+    "wiki_revision": 17657,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 68
   },
   {
     "id": "weapon-marathon-swift",
@@ -437,7 +597,12 @@
     "summary": "马拉松系列。带有游戏内速装效果。",
     "notes": "游戏内占用 4 格，使用小型弹。",
     "wiki_page": "Weapons/Marathon/Swift",
-    "wiki_revision": 17083
+    "wiki_revision": 17083,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 95
   },
   {
     "id": "weapon-martini-henry",
@@ -450,7 +615,12 @@
     "summary": "使用大型弹的单发步枪。",
     "notes": "游戏内占用 4 格，使用大型弹。\n同系列收录瞄镜、近战与 Ironside 变体。",
     "wiki_page": "Weapons/Martini-Henry",
-    "wiki_revision": 17424
+    "wiki_revision": 17424,
+    "ammo_type": "长型弹药",
+    "ammo_type_en": "Long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 122
   },
   {
     "id": "weapon-martini-henry-deadeye",
@@ -463,7 +633,12 @@
     "summary": "马蒂尼-亨利系列。配有 Deadeye 瞄镜。",
     "notes": "游戏内占用 4 格，使用大型弹。",
     "wiki_page": "Weapons/Martini-Henry/Deadeye",
-    "wiki_revision": 16159
+    "wiki_revision": 16159,
+    "ammo_type": "长型弹药",
+    "ammo_type_en": "Long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 128
   },
   {
     "id": "weapon-martini-henry-ironside",
@@ -476,7 +651,12 @@
     "summary": "马蒂尼-亨利系列。带有侧置供弹装置的游戏内变体。",
     "notes": "游戏内占用 4 格，使用大型弹。",
     "wiki_page": "Weapons/Martini-Henry/Ironside",
-    "wiki_revision": 16162
+    "wiki_revision": 16162,
+    "ammo_type": "长型弹药",
+    "ammo_type_en": "Long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 159
   },
   {
     "id": "weapon-martini-henry-marksman",
@@ -489,7 +669,12 @@
     "summary": "马蒂尼-亨利系列。配有 Marksman 瞄镜。",
     "notes": "游戏内占用 4 格，使用大型弹。",
     "wiki_page": "Weapons/Martini-Henry/Marksman",
-    "wiki_revision": 16161
+    "wiki_revision": 16161,
+    "ammo_type": "长型弹药",
+    "ammo_type_en": "Long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 134
   },
   {
     "id": "weapon-martini-henry-riposte",
@@ -502,7 +687,12 @@
     "summary": "马蒂尼-亨利系列。配有长刃，游戏内近战效果与基础型不同。",
     "notes": "游戏内占用 4 格，使用大型弹。",
     "wiki_page": "Weapons/Martini-Henry/Riposte",
-    "wiki_revision": 17552
+    "wiki_revision": 17552,
+    "ammo_type": "长型弹药",
+    "ammo_type_en": "Long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 132
   },
   {
     "id": "weapon-maynard-sniper",
@@ -515,7 +705,12 @@
     "summary": "使用中型弹的带镜单发步枪。",
     "notes": "游戏内占用 4 格，使用中型弹。\n装填动画分成两个阶段，另有消音变体。",
     "wiki_page": "Weapons/Maynard Sniper",
-    "wiki_revision": 17395
+    "wiki_revision": 17395,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 139
   },
   {
     "id": "weapon-maynard-sniper-silencer",
@@ -528,7 +723,12 @@
     "summary": "梅纳德狙击型系列。游戏内发射声较低。",
     "notes": "游戏内占用 5 格，使用中型弹。",
     "wiki_page": "Weapons/Maynard Sniper/Silencer",
-    "wiki_revision": 17394
+    "wiki_revision": 17394,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 5,
+    "price": 159
   },
   {
     "id": "weapon-mosin-obrez",
@@ -543,7 +743,12 @@
     "summary": "莫辛-纳甘的紧凑栓动系列，使用特殊长弹。",
     "notes": "游戏内占用 2 格，使用特殊长弹。\n与全长莫辛分列，游戏内栏位和有效距离不同。",
     "wiki_page": "Weapons/Mosin Obrez",
-    "wiki_revision": 17430
+    "wiki_revision": 17430,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 2,
+    "price": 290
   },
   {
     "id": "weapon-mosin-obrez-extended",
@@ -558,7 +763,12 @@
     "summary": "莫辛短型系列。游戏内弹容量高于基础型。",
     "notes": "游戏内占用 2 格，使用特殊长弹。",
     "wiki_page": "Weapons/Mosin Obrez/Extended",
-    "wiki_revision": 17432
+    "wiki_revision": 17432,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 2,
+    "price": 350
   },
   {
     "id": "weapon-mosin-obrez-mace",
@@ -573,7 +783,12 @@
     "summary": "莫辛短型系列。带钝击部件，游戏内可造成钝击伤害。",
     "notes": "游戏内占用 2 格，使用特殊长弹。",
     "wiki_page": "Weapons/Mosin Obrez/Mace",
-    "wiki_revision": 17431
+    "wiki_revision": 17431,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 2,
+    "price": 300
   },
   {
     "id": "weapon-mosin-obrez-match",
@@ -588,7 +803,12 @@
     "summary": "莫辛短型系列。增加枪托或延长枪身，外形和栏位与基础型不同。",
     "notes": "游戏内占用 3 格，使用特殊长弹。",
     "wiki_page": "Weapons/Mosin Obrez/Match",
-    "wiki_revision": 16167
+    "wiki_revision": 16167,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 345
   },
   {
     "id": "weapon-mosin-obrez-sharpeye",
@@ -603,7 +823,12 @@
     "summary": "莫辛短型系列。加长枪身和枪托，配有瞄镜。",
     "notes": "游戏内占用 3 格，使用特殊长弹。",
     "wiki_page": "Weapons/Mosin Obrez/Sharpeye",
-    "wiki_revision": 16310
+    "wiki_revision": 16310,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 362
   },
   {
     "id": "weapon-mosin-nagant",
@@ -618,7 +843,12 @@
     "summary": "使用特殊长弹的栓动步枪。",
     "notes": "游戏内占用 4 格，使用特殊长弹。\n收录基础、刺刀、狙击和 Avtomat 型。",
     "wiki_page": "Weapons/Mosin-Nagant",
-    "wiki_revision": 17421
+    "wiki_revision": 17421,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 620
   },
   {
     "id": "weapon-mosin-nagant-avtomat",
@@ -633,7 +863,12 @@
     "summary": "莫辛-纳甘系列。游戏内采用自动动作，弹容量与基础型不同。",
     "notes": "游戏内占用 5 格，使用特殊长弹。",
     "wiki_page": "Weapons/Mosin-Nagant/Avtomat",
-    "wiki_revision": 17553
+    "wiki_revision": 17553,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 5,
+    "price": 850
   },
   {
     "id": "weapon-mosin-nagant-bayonet",
@@ -648,7 +883,12 @@
     "summary": "莫辛-纳甘系列。带刺刀的变体，游戏内近战效果不同。",
     "notes": "游戏内占用 4 格，使用特殊长弹。",
     "wiki_page": "Weapons/Mosin-Nagant/Bayonet",
-    "wiki_revision": 17554
+    "wiki_revision": 17554,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 630
   },
   {
     "id": "weapon-mosin-nagant-sniper",
@@ -663,7 +903,12 @@
     "summary": "莫辛-纳甘系列。配有 Sniper 瞄镜。",
     "notes": "游戏内占用 4 格，使用特殊长弹。",
     "wiki_page": "Weapons/Mosin-Nagant/Sniper",
-    "wiki_revision": 17306
+    "wiki_revision": 17306,
+    "ammo_type": "特殊长型弹药",
+    "ammo_type_en": "Special long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 713
   },
   {
     "id": "weapon-nitro-express",
@@ -676,7 +921,12 @@
     "summary": "使用硝基专用弹的双管步枪。",
     "notes": "游戏内占用 5 格，使用硝基弹。\n有独立的硝基弹药选项，普通长弹不通用。",
     "wiki_page": "Weapons/Nitro Express",
-    "wiki_revision": 17555
+    "wiki_revision": 17555,
+    "ammo_type": "特殊弹药",
+    "ammo_type_en": "Special ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 5,
+    "price": 715
   },
   {
     "id": "weapon-officer-carbine",
@@ -689,7 +939,12 @@
     "summary": "军官左轮系列。加长的卡宾枪配置。",
     "notes": "游戏内占用 3 格，使用小型弹。",
     "wiki_page": "Weapons/Officer/Carbine",
-    "wiki_revision": 16530
+    "wiki_revision": 16530,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 183
   },
   {
     "id": "weapon-officer-carbine-deadeye",
@@ -702,7 +957,12 @@
     "summary": "军官左轮系列。在卡宾型上配有 Deadeye 瞄镜。",
     "notes": "游戏内占用 3 格，使用小型弹。",
     "wiki_page": "Weapons/Officer/Carbine Deadeye",
-    "wiki_revision": 16531
+    "wiki_revision": 16531,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 192
   },
   {
     "id": "weapon-ranger-73",
@@ -717,7 +977,12 @@
     "summary": "使用小型弹的杠杆步枪，游戏内弹容量较大。",
     "notes": "游戏内占用 4 格，使用小型弹。\n可按系列搜索孔径、速装与尾刃版本。",
     "wiki_page": "Weapons/Ranger 73",
-    "wiki_revision": 17034
+    "wiki_revision": 17034,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 75
   },
   {
     "id": "weapon-ranger-73-aperture",
@@ -732,7 +997,12 @@
     "summary": "游骑兵 73系列。配有可切换的孔径瞄具。",
     "notes": "游戏内占用 4 格，使用小型弹。",
     "wiki_page": "Weapons/Ranger 73/Aperture",
-    "wiki_revision": 16421
+    "wiki_revision": 16421,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 79
   },
   {
     "id": "weapon-ranger-73-swift",
@@ -747,7 +1017,12 @@
     "summary": "游骑兵 73系列。带有游戏内速装效果。",
     "notes": "游戏内占用 4 格，使用小型弹。",
     "wiki_page": "Weapons/Ranger 73/Swift",
-    "wiki_revision": 16465
+    "wiki_revision": 16465,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 128
   },
   {
     "id": "weapon-ranger-73-talon",
@@ -762,7 +1037,12 @@
     "summary": "游骑兵 73系列。枪托带刀刃，游戏内近战效果不同。",
     "notes": "游戏内占用 4 格，使用小型弹。",
     "wiki_page": "Weapons/Ranger 73/Talon",
-    "wiki_revision": 16422
+    "wiki_revision": 16422,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 85
   },
   {
     "id": "weapon-sparks",
@@ -777,7 +1057,12 @@
     "summary": "使用大型弹的单发步枪。",
     "notes": "游戏内占用 4 格，使用大型弹。\n手枪变体可在「手枪」筛选中查到。",
     "wiki_page": "Weapons/Sparks",
-    "wiki_revision": 16417
+    "wiki_revision": 16417,
+    "ammo_type": "长型弹药",
+    "ammo_type_en": "Long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 130
   },
   {
     "id": "weapon-sparks-silencer",
@@ -792,7 +1077,12 @@
     "summary": "火花系列。游戏内发射声较低。",
     "notes": "游戏内占用 4 格，使用大型弹。",
     "wiki_page": "Weapons/Sparks/Silencer",
-    "wiki_revision": 16418
+    "wiki_revision": 16418,
+    "ammo_type": "长型弹药",
+    "ammo_type_en": "Long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 149
   },
   {
     "id": "weapon-sparks-sniper",
@@ -807,7 +1097,12 @@
     "summary": "火花系列。配有 Sniper 瞄镜。",
     "notes": "游戏内占用 4 格，使用大型弹。",
     "wiki_page": "Weapons/Sparks/Sniper",
-    "wiki_revision": 17674
+    "wiki_revision": 17674,
+    "ammo_type": "长型弹药",
+    "ammo_type_en": "Long ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 150
   },
   {
     "id": "weapon-springfield-1866",
@@ -822,7 +1117,12 @@
     "summary": "使用中型弹的单发步枪。",
     "notes": "游戏内占用 4 格，使用中型弹。\n同系列有短型、瞄镜和近战变体。",
     "wiki_page": "Weapons/Springfield 1866",
-    "wiki_revision": 17481
+    "wiki_revision": 17481,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 38
   },
   {
     "id": "weapon-springfield-1866-bayonet",
@@ -837,7 +1137,12 @@
     "summary": "斯普林菲尔德 1866系列。带刺刀的变体，游戏内近战效果不同。",
     "notes": "游戏内占用 4 格，使用中型弹。",
     "wiki_page": "Weapons/Springfield 1866/Bayonet",
-    "wiki_revision": 17559
+    "wiki_revision": 17559,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 48
   },
   {
     "id": "weapon-springfield-1866-bullseye",
@@ -852,7 +1157,12 @@
     "summary": "斯普林菲尔德 1866系列。配有 Deadeye 瞄镜，采用紧凑配置。",
     "notes": "游戏内占用 2 格，使用中型弹。",
     "wiki_page": "Weapons/Springfield 1866/Bullseye",
-    "wiki_revision": 15760
+    "wiki_revision": 15760,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 2,
+    "price": 35
   },
   {
     "id": "weapon-springfield-1866-marksman",
@@ -867,7 +1177,12 @@
     "summary": "斯普林菲尔德 1866系列。配有 Marksman 瞄镜。",
     "notes": "游戏内占用 4 格，使用中型弹。",
     "wiki_page": "Weapons/Springfield 1866/Marksman",
-    "wiki_revision": 15756
+    "wiki_revision": 15756,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 42
   },
   {
     "id": "weapon-springfield-1866-shorty",
@@ -882,7 +1197,12 @@
     "summary": "斯普林菲尔德 1866系列。紧凑变体，栏位与基础型分别记录。",
     "notes": "游戏内占用 2 格，使用中型弹。",
     "wiki_page": "Weapons/Springfield 1866/Shorty",
-    "wiki_revision": 15758
+    "wiki_revision": 15758,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 2,
+    "price": 33
   },
   {
     "id": "weapon-springfield-1866-striker",
@@ -897,7 +1217,12 @@
     "summary": "斯普林菲尔德 1866系列。紧凑型配有刺刀。",
     "notes": "游戏内占用 2 格，使用中型弹。",
     "wiki_page": "Weapons/Springfield 1866/Striker",
-    "wiki_revision": 17560
+    "wiki_revision": 17560,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 2,
+    "price": 43
   },
   {
     "id": "weapon-vandal-73c",
@@ -910,7 +1235,12 @@
     "summary": "边境 73C 的紧凑款杠杆步枪，使用小型弹。",
     "notes": "游戏内占用 2 格，使用小型弹。\n相较边境 73C，游戏内弹容量较小。",
     "wiki_page": "Weapons/Vandal 73C",
-    "wiki_revision": 16185
+    "wiki_revision": 16185,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 2,
+    "price": 35
   },
   {
     "id": "weapon-vandal-73c-bullseye",
@@ -923,7 +1253,12 @@
     "summary": "破坏者 73C系列。配有 Deadeye 瞄镜，采用紧凑配置。",
     "notes": "游戏内占用 2 格，使用小型弹。",
     "wiki_page": "Weapons/Vandal 73C/Bullseye",
-    "wiki_revision": 16183
+    "wiki_revision": 16183,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 2,
+    "price": 37
   },
   {
     "id": "weapon-vandal-73c-striker",
@@ -936,7 +1271,12 @@
     "summary": "破坏者 73C系列。紧凑型配有刺刀。",
     "notes": "游戏内占用 2 格，使用小型弹。",
     "wiki_page": "Weapons/Vandal 73C/Striker",
-    "wiki_revision": 17561
+    "wiki_revision": 17561,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 2,
+    "price": 45
   },
   {
     "id": "weapon-vetterli-71",
@@ -951,7 +1291,12 @@
     "summary": "使用中型弹的栓动卡宾枪。",
     "notes": "游戏内占用 3 格，使用中型弹。\n同系列包含消音、瞄镜和旋风等变体。",
     "wiki_page": "Weapons/Vetterli 71",
-    "wiki_revision": 17267
+    "wiki_revision": 17267,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 105
   },
   {
     "id": "weapon-vetterli-71-bayonet",
@@ -966,7 +1311,12 @@
     "summary": "维特利 71系列。带刺刀的变体，游戏内近战效果不同。",
     "notes": "游戏内占用 3 格，使用中型弹。",
     "wiki_page": "Weapons/Vetterli 71/Bayonet",
-    "wiki_revision": 17562
+    "wiki_revision": 17562,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 115
   },
   {
     "id": "weapon-vetterli-71-cyclone",
@@ -981,7 +1331,12 @@
     "summary": "维特利 71系列。在游戏中改用半自动射击。",
     "notes": "游戏内占用 4 格，使用中型弹。",
     "wiki_page": "Weapons/Vetterli 71/Cyclone",
-    "wiki_revision": 17443
+    "wiki_revision": 17443,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": 280
   },
   {
     "id": "weapon-vetterli-71-deadeye",
@@ -996,7 +1351,12 @@
     "summary": "维特利 71系列。配有 Deadeye 瞄镜。",
     "notes": "游戏内占用 3 格，使用中型弹。",
     "wiki_page": "Weapons/Vetterli 71/Deadeye",
-    "wiki_revision": 17268
+    "wiki_revision": 17268,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 110
   },
   {
     "id": "weapon-vetterli-71-marksman",
@@ -1011,7 +1371,12 @@
     "summary": "维特利 71系列。配有 Marksman 瞄镜。",
     "notes": "游戏内占用 3 格，使用中型弹。",
     "wiki_page": "Weapons/Vetterli 71/Marksman",
-    "wiki_revision": 17269
+    "wiki_revision": 17269,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 116
   },
   {
     "id": "weapon-vetterli-71-silencer",
@@ -1026,7 +1391,12 @@
     "summary": "维特利 71系列。游戏内发射声较低。",
     "notes": "游戏内占用 3 格，使用中型弹。",
     "wiki_page": "Weapons/Vetterli 71/Silencer",
-    "wiki_revision": 17271
+    "wiki_revision": 17271,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 3,
+    "price": 120
   },
   {
     "id": "weapon-wildland",
@@ -1039,7 +1409,12 @@
     "summary": "基于百年纪念的稀有中型弹杠杆步枪，带有速装特点。",
     "notes": "游戏内占用 4 格，使用中型弹。\n归入现行稀有武器。",
     "wiki_page": "Weapons/Wildland",
-    "wiki_revision": 15176
+    "wiki_revision": 15176,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Rifle",
+    "slot_size": 4,
+    "price": null
   },
   {
     "id": "weapon-bornheim-no-3",
@@ -1052,7 +1427,12 @@
     "summary": "小型弹半自动手枪，游戏里射击间隔较短。",
     "notes": "游戏内占用 1 格，使用小型弹。\n基础型支持双持。",
     "wiki_page": "Weapons/Bornheim No. 3",
-    "wiki_revision": 16685
+    "wiki_revision": 16685,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 146
   },
   {
     "id": "weapon-bornheim-no-3-extended",
@@ -1065,7 +1445,12 @@
     "summary": "博恩海姆 3 型系列。游戏内弹容量高于基础型。",
     "notes": "游戏内占用 1 格，使用小型弹。",
     "wiki_page": "Weapons/Bornheim No. 3/Extended",
-    "wiki_revision": 16687
+    "wiki_revision": 16687,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 203
   },
   {
     "id": "weapon-bornheim-no-3-match",
@@ -1078,7 +1463,12 @@
     "summary": "博恩海姆 3 型系列。增加枪托或延长枪身，外形和栏位与基础型不同。",
     "notes": "游戏内占用 2 格，使用小型弹。",
     "wiki_page": "Weapons/Bornheim No. 3/Match",
-    "wiki_revision": 16287
+    "wiki_revision": 16287,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 2,
+    "price": 180
   },
   {
     "id": "weapon-bornheim-no-3-silencer",
@@ -1091,7 +1481,12 @@
     "summary": "博恩海姆 3 型系列。游戏内发射声较低。",
     "notes": "游戏内占用 1 格，使用小型弹。",
     "wiki_page": "Weapons/Bornheim No. 3/Silencer",
-    "wiki_revision": 16686
+    "wiki_revision": 16686,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 167
   },
   {
     "id": "weapon-conversion",
@@ -1104,7 +1499,12 @@
     "summary": "使用小型弹的单动左轮，游戏内可双持。",
     "notes": "游戏内占用 1 格，使用小型弹。",
     "wiki_page": "Weapons/Conversion",
-    "wiki_revision": 17639
+    "wiki_revision": 17639,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 55
   },
   {
     "id": "weapon-conversion-chain-pistol",
@@ -1117,7 +1517,12 @@
     "summary": "转换型左轮系列。游戏内采用高容量弹链。",
     "notes": "游戏内占用 1 格，使用小型弹。",
     "wiki_page": "Weapons/Conversion/Chain Pistol",
-    "wiki_revision": 17637
+    "wiki_revision": 17637,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 84
   },
   {
     "id": "weapon-dolch-96",
@@ -1132,7 +1537,12 @@
     "summary": "半自动手枪，使用该系列专用的特殊中型弹。",
     "notes": "游戏内占用 2 格，使用特殊中型弹。\n基础型支持双持。",
     "wiki_page": "Weapons/Dolch 96",
-    "wiki_revision": 16439
+    "wiki_revision": 16439,
+    "ammo_type": "特殊弹药",
+    "ammo_type_en": "Special ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 2,
+    "price": 690
   },
   {
     "id": "weapon-dolch-96-bullseye",
@@ -1147,7 +1557,12 @@
     "summary": "多尔希 96系列。配有 Deadeye 瞄镜，采用紧凑配置。",
     "notes": "游戏内占用 2 格，使用特殊中型弹。",
     "wiki_page": "Weapons/Dolch 96/Bullseye",
-    "wiki_revision": 16441
+    "wiki_revision": 16441,
+    "ammo_type": "特殊弹药",
+    "ammo_type_en": "Special ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 2,
+    "price": 725
   },
   {
     "id": "weapon-dolch-96-claw",
@@ -1162,7 +1577,12 @@
     "summary": "多尔希 96系列。带有用于游戏内近战的爪形刀刃。",
     "notes": "游戏内占用 2 格，使用特殊中型弹。",
     "wiki_page": "Weapons/Dolch 96/Claw",
-    "wiki_revision": 17547
+    "wiki_revision": 17547,
+    "ammo_type": "特殊弹药",
+    "ammo_type_en": "Special ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 2,
+    "price": 700
   },
   {
     "id": "weapon-dolch-96-precision",
@@ -1177,7 +1597,12 @@
     "summary": "多尔希 96系列。配有枪托，栏位与基础手枪不同。",
     "notes": "游戏内占用 3 格，使用特殊中型弹。",
     "wiki_page": "Weapons/Dolch 96/Precision",
-    "wiki_revision": 16442
+    "wiki_revision": 16442,
+    "ammo_type": "特殊弹药",
+    "ammo_type_en": "Special ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 3,
+    "price": 730
   },
   {
     "id": "weapon-lancaster",
@@ -1190,7 +1615,12 @@
     "summary": "使用中型弹的多管游戏手枪。",
     "notes": "游戏内占用 1 格，使用中型弹。\n装填耗时较长。",
     "wiki_page": "Weapons/Lancaster",
-    "wiki_revision": 17578
+    "wiki_revision": 17578,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 100
   },
   {
     "id": "weapon-lancaster-cleaver",
@@ -1203,7 +1633,12 @@
     "summary": "兰开斯特系列。带宽刃，游戏内近战效果与重刀相近。",
     "notes": "游戏内占用 1 格，使用中型弹。",
     "wiki_page": "Weapons/Lancaster/Cleaver",
-    "wiki_revision": 17575
+    "wiki_revision": 17575,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 110
   },
   {
     "id": "weapon-nagant-m1895",
@@ -1216,7 +1651,12 @@
     "summary": "单动小型弹左轮，基础型在游戏里可双持。",
     "notes": "游戏内占用 1 格，使用小型弹。\n与双动「军官」分别收录。",
     "wiki_page": "Weapons/Nagant M1895",
-    "wiki_revision": 17661
+    "wiki_revision": 17661,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 24
   },
   {
     "id": "weapon-nagant-m1895-deadeye",
@@ -1229,7 +1669,12 @@
     "summary": "纳甘 M1895系列。配有 Deadeye 瞄镜。",
     "notes": "游戏内占用 2 格，使用小型弹。",
     "wiki_page": "Weapons/Nagant M1895/Deadeye",
-    "wiki_revision": 17659
+    "wiki_revision": 17659,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 2,
+    "price": 30
   },
   {
     "id": "weapon-nagant-m1895-precision",
@@ -1242,7 +1687,12 @@
     "summary": "纳甘 M1895系列。配有枪托，栏位与基础手枪不同。",
     "notes": "游戏内占用 2 格，使用小型弹。",
     "wiki_page": "Weapons/Nagant M1895/Precision",
-    "wiki_revision": 17664
+    "wiki_revision": 17664,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 2,
+    "price": 29
   },
   {
     "id": "weapon-nagant-m1895-silencer",
@@ -1255,7 +1705,12 @@
     "summary": "纳甘 M1895系列。游戏内发射声较低。",
     "notes": "游戏内占用 1 格，使用小型弹。",
     "wiki_page": "Weapons/Nagant M1895/Silencer",
-    "wiki_revision": 17663
+    "wiki_revision": 17663,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 27
   },
   {
     "id": "weapon-new-army",
@@ -1268,7 +1723,12 @@
     "summary": "使用小型弹的双动左轮。",
     "notes": "游戏内占用 1 格，使用小型弹。\n基础型可双持，另有速装变体。",
     "wiki_page": "Weapons/New Army",
-    "wiki_revision": 17666
+    "wiki_revision": 17666,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 90
   },
   {
     "id": "weapon-new-army-swift",
@@ -1281,7 +1741,12 @@
     "summary": "新军左轮系列。带有游戏内速装效果。",
     "notes": "游戏内占用 1 格，使用小型弹。",
     "wiki_page": "Weapons/New Army/Swift",
-    "wiki_revision": 17668
+    "wiki_revision": 17668,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 108
   },
   {
     "id": "weapon-officer",
@@ -1294,7 +1759,12 @@
     "summary": "使用小型弹的双动左轮，游戏内射击间隔较短。",
     "notes": "游戏内占用 1 格，使用小型弹。\n卡宾型和瞄镜卡宾型另收在步枪分类。",
     "wiki_page": "Weapons/Officer",
-    "wiki_revision": 16695
+    "wiki_revision": 16695,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 96
   },
   {
     "id": "weapon-officer-brawler",
@@ -1307,7 +1777,12 @@
     "summary": "军官左轮系列。带指虎，游戏内可造成钝击伤害。",
     "notes": "游戏内占用 1 格，使用小型弹。",
     "wiki_page": "Weapons/Officer/Brawler",
-    "wiki_revision": 16696
+    "wiki_revision": 16696,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 106
   },
   {
     "id": "weapon-pax",
@@ -1321,7 +1796,12 @@
     "summary": "使用中型弹的单动左轮，基础型可双持。",
     "notes": "游戏内占用 1 格，使用中型弹。\n另收录爪刃和精准型。",
     "wiki_page": "Weapons/Pax",
-    "wiki_revision": 17434
+    "wiki_revision": 17434,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 80
   },
   {
     "id": "weapon-pax-claw",
@@ -1335,7 +1815,12 @@
     "summary": "和平使者系列。带有用于游戏内近战的爪形刀刃。",
     "notes": "游戏内占用 1 格，使用中型弹。",
     "wiki_page": "Weapons/Pax/Claw",
-    "wiki_revision": 17556
+    "wiki_revision": 17556,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 90
   },
   {
     "id": "weapon-pax-trueshot",
@@ -1349,7 +1834,12 @@
     "summary": "和平使者系列。加长配置，属于 Pax 的另一个手枪变体。",
     "notes": "游戏内占用 1 格，使用中型弹。",
     "wiki_page": "Weapons/Pax/Trueshot",
-    "wiki_revision": 17418
+    "wiki_revision": 17418,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 141
   },
   {
     "id": "weapon-scottfield",
@@ -1362,7 +1852,12 @@
     "summary": "使用中型弹的单动折开式左轮。",
     "notes": "游戏内占用 1 格，使用中型弹。\n基础型支持双持，另有多个变体。",
     "wiki_page": "Weapons/Scottfield",
-    "wiki_revision": 17411
+    "wiki_revision": 17411,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 77
   },
   {
     "id": "weapon-scottfield-brawler",
@@ -1375,7 +1870,12 @@
     "summary": "斯科特菲尔德系列。带指虎，游戏内可造成钝击伤害。",
     "notes": "游戏内占用 1 格，使用中型弹。",
     "wiki_page": "Weapons/Scottfield/Brawler",
-    "wiki_revision": 17412
+    "wiki_revision": 17412,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 87
   },
   {
     "id": "weapon-scottfield-precision",
@@ -1388,7 +1888,12 @@
     "summary": "斯科特菲尔德系列。配有枪托，栏位与基础手枪不同。",
     "notes": "游戏内占用 2 格，使用中型弹。",
     "wiki_page": "Weapons/Scottfield/Precision",
-    "wiki_revision": 17414
+    "wiki_revision": 17414,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 2,
+    "price": 85
   },
   {
     "id": "weapon-scottfield-spitfire",
@@ -1401,7 +1906,12 @@
     "summary": "斯科特菲尔德系列。采用紧凑配置，游戏内射击循环加快。",
     "notes": "游戏内占用 1 格，使用中型弹。",
     "wiki_page": "Weapons/Scottfield/Spitfire",
-    "wiki_revision": 17413
+    "wiki_revision": 17413,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 108
   },
   {
     "id": "weapon-scottfield-swift",
@@ -1414,7 +1924,12 @@
     "summary": "斯科特菲尔德系列。带有游戏内速装效果。",
     "notes": "游戏内占用 1 格，使用中型弹。",
     "wiki_page": "Weapons/Scottfield/Swift",
-    "wiki_revision": 17415
+    "wiki_revision": 17415,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 95
   },
   {
     "id": "weapon-sparks-pistol",
@@ -1429,7 +1944,12 @@
     "summary": "火花系列。紧凑手枪变体，归入手枪栏。",
     "notes": "游戏内占用 1 格，使用大型弹。",
     "wiki_page": "Weapons/Sparks/Pistol",
-    "wiki_revision": 17091
+    "wiki_revision": 17091,
+    "ammo_type": "长型弹药",
+    "ammo_type_en": "Long ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 155
   },
   {
     "id": "weapon-sparks-pistol-silencer",
@@ -1444,7 +1964,12 @@
     "summary": "火花系列。游戏内发射声较低的紧凑手枪变体。",
     "notes": "游戏内占用 1 格，使用大型弹。",
     "wiki_page": "Weapons/Sparks/Pistol Silencer",
-    "wiki_revision": 17092
+    "wiki_revision": 17092,
+    "ammo_type": "长型弹药",
+    "ammo_type_en": "Long ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 1,
+    "price": 178
   },
   {
     "id": "weapon-uppercut",
@@ -1458,7 +1983,12 @@
     "summary": "使用大型弹的单动左轮，源自转换型左轮。",
     "notes": "游戏内占用 2 格，使用大型弹。\n基础型支持双持。",
     "wiki_page": "Weapons/Uppercut",
-    "wiki_revision": 17680
+    "wiki_revision": 17680,
+    "ammo_type": "长型弹药",
+    "ammo_type_en": "Long ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 2,
+    "price": 310
   },
   {
     "id": "weapon-uppercut-deadeye",
@@ -1472,7 +2002,12 @@
     "summary": "上勾拳系列。配有 Deadeye 瞄镜。",
     "notes": "游戏内占用 3 格，使用大型弹。",
     "wiki_page": "Weapons/Uppercut/Deadeye",
-    "wiki_revision": 17086
+    "wiki_revision": 17086,
+    "ammo_type": "长型弹药",
+    "ammo_type_en": "Long ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 3,
+    "price": 337
   },
   {
     "id": "weapon-uppercut-precision",
@@ -1486,7 +2021,12 @@
     "summary": "上勾拳系列。配有枪托，栏位与基础手枪不同。",
     "notes": "游戏内占用 3 格，使用大型弹。",
     "wiki_page": "Weapons/Uppercut/Precision",
-    "wiki_revision": 17085
+    "wiki_revision": 17085,
+    "ammo_type": "长型弹药",
+    "ammo_type_en": "Long ammo",
+    "weapon_type_en": "Pistol",
+    "slot_size": 3,
+    "price": 321
   },
   {
     "id": "weapon-auto-4-shorty",
@@ -1499,7 +2039,12 @@
     "summary": "半自动霰弹枪的紧凑型号，占用栏位少于 Auto-5。",
     "notes": "游戏内占用 3 格，使用霰弹。\n连发快，后坐反馈较强。",
     "wiki_page": "Weapons/Auto-4 Shorty",
-    "wiki_revision": 16619
+    "wiki_revision": 16619,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 3,
+    "price": 300
   },
   {
     "id": "weapon-auto-5",
@@ -1512,7 +2057,12 @@
     "summary": "半自动霰弹枪，游戏内连发较快。",
     "notes": "游戏内占用 5 格，使用霰弹。\n后坐反馈较强，占用 5 个武器容量。",
     "wiki_page": "Weapons/Auto-5",
-    "wiki_revision": 16618
+    "wiki_revision": 16618,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 5,
+    "price": 600
   },
   {
     "id": "weapon-burgess",
@@ -1525,7 +2075,12 @@
     "summary": "紧凑的滑动式霰弹枪，游戏里占用 3 个武器容量。",
     "notes": "游戏内占用 3 格，使用霰弹。",
     "wiki_page": "Weapons/Burgess",
-    "wiki_revision": 17342
+    "wiki_revision": 17342,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 3,
+    "price": 300
   },
   {
     "id": "weapon-burgess-bayonet",
@@ -1538,7 +2093,12 @@
     "summary": "伯吉斯系列。带刺刀的变体，游戏内近战效果不同。",
     "notes": "游戏内占用 3 格，使用霰弹。",
     "wiki_page": "Weapons/Burgess/Bayonet",
-    "wiki_revision": 17546
+    "wiki_revision": 17546,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 3,
+    "price": 320
   },
   {
     "id": "weapon-burgess-trauma",
@@ -1551,7 +2111,12 @@
     "summary": "伯吉斯系列。带钝击部件，近战伤害类型与基础型不同。",
     "notes": "游戏内占用 3 格，使用霰弹。",
     "wiki_page": "Weapons/Burgess/Trauma",
-    "wiki_revision": 17346
+    "wiki_revision": 17346,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 3,
+    "price": 340
   },
   {
     "id": "weapon-homestead-78",
@@ -1564,7 +2129,12 @@
     "summary": "稀有并列双管霰弹枪。",
     "notes": "游戏内占用 4 格，使用霰弹。\n在 Wiki 目录归为现行稀有武器。",
     "wiki_page": "Weapons/Homestead 78",
-    "wiki_revision": 17423
+    "wiki_revision": 17423,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 4,
+    "price": null
   },
   {
     "id": "weapon-rival-78",
@@ -1577,7 +2147,12 @@
     "summary": "并列双管霰弹枪。",
     "notes": "游戏内占用 4 格，使用霰弹。\n游戏里可连续使用两发，另有短型和近战变体。",
     "wiki_page": "Weapons/Rival 78",
-    "wiki_revision": 17458
+    "wiki_revision": 17458,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 4,
+    "price": 170
   },
   {
     "id": "weapon-rival-78-mace",
@@ -1590,7 +2165,12 @@
     "summary": "对手 78系列。带钝击部件，游戏内可造成钝击伤害。",
     "notes": "游戏内占用 2 格，使用霰弹。",
     "wiki_page": "Weapons/Rival 78/Mace",
-    "wiki_revision": 17456
+    "wiki_revision": 17456,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 2,
+    "price": 155
   },
   {
     "id": "weapon-rival-78-shorty",
@@ -1603,7 +2183,12 @@
     "summary": "对手 78系列。紧凑变体，栏位与基础型分别记录。",
     "notes": "游戏内占用 2 格，使用霰弹。",
     "wiki_page": "Weapons/Rival 78/Shorty",
-    "wiki_revision": 17457
+    "wiki_revision": 17457,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 2,
+    "price": 145
   },
   {
     "id": "weapon-rival-78-trauma",
@@ -1616,7 +2201,12 @@
     "summary": "对手 78系列。带钝击部件，近战伤害类型与基础型不同。",
     "notes": "游戏内占用 4 格，使用霰弹。",
     "wiki_page": "Weapons/Rival 78/Trauma",
-    "wiki_revision": 17455
+    "wiki_revision": 17455,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 4,
+    "price": 180
   },
   {
     "id": "weapon-romero-77",
@@ -1630,7 +2220,12 @@
     "summary": "单管开膛式霰弹枪，游戏内为单发型号。",
     "notes": "游戏内占用 4 格，使用霰弹。\n另有短型、近战和 Alamo 变体。",
     "wiki_page": "Weapons/Romero 77",
-    "wiki_revision": 16572
+    "wiki_revision": 16572,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 4,
+    "price": 66
   },
   {
     "id": "weapon-romero-77-alamo",
@@ -1644,7 +2239,12 @@
     "summary": "罗梅罗 77系列。游戏内增加供弹装置，仍属罗梅罗系列霰弹枪。",
     "notes": "游戏内占用 4 格，使用霰弹。",
     "wiki_page": "Weapons/Romero 77/Alamo",
-    "wiki_revision": 16191
+    "wiki_revision": 16191,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 4,
+    "price": 98
   },
   {
     "id": "weapon-romero-77-hatchet",
@@ -1658,7 +2258,12 @@
     "summary": "罗梅罗 77系列。短型带斧刃，游戏内近战效果不同。",
     "notes": "游戏内占用 2 格，使用霰弹。",
     "wiki_page": "Weapons/Romero 77/Hatchet",
-    "wiki_revision": 16575
+    "wiki_revision": 16575,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 2,
+    "price": 56
   },
   {
     "id": "weapon-romero-77-shorty",
@@ -1672,7 +2277,12 @@
     "summary": "罗梅罗 77系列。紧凑变体，栏位与基础型分别记录。",
     "notes": "游戏内占用 2 格，使用霰弹。",
     "wiki_page": "Weapons/Romero 77/Shorty",
-    "wiki_revision": 16573
+    "wiki_revision": 16573,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 2,
+    "price": 46
   },
   {
     "id": "weapon-romero-77-talon",
@@ -1686,7 +2296,12 @@
     "summary": "罗梅罗 77系列。枪托带刀刃，游戏内近战效果不同。",
     "notes": "游戏内占用 4 格，使用霰弹。",
     "wiki_page": "Weapons/Romero 77/Talon",
-    "wiki_revision": 16574
+    "wiki_revision": 16574,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 4,
+    "price": 76
   },
   {
     "id": "weapon-slate",
@@ -1699,7 +2314,12 @@
     "summary": "泵动霰弹枪，游戏内射击循环较快。",
     "notes": "游戏内占用 4 格，使用霰弹。\n另有较长近战刀刃的 Riposte 变体。",
     "wiki_page": "Weapons/Slate",
-    "wiki_revision": 17670
+    "wiki_revision": 17670,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 4,
+    "price": 313
   },
   {
     "id": "weapon-slate-riposte",
@@ -1712,7 +2332,12 @@
     "summary": "石板系列。配有长刃，游戏内近战效果与基础型不同。",
     "notes": "游戏内占用 4 格，使用霰弹。",
     "wiki_page": "Weapons/Slate/Riposte",
-    "wiki_revision": 17672
+    "wiki_revision": 17672,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 4,
+    "price": 323
   },
   {
     "id": "weapon-specter-1882",
@@ -1725,7 +2350,12 @@
     "summary": "泵动霰弹枪，游戏内弹丸散布较集中。",
     "notes": "游戏内占用 4 格，使用霰弹。\n另有刺刀和短型。",
     "wiki_page": "Weapons/Specter 1882",
-    "wiki_revision": 16208
+    "wiki_revision": 16208,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 4,
+    "price": 188
   },
   {
     "id": "weapon-specter-1882-bayonet",
@@ -1738,7 +2368,12 @@
     "summary": "幽灵 1882系列。带刺刀的变体，游戏内近战效果不同。",
     "notes": "游戏内占用 4 格，使用霰弹。",
     "wiki_page": "Weapons/Specter 1882/Bayonet",
-    "wiki_revision": 17558
+    "wiki_revision": 17558,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 4,
+    "price": 198
   },
   {
     "id": "weapon-specter-1882-shorty",
@@ -1751,7 +2386,12 @@
     "summary": "幽灵 1882系列。紧凑变体，栏位与基础型分别记录。",
     "notes": "游戏内占用 2 格，使用霰弹。",
     "wiki_page": "Weapons/Specter 1882/Shorty",
-    "wiki_revision": 15744
+    "wiki_revision": 15744,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 2,
+    "price": 164
   },
   {
     "id": "weapon-terminus",
@@ -1764,7 +2404,12 @@
     "summary": "使用霰弹的杠杆式霰弹枪。",
     "notes": "游戏内占用 4 格，使用霰弹。\n另有栏位较少的短型。",
     "wiki_page": "Weapons/Terminus",
-    "wiki_revision": 17676
+    "wiki_revision": 17676,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 4,
+    "price": 168
   },
   {
     "id": "weapon-terminus-shorty",
@@ -1777,7 +2422,12 @@
     "summary": "终点系列。紧凑变体，栏位与基础型分别记录。",
     "notes": "游戏内占用 2 格，使用霰弹。",
     "wiki_page": "Weapons/Terminus/Shorty",
-    "wiki_revision": 17678
+    "wiki_revision": 17678,
+    "ammo_type": "霰弹枪",
+    "ammo_type_en": "Shotgun ammo",
+    "weapon_type_en": "Shotgun",
+    "slot_size": 2,
+    "price": 148
   },
   {
     "id": "weapon-chu-ko-nu",
@@ -1791,7 +2441,12 @@
     "summary": "能连续发射短弩矢的游戏武器，箭矢可以回收。",
     "notes": "游戏内占用 2 格，使用短弩矢。\n与手弩的短弩矢不共用弹池。",
     "wiki_page": "Weapons/Chu Ko Nu",
-    "wiki_revision": 15216
+    "wiki_revision": 15216,
+    "ammo_type": "特殊弹药",
+    "ammo_type_en": "Special ammo",
+    "weapon_type_en": "Bow / Crossbow",
+    "slot_size": 2,
+    "price": 75
   },
   {
     "id": "weapon-crossbow",
@@ -1804,7 +2459,12 @@
     "summary": "发射可回收的弩矢，游戏内发射声较小。",
     "notes": "游戏内占用 4 格，使用弩矢。\n标准弩矢与手弩的短弩矢分开。",
     "wiki_page": "Weapons/Crossbow",
-    "wiki_revision": 16521
+    "wiki_revision": 16521,
+    "ammo_type": "特殊弹药",
+    "ammo_type_en": "Special ammo",
+    "weapon_type_en": "Bow / Crossbow",
+    "slot_size": 4,
+    "price": 50
   },
   {
     "id": "weapon-crossbow-deadeye",
@@ -1818,7 +2478,12 @@
     "summary": "十字弩系列。配有 Deadeye 瞄镜。",
     "notes": "游戏内占用 4 格，使用弩矢。",
     "wiki_page": "Weapons/Crossbow/Deadeye",
-    "wiki_revision": 16522
+    "wiki_revision": 16522,
+    "ammo_type": "特殊弹药",
+    "ammo_type_en": "Special ammo",
+    "weapon_type_en": "Bow / Crossbow",
+    "slot_size": 4,
+    "price": 53
   },
   {
     "id": "weapon-hand-crossbow",
@@ -1829,7 +2494,12 @@
     "summary": "占用一个武器容量，使用可回收的短弩矢。",
     "notes": "游戏内占用 1 格，使用短弩矢。\n可用多种手弩专用功能弩矢。",
     "wiki_page": "Weapons/Hand Crossbow",
-    "wiki_revision": 16660
+    "wiki_revision": 16660,
+    "ammo_type": "特殊弹药",
+    "ammo_type_en": "Special ammo",
+    "weapon_type_en": "Bow / Crossbow",
+    "slot_size": 1,
+    "price": 30
   },
   {
     "id": "weapon-hunting-bow",
@@ -1842,7 +2512,12 @@
     "summary": "发射可回收的弓箭，属于游戏内低噪声武器。",
     "notes": "游戏内占用 3 格，使用弓箭。\n弓箭有普通、毒箭等专属弹种。",
     "wiki_page": "Weapons/Hunting Bow",
-    "wiki_revision": 16623
+    "wiki_revision": 16623,
+    "ammo_type": "特殊弹药",
+    "ammo_type_en": "Special ammo",
+    "weapon_type_en": "Bow / Crossbow",
+    "slot_size": 3,
+    "price": 57
   },
   {
     "id": "weapon-drilling",
@@ -1855,7 +2530,12 @@
     "summary": "提供步枪和霰弹两套游戏内攻击模式。",
     "notes": "游戏内占用 4 格，使用中型弹、霰弹。\n使用中型弹，另有霰弹模式。",
     "wiki_page": "Weapons/Drilling",
-    "wiki_revision": 17641
+    "wiki_revision": 17641,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Combination",
+    "slot_size": 4,
+    "price": 510
   },
   {
     "id": "weapon-drilling-hatchet",
@@ -1868,7 +2548,12 @@
     "summary": "德林三管枪系列。短型带斧刃，游戏内近战效果不同。",
     "notes": "游戏内占用 2 格，使用中型弹、霰弹。",
     "wiki_page": "Weapons/Drilling/Hatchet",
-    "wiki_revision": 17645
+    "wiki_revision": 17645,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Combination",
+    "slot_size": 2,
+    "price": 340
   },
   {
     "id": "weapon-drilling-shorty",
@@ -1881,7 +2566,12 @@
     "summary": "德林三管枪系列。紧凑变体，栏位与基础型分别记录。",
     "notes": "游戏内占用 2 格，使用中型弹、霰弹。",
     "wiki_page": "Weapons/Drilling/Shorty",
-    "wiki_revision": 17643
+    "wiki_revision": 17643,
+    "ammo_type": "中型弹",
+    "ammo_type_en": "Medium ammo",
+    "weapon_type_en": "Combination",
+    "slot_size": 2,
+    "price": 330
   },
   {
     "id": "weapon-haymaker",
@@ -1894,7 +2584,12 @@
     "summary": "长弹药版的组合左轮，带有独立霰弹模式。",
     "notes": "游戏内占用 2 格，使用大型弹、霰弹。\n与勒马特系列相关。",
     "wiki_page": "Weapons/Haymaker",
-    "wiki_revision": 17647
+    "wiki_revision": 17647,
+    "ammo_type": "长型弹药",
+    "ammo_type_en": "Long ammo",
+    "weapon_type_en": "Combination",
+    "slot_size": 2,
+    "price": 279
   },
   {
     "id": "weapon-lemat",
@@ -1909,7 +2604,12 @@
     "summary": "提供小型弹左轮和霰弹两种游戏模式。",
     "notes": "游戏内占用 1 格，使用小型弹、霰弹。\n基础型可双持。",
     "wiki_page": "Weapons/LeMat",
-    "wiki_revision": 17551
+    "wiki_revision": 17551,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Combination",
+    "slot_size": 1,
+    "price": 83
   },
   {
     "id": "weapon-lemat-carbine",
@@ -1924,7 +2624,12 @@
     "summary": "勒马特系列。加长的卡宾枪配置。",
     "notes": "游戏内占用 3 格，使用小型弹、霰弹。",
     "wiki_page": "Weapons/LeMat/Carbine",
-    "wiki_revision": 17649
+    "wiki_revision": 17649,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Combination",
+    "slot_size": 3,
+    "price": 115
   },
   {
     "id": "weapon-lemat-carbine-marksman",
@@ -1939,7 +2644,12 @@
     "summary": "勒马特系列。在卡宾型上配有 Marksman 瞄镜。",
     "notes": "游戏内占用 3 格，使用小型弹、霰弹。",
     "wiki_page": "Weapons/LeMat/Carbine Marksman",
-    "wiki_revision": 17651
+    "wiki_revision": 17651,
+    "ammo_type": "紧凑弹药",
+    "ammo_type_en": "Compact ammo",
+    "weapon_type_en": "Combination",
+    "slot_size": 3,
+    "price": 127
   },
   {
     "id": "weapon-baseball-bat",
@@ -1952,7 +2662,12 @@
     "summary": "挥动较快的钝击近战武器。",
     "notes": "游戏内占用 1 格。\n不使用弹药。",
     "wiki_page": "Weapons/Baseball Bat",
-    "wiki_revision": 15021
+    "wiki_revision": 15021,
+    "ammo_type": "近战武器",
+    "ammo_type_en": "Melee",
+    "weapon_type_en": "Melee",
+    "slot_size": 1,
+    "price": 40
   },
   {
     "id": "weapon-cavalry-saber",
@@ -1965,7 +2680,12 @@
     "summary": "单手近战武器，游戏内攻击距离较长。",
     "notes": "游戏内占用 1 格。\n不使用弹药。",
     "wiki_page": "Weapons/Cavalry Saber",
-    "wiki_revision": 16534
+    "wiki_revision": 16534,
+    "ammo_type": "近战武器",
+    "ammo_type_en": "Melee",
+    "weapon_type_en": "Melee",
+    "slot_size": 1,
+    "price": 50
   },
   {
     "id": "weapon-combat-axe",
@@ -1978,7 +2698,12 @@
     "summary": "双手近战武器，攻击较慢、单次伤害较高。",
     "notes": "游戏内占用 2 格。\n不使用弹药。",
     "wiki_page": "Weapons/Combat Axe",
-    "wiki_revision": 17409
+    "wiki_revision": 17409,
+    "ammo_type": "近战武器",
+    "ammo_type_en": "Melee",
+    "weapon_type_en": "Melee",
+    "slot_size": 2,
+    "price": 40
   },
   {
     "id": "weapon-katana",
@@ -1989,7 +2714,12 @@
     "summary": "双手近战武器，游戏内可与「武术家」特质联动。",
     "notes": "游戏内占用 2 格。\n不使用弹药。",
     "wiki_page": "Weapons/Katana",
-    "wiki_revision": 16520
+    "wiki_revision": 16520,
+    "ammo_type": "近战武器",
+    "ammo_type_en": "Melee",
+    "weapon_type_en": "Melee",
+    "slot_size": 2,
+    "price": 115
   },
   {
     "id": "weapon-machete",
@@ -2000,7 +2730,12 @@
     "summary": "单手挥砍类近战武器。",
     "notes": "游戏内占用 1 格。\n不使用弹药。",
     "wiki_page": "Weapons/Machete",
-    "wiki_revision": 17655
+    "wiki_revision": 17655,
+    "ammo_type": "近战武器",
+    "ammo_type_en": "Melee",
+    "weapon_type_en": "Melee",
+    "slot_size": 1,
+    "price": 30
   },
   {
     "id": "weapon-railroad-hammer",
@@ -2013,7 +2748,12 @@
     "summary": "双手钝击近战武器，挥动较重。",
     "notes": "游戏内占用 2 格。\n不使用弹药。",
     "wiki_page": "Weapons/Railroad Hammer",
-    "wiki_revision": 17094
+    "wiki_revision": 17094,
+    "ammo_type": "近战武器",
+    "ammo_type_en": "Melee",
+    "weapon_type_en": "Melee",
+    "slot_size": 2,
+    "price": 45
   },
   {
     "id": "weapon-bomb-lance",
@@ -2028,7 +2768,12 @@
     "summary": "可执行近战动作，也可发射爆矛弹。",
     "notes": "游戏内占用 3 格，使用爆矛弹。\n归入特殊弹药武器，可选弹种见弹药分类。",
     "wiki_page": "Weapons/Bomb Lance",
-    "wiki_revision": 17545
+    "wiki_revision": 17545,
+    "ammo_type": "特殊弹药",
+    "ammo_type_en": "Special ammo",
+    "weapon_type_en": "Special",
+    "slot_size": 3,
+    "price": 199
   },
   {
     "id": "weapon-bomb-launcher",
@@ -2041,7 +2786,12 @@
     "summary": "归入特殊弹药武器，发射游戏内的爆矛弹。",
     "notes": "游戏内占用 2 格，使用爆矛弹。\n和爆炸长矛使用同类专用弹种。",
     "wiki_page": "Weapons/Bomb Launcher",
-    "wiki_revision": 16194
+    "wiki_revision": 16194,
+    "ammo_type": "特殊弹药",
+    "ammo_type_en": "Special ammo",
+    "weapon_type_en": "Special",
+    "slot_size": 2,
+    "price": 110
   },
   {
     "id": "weapon-flame-rifle",
@@ -2054,7 +2804,12 @@
     "summary": "游戏内持续喷出火焰的稀有武器，使用专用油料。",
     "notes": "游戏内占用 2 格，使用专用油料。\n油料补给和普通弹药分开。",
     "wiki_page": "Weapons/Flame Rifle",
-    "wiki_revision": 15222
+    "wiki_revision": 15222,
+    "ammo_type": "特殊弹药",
+    "ammo_type_en": "Special ammo",
+    "weapon_type_en": "Special",
+    "slot_size": 2,
+    "price": null
   },
   {
     "id": "weapon-shredder",
@@ -2069,7 +2824,12 @@
     "summary": "游戏内发射特殊锯片，部分锯片会从场景表面弹开。",
     "notes": "游戏内占用 4 格，使用专用锯片。\nWiki 将其归为稀有特殊武器。",
     "wiki_page": "Weapons/Shredder",
-    "wiki_revision": 15144
+    "wiki_revision": 15144,
+    "ammo_type": "特殊弹药",
+    "ammo_type_en": "Special ammo",
+    "weapon_type_en": "Special",
+    "slot_size": 4,
+    "price": null
   },
   {
     "id": "ammo-compact-ammo",

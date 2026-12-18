@@ -906,13 +906,6 @@ class TarkovShell(QWidget):
         reset.clicked.connect(self._reset_screenshot_dir)
         directory_row.addWidget(reset)
         directory_layout.addLayout(directory_row)
-        directory_hint = QLabel(
-            "只监听该目录中新增的 PNG 文件名与文件时间，不打开或识别图片内容；"
-            "已有文件只记基线，不回放。"
-        )
-        directory_hint.setObjectName("tarkovSettingsHint")
-        directory_hint.setWordWrap(True)
-        directory_layout.addWidget(directory_hint)
         self.screenshot_dir_feedback = QLabel()
         self.screenshot_dir_feedback.setObjectName("status")
         self.screenshot_dir_feedback.setWordWrap(True)
@@ -928,10 +921,7 @@ class TarkovShell(QWidget):
         shortcut_caption = QLabel("快捷键")
         shortcut_caption.setObjectName("groupLabel")
         shortcut_layout.addWidget(shortcut_caption)
-        shortcut_hint = QLabel(
-            "选中塔科夫板块后，在《逃离塔科夫》或渡鸦位于前台时生效。"
-            "打开小地图后，可隐藏或显示悬浮层、切换视图或进入调整模式。"
-        )
+        shortcut_hint = QLabel("选中塔科夫板块且游戏或渡鸦位于前台时生效。")
         shortcut_hint.setObjectName("tarkovSettingsHint")
         shortcut_hint.setWordWrap(True)
         shortcut_layout.addWidget(shortcut_hint)
@@ -948,6 +938,7 @@ class TarkovShell(QWidget):
             editor = ShortcutEdit(QKeySequence(label))
             editor.setAccessibleName(caption)
             editor.setMaximumSequenceLength(1)
+            editor.setToolTip("支持 F1–F11、Ctrl / Alt 组合键及 A–Z、0–9、Tab 单键；单键不会独占。")
             self.shortcut_editors[key] = editor
             shortcut_layout.addWidget(QLabel(caption))
             row = QHBoxLayout()

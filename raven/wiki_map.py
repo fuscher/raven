@@ -50,6 +50,16 @@ REFERENCE_LAYERS = {
     "Towers": "tower",
     "Beetle_Spawns": "beetle",
 }
+LOCAL_GROUPS = frozenset({"Christmas_Crates"})
+# Wiki splits towers into Watch_Tower/Hunting_Tower and marks Christmas trees as
+# CC_Spawns.  Before The Hunt's Towers and the local Christmas_Crates already
+# cover the same points, so keep the wiki copies out of the merged marker set.
+WIKI_DUPLICATE_GROUPS = frozenset({"Watch_Tower", "Hunting_Tower", "CC_Spawns"})
+# Wiki DataMaps still carries event-only locations from events that have ended
+# (Desolation's Wake through Road to Hell).  Those markers are not present in
+# live matches and events do not rerun, so do not surface them in the legend.
+WIKI_RETIRED_GROUPS = frozenset({"Event_Spawns", "DT_Spawns", "RtH_Spawns"})
+LOCAL_POINTS_FILE = "christmas_crates.json"
 
 # DataMaps stores every marker in a 1000 x 1000 coordinate space.
 WIKI_BOUNDS = QRectF(0, 0, 1000, 1000)
@@ -75,13 +85,11 @@ GROUP_STYLES = {
     "Beetle_Spawns": ("甲虫巢穴", "#7a9e3a", "circle"),
     "Brute_Spawns": ("蛮兽刷新点", "#8b4513", "circle"),
     "Easter_Eggs": ("彩蛋", "#ff7f50", "circle"),
-    "Event_Spawns": ("活动据点", "#d63bd6", "circle"),
-    "DT_Spawns": ("Devil's Trail 活动点", "#a0522d", "circle"),
-    "RtH_Spawns": ("Road to Hell 活动点", "#b22222", "circle"),
     "Cash_Registers": ("收银机", "#f3c557", "square"),
     "Workbenches": ("工作台", "#c295f0", "diamond"),
     "Supply_Points": ("补给点", "#73c5e8", "square"),
     "Towers": ("塔楼", "#64a4dc", "circle"),
+    "Christmas_Crates": ("圣诞货箱", "#e63946", "circle"),
 }
 
 
@@ -190,6 +198,26 @@ def load_reference_points(map_id: str = CACHE_NAME) -> tuple[str, dict[str, list
         return "", {}
 
 
+@cache
+def load_local_points(map_id: str = CACHE_NAME) -> dict[str, list[list]]:
+    path = DATA_DIR / LOCAL_POINTS_FILE
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or data.get("schema") != 1:
+            raise ValueError("Unknown local marker file")
+        maps = data.get("maps")
+        if not isinstance(maps, dict):
+            raise ValueError("Missing local marker maps")
+        groups = maps.get(map_id, {})
+        if not isinstance(groups, dict):
+            raise ValueError("Malformed local markers")
+        _, markers = parse_markers({"query": {"revisionId": 1, "markers": groups}})
+        return markers
+    except (OSError, AttributeError, TypeError, ValueError) as error:
+        logging.warning("%s local points: %s", map_id, error)
+        return {}
+
+
 def reference_map_url(map_id: str) -> str:
     return f"https://beforethehunt.com/en/map/{MAP_DEFINITIONS[map_id].reference_slug}"
 
@@ -272,13 +300,23 @@ class WikiMapCache(QObject):
         return markers if isinstance(markers, dict) else {}
 
     @property
+    def primary_groups(self) -> set[str]:
+        return {group for group, entries in load_reference_points(self.map_id)[1].items() if entries}
+
+    @property
     def reference_markers(self) -> dict[str, list[list]]:
         if not self.loaded:
             return {}
-        markers = self.markers
-        # Use one source for both wild targets so Wiki's older Rotjaw points don't overlap.
-        return {group: entries for group, entries in load_reference_points(self.map_id)[1].items()
-                if entries and (REFERENCE_LAYERS.get(group) == "wildTarget" or not markers.get(group))}
+        # Before The Hunt is the primary source for shared gameplay layers on
+        # every map; Wiki DataMaps only fills in layers it does not provide.
+        reference = {group: entries for group, entries in load_reference_points(self.map_id)[1].items()
+                     if entries}
+        wiki = {group: entries for group, entries in self.markers.items()
+                if entries and group not in reference and group not in WIKI_DUPLICATE_GROUPS
+                and group not in WIKI_RETIRED_GROUPS}
+        reference.update(wiki)
+        reference.update(load_local_points(self.map_id))
+        return reference
 
     @property
     def reference_version(self) -> str:
@@ -368,11 +406,8 @@ class WikiMapCache(QObject):
     def _info_finished(self, reply) -> None:
         try:
             self._pageid, revision = map_identity(self._read_json(reply))
-            if self.map_id == CACHE_NAME:
-                self.progress.emit("正在读取标记数据…")
-                self._get(markers_url(self._pageid, revision), self._markers_finished)
-            else:
-                self._read_background(revision, {})
+            self.progress.emit("正在读取标记数据…")
+            self._get(markers_url(self._pageid, revision), self._markers_finished)
         except (OSError, ValueError, TypeError) as error:
             self._fail(str(error))
         finally:

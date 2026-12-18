@@ -2,8 +2,8 @@ from html import escape
 from math import cos, pi, sin
 from urllib.parse import quote
 
-from PySide6.QtCore import QEvent, QPointF, QSize, Qt, Signal
-from PySide6.QtGui import QKeySequence, QPainter, QPen, QPolygonF, QShortcut
+from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFontMetrics, QKeySequence, QPainter, QPen, QPolygonF, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -36,8 +36,54 @@ from .wiki_map import WikiMapCache
 TRAIT_SECTIONS = ("猎人特质", "活动特质", "历史特质")
 IMAGE_GROUPS = {
     "tarot": ("塔罗牌", ("塔罗牌",), "牌面"),
+    "tools": ("工具", ("工具",), "图标"),
+    "consumables": ("消耗品", ("消耗品",), "图标"),
     "traits": ("特质", TRAIT_SECTIONS, "图标"),
     "target": ("目标", ("首领", "野外目标", "怪物"), "图像"),
+}
+WEAPON_STAT_LABELS = {
+    "Damage": ("伤害", "Damage"),
+    "Rate of fire": ("射速", "Rate of fire"),
+    "Cycle time": ("循环", "Cycle time"),
+    "Reload": ("装填", "Reload"),
+    "Velocity": ("初速", "Velocity"),
+    "Drop range": ("下坠", "Drop range"),
+    "Recoil": ("后坐力", "Recoil"),
+    "Spread": ("腰射扩散", "Spread"),
+    "Sway": ("瞄准晃动", "Sway"),
+    "Loaded": ("弹容", "Loaded"),
+    "Reserve": ("备弹", "Reserve"),
+    "Light melee": ("轻击伤害", "Light melee"),
+    "Heavy melee": ("重击伤害", "Heavy melee"),
+    "Light melee stamina": ("轻击体力", "Light melee stamina"),
+    "Heavy melee stamina": ("重击体力", "Heavy melee stamina"),
+}
+WEAPON_AMMO_NAMES = {
+    "Standard": "标准",
+    "FMJ": "全金属被甲弹",
+    "Subsonic": "亚音速弹",
+    "Incendiary": "燃烧弹",
+    "Poison": "毒弹",
+    "Explosive": "爆炸弹",
+    "High Velocity": "高速弹",
+    "Spitzer": "尖头弹",
+    "Dumdum": "达姆弹",
+    "Flechette": "箭形弹",
+    "Dragon Breath": "龙息弹",
+    "Penny Shot": "硬币弹",
+    "Slug": "独头弹",
+    "Starshell": "星光弹",
+    "Shredder": "硝基撕裂弹",
+    "Explosive Bolt": "爆炸弩箭",
+    "Shot Bolt": "霰弹弩箭",
+    "Steel Bolt": "钢制弩箭",
+    "Incendiary Bolt": "燃烧弩箭",
+    "Dragon Breath Charge": "爆矛龙息装药",
+    "Harpoon": "鱼叉",
+    "Steel Ball": "钢珠弹",
+    "Waxed Frag Charge": "防水破片装药",
+    "Choke Compact Bolt": "短窒息弩箭",
+    "Poison Compact Bolt": "短毒气弩箭",
 }
 
 STYLE = stylesheet("copper")
@@ -187,6 +233,76 @@ class PreviewColumn(QWidget):
         self.preview.fit_height(self.height())
 
 
+class CategoryMenu(QMenu):
+    """圆角浮层菜单；由样式表提供条目尺寸，这里负责绘制背景、选中态与图标。"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._colors = PALETTES["copper"]
+        self.setObjectName("categoryMenu")
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setWindowFlags(self.windowFlags() | Qt.WindowType.FramelessWindowHint
+                            | Qt.WindowType.NoDropShadowWindowHint)
+
+    def set_theme(self, palette) -> None:
+        self._colors = palette
+        for action in self.actions():
+            submenu = action.menu()
+            if submenu is not None and hasattr(submenu, "set_theme"):
+                submenu.set_theme(palette)
+        self.update()
+
+    def paintEvent(self, event):
+        colors = self._colors
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        frame = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        painter.setPen(QPen(QColor(colors.line_strong), 1))
+        painter.setBrush(QColor(colors.panel_alt))
+        painter.drawRoundedRect(frame, colors.radius, colors.radius)
+        active = self.activeAction()
+        for action in self.actions():
+            box = self.actionGeometry(action)
+            if action.isSeparator():
+                painter.setPen(QPen(QColor(colors.line), 1))
+                painter.drawLine(box.left() + 8, box.center().y(), box.right() - 8, box.center().y())
+                continue
+            selected = bool(action.property("selected"))
+            branch = bool(action.property("branch"))
+            highlighted = action is active
+            if highlighted:
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(colors.selected))
+                painter.drawRoundedRect(QRectF(box.adjusted(1, 1, -1, -1)),
+                                        colors.radius_sm, colors.radius_sm)
+            text = action.text()
+            if text.startswith("✓ "):
+                text = text[2:]
+            if not action.isEnabled():
+                text_color = colors.muted
+            elif highlighted or selected:
+                text_color = colors.accent
+            else:
+                text_color = colors.text
+            if selected and not branch:
+                glyph("check", colors.accent).paint(
+                    painter, box.left() + 8, box.center().y() - 7, 14, 14)
+            text_left = box.left() + 28
+            text_right = box.right() - (26 if action.menu() else 8)
+            face = self.font()
+            face.setBold(highlighted or selected)
+            painter.setFont(face)
+            label = QFontMetrics(face).elidedText(
+                text, Qt.TextElideMode.ElideRight, max(0, text_right - text_left))
+            painter.setPen(QColor(text_color))
+            painter.drawText(QRect(text_left, box.top(), max(0, text_right - text_left), box.height()),
+                             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, label)
+            if action.menu():
+                chevron = colors.accent if (highlighted or selected) else colors.muted
+                glyph("chevron", chevron).paint(
+                    painter, box.right() - 24, box.center().y() - 7, 14, 14)
+
+
 class CategoryButton(QToolButton):
     """两级分类菜单；未选择任何分类时表示显示全部资料。"""
 
@@ -196,28 +312,98 @@ class CategoryButton(QToolButton):
         super().__init__(parent)
         self._selected: tuple[str, tuple[str, ...]] | None = None
         self._actions = []
+        self._branches = []
+        self._colors = PALETTES["copper"]
+        self._menu_open = False
+        self.setObjectName("categoryButton")
         self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         self.setAccessibleName("资料分类")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        menu = QMenu(self)
-        menu.addAction("全部分类", self.clear)
+        menu = CategoryMenu(self)
+        self._all_action = menu.addAction("全部分类", self.clear)
         menu.addSeparator()
         for label, children in tree:
             if children:
-                submenu = menu.addMenu(label)
+                submenu = CategoryMenu(menu)
+                branch = menu.addMenu(submenu)
+                branch.setText(label)
+                branch.setProperty("branch", True)
+                child_actions = []
                 for child_label, sections in children:
-                    self._add_action(submenu, child_label, sections)
+                    child_actions.append(self._add_action(submenu, child_label, sections))
+                self._branches.append((branch, child_actions))
             else:
                 self._add_action(menu, label, (label,))
         self.setMenu(menu)
+        menu.aboutToShow.connect(self._on_menu_show)
+        menu.aboutToHide.connect(self._on_menu_hide)
         self._sync()
 
-    def _add_action(self, menu, label: str, sections) -> None:
+    def _add_action(self, menu, label: str, sections):
         action = menu.addAction(label)
         action.setData((label, tuple(sections)))
         action.triggered.connect(lambda checked=False, action=action: self._activate(action))
         self._actions.append(action)
+        return action
+
+    def set_theme(self, palette) -> None:
+        self._colors = palette
+        menu = self.menu()
+        if isinstance(menu, CategoryMenu):
+            menu.set_theme(palette)
+        self.update()
+
+    def _on_menu_show(self) -> None:
+        self._menu_open = True
+        self.update()
+
+    def _on_menu_hide(self) -> None:
+        self._menu_open = False
+        self.update()
+
+    def enterEvent(self, event):
+        super().enterEvent(event)
+        self.update()
+
+    def leaveEvent(self, event):
+        super().leaveEvent(event)
+        self.update()
+
+    def paintEvent(self, event):
+        colors = self._colors
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        frame = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        active = self._selected is not None
+        hovered = self.underMouse()
+        background, border, text_color, chevron = (
+            colors.field, colors.line, colors.text, colors.muted)
+        if active:
+            background, border, text_color, chevron = (
+                colors.accent_soft, colors.accent, colors.accent, colors.accent)
+        if hovered:
+            background = colors.hover
+            border = colors.accent if active else colors.line_strong
+        if self.isDown() or self._menu_open:
+            background = colors.sunken
+        if self.hasFocus():
+            border = colors.accent
+        painter.setPen(QPen(QColor(border), 1))
+        painter.setBrush(QColor(background))
+        painter.drawRoundedRect(frame, colors.radius_sm, colors.radius_sm)
+        left = 11 if self.objectName() == "compactCategory" else 12
+        text_right = self.width() - 28
+        face = self.font()
+        face.setBold(active)
+        painter.setFont(face)
+        label = QFontMetrics(face).elidedText(
+            self.text(), Qt.TextElideMode.ElideRight, max(0, text_right - left))
+        painter.setPen(QColor(text_color))
+        painter.drawText(QRect(left, 0, max(0, text_right - left), self.height()),
+                         Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, label)
+        glyph("chevron-down", chevron).paint(
+            painter, self.width() - 24, (self.height() - 14) // 2, 14, 14)
 
     @property
     def selected_sections(self) -> tuple[str, ...] | None:
@@ -258,16 +444,24 @@ class CategoryButton(QToolButton):
         self.changed.emit()
 
     def _sync(self) -> None:
+        selected = self._selected
         for action in self._actions:
             data = action.data()
-            action.setText(("✓ " if self._selected == data else "") + data[0])
-        if self._selected:
-            label = self._selected[0]
+            active = selected == data
+            action.setProperty("selected", active)
+            action.setText(("✓ " if active else "") + data[0])
+        self._all_action.setProperty("selected", selected is None)
+        for branch, child_actions in self._branches:
+            branch.setProperty("selected", any(
+                child.property("selected") for child in child_actions))
+        if selected:
+            label = selected[0]
             self.setText(label)
             self.setToolTip(f"当前分类：{label}\n再次点击当前分类可取消筛选")
         else:
             self.setText("全部分类")
             self.setToolTip("全部分类\n点击选择分类")
+        self.update()
 
 
 class ReferenceWindow(QWidget):
@@ -720,6 +914,7 @@ class ReferenceWindow(QWidget):
 
     def apply_appearance(self):
         palette = PALETTES[self.theme]
+        self.section.set_theme(palette)
         if not self.compact:
             self.tabs.setIconSize(QSize(16, 16))
             self.sync_tab_icons(self.tabs.currentIndex())
@@ -851,8 +1046,111 @@ class ReferenceWindow(QWidget):
                 f'<p style="line-height:160%;margin:0 0 16px">{text}</p>')
 
     @staticmethod
+    def weapon_stat_rows(card: Card) -> dict[str, str]:
+        stats = card.weapon_stats or {}
+        columns = stats.get("columns") or []
+        index = columns.index("Standard") if "Standard" in columns else 0
+        rows = {}
+        for group in stats.get("groups") or []:
+            for row in group.get("rows") or []:
+                values = row.get("values") or []
+                label = str(row.get("label") or "")
+                if not label:
+                    continue
+                if index < len(values):
+                    rows[label] = str(values[index])
+                elif values:
+                    rows[label] = str(values[0])
+        return rows
+
+    @staticmethod
+    def weapon_unit_value(label: str, raw: str, english: bool) -> str:
+        if english or not raw:
+            return raw
+        if label == "Rate of fire":
+            return raw.replace(" rpm", " 发/分")
+        if label in ("Cycle time", "Reload"):
+            return raw.replace(" s", " 秒")
+        if label == "Velocity":
+            return raw.replace(" m/s", " 米/秒")
+        if label == "Drop range":
+            return raw.replace(" m", " 米")
+        return raw
+
+    @classmethod
+    def weapon_stat_lines(cls, card: Card, english: bool = False) -> list[str]:
+        lines = []
+        parts = []
+        if card.ammo_type and card.ammo_type_en != "Melee":
+            ammo = card.ammo_type_en if english and card.ammo_type_en else card.ammo_type
+            parts.append(f"{'Ammo' if english else '弹药'}　{ammo}")
+        if card.slot_size:
+            parts.append(f"{'Slots' if english else '栏位'}　{card.slot_size}"
+                         + ("" if english else " 格"))
+        price = f"${card.price:,}" if card.price is not None else ("Not sold" if english else "不在售")
+        parts.append(f"{'Price' if english else '价格'}　{price}")
+        lines.append("　　".join(parts))
+
+        rows = cls.weapon_stat_rows(card)
+        for labels in (("Damage", "Rate of fire", "Cycle time"),
+                       ("Reload", "Velocity", "Drop range"),
+                       ("Recoil", "Spread", "Sway"),
+                       ("Loaded", "Reserve")):
+            values = []
+            for label in labels:
+                raw = rows.get(label, "")
+                if not raw:
+                    continue
+                zh, en = WEAPON_STAT_LABELS[label]
+                values.append(f"{en if english else zh}　{cls.weapon_unit_value(label, raw, english)}")
+            if values:
+                lines.append("　　".join(values))
+
+        light, heavy = rows.get("Light melee", ""), rows.get("Heavy melee", "")
+        if light or heavy:
+            melee = []
+            if light:
+                melee.append(f"{'Light' if english else '轻击'} {light}")
+            if heavy:
+                melee.append(f"{'Heavy' if english else '重击'} {heavy}")
+            text = f"{'Melee' if english else '近战'}　" + " · ".join(melee)
+            stamina = []
+            if rows.get("Light melee stamina"):
+                stamina.append(f"{'Light' if english else '轻击'}体力 {rows['Light melee stamina']}"
+                               if not english else f"Light stamina {rows['Light melee stamina']}")
+            if rows.get("Heavy melee stamina"):
+                stamina.append(f"{'Heavy' if english else '重击'}体力 {rows['Heavy melee stamina']}"
+                               if not english else f"Heavy stamina {rows['Heavy melee stamina']}")
+            if stamina:
+                text += " (" + " · ".join(stamina) + ")" if english else "（" + " · ".join(stamina) + "）"
+            lines.append(text)
+
+        falloff = (card.weapon_stats or {}).get("damage_by_distance") or {}
+        distances = [str(value) for value in falloff.get("distances") or []]
+        fall_rows = falloff.get("rows") or []
+        if distances and fall_rows:
+            distance_text = " / ".join(distances)
+            lines.append(
+                f"Damage falloff (chest, {distance_text} m)" if english
+                else f"伤害衰减（躯干，{distance_text} 米）"
+            )
+            for row in fall_rows:
+                ammo = str(row.get("ammo") or "")
+                if not english:
+                    ammo = WEAPON_AMMO_NAMES.get(ammo, ammo)
+                values = " / ".join(str(value) for value in row.get("values") or [])
+                lines.append(f"{ammo}: {values}" if english else f"{ammo}：{values}")
+        return lines
+
+    @staticmethod
     def stat_lines(card: Card, english: bool = False) -> list[str]:
         lines = []
+        if card.ammo_type:
+            lines.extend(ReferenceWindow.weapon_stat_lines(card, english))
+        return ReferenceWindow._append_card_stats(card, english, lines)
+
+    @staticmethod
+    def _append_card_stats(card: Card, english: bool, lines: list[str]) -> list[str]:
         if card.health:
             lines.append(f"{'HP' if english else '生命值'}　{card.health:,}")
         if card.xp and card.banish_xp:
@@ -872,12 +1170,90 @@ class ReferenceWindow(QWidget):
                 lines.append(f"{label_en if english else label_zh} {shown}")
         return lines
 
+    def weapon_stats_html(self, card: Card, english: bool = False) -> str:
+        colors = PALETTES[self.theme]
+        rows = self.weapon_stat_rows(card)
+        pairs: list[tuple[str, str]] = []
+        if card.ammo_type and card.ammo_type_en != "Melee":
+            ammo = card.ammo_type_en if english and card.ammo_type_en else card.ammo_type
+            pairs.append(("Ammo" if english else "弹药", ammo))
+        if card.slot_size:
+            pairs.append(("Slots" if english else "栏位",
+                          str(card.slot_size) if english else f"{card.slot_size} 格"))
+        price = f"${card.price:,}" if card.price is not None else ("Not sold" if english else "不在售")
+        pairs.append(("Price" if english else "价格", price))
+        for label in ("Damage", "Rate of fire", "Cycle time", "Reload", "Velocity", "Drop range",
+                      "Recoil", "Spread", "Sway", "Loaded", "Reserve",
+                      "Light melee", "Heavy melee", "Light melee stamina", "Heavy melee stamina"):
+            raw = rows.get(label, "")
+            if not raw:
+                continue
+            zh, en = WEAPON_STAT_LABELS[label]
+            pairs.append((en if english else zh, self.weapon_unit_value(label, raw, english)))
+
+        def heading(text: str) -> str:
+            return (f'<p style="color:{colors.accent};font-size:14px;margin:10px 0 4px">'
+                    f'<b>◆　{escape(text)}</b></p>')
+
+        def table_rows(items: list[tuple[str, str]]) -> str:
+            parts = []
+            for index in range(0, len(items), 2):
+                bg = colors.panel if (index // 2) % 2 == 0 else colors.field
+                cells = []
+                for label, value in items[index:index + 2]:
+                    cells.append(
+                        f'<td width="20%" style="color:{colors.muted};font-size:12px">{escape(label)}</td>'
+                        f'<td width="30%" style="color:{colors.text};font-size:13px">{escape(value)}</td>'
+                    )
+                if len(items[index:index + 2]) == 1:
+                    cells.append('<td width="20%"></td><td width="30%"></td>')
+                parts.append(f'<tr bgcolor="{bg}">' + "".join(cells) + "</tr>")
+            return "".join(parts)
+
+        sections = [heading("Weapon stats" if english else "基础参数"),
+                    '<table cellspacing="0" cellpadding="5" width="100%">',
+                    table_rows(pairs), "</table>"]
+
+        falloff = (card.weapon_stats or {}).get("damage_by_distance") or {}
+        distances = [str(value) for value in falloff.get("distances") or []]
+        fall_rows = falloff.get("rows") or []
+        if distances and fall_rows:
+            sections.append(heading(
+                "Damage falloff (chest, distance in m)" if english
+                else "伤害衰减（躯干，距离：米）"
+            ))
+            header_cells = (f'<td style="color:{colors.muted};font-size:12px">'
+                            f'<b>{"Ammo" if english else "弹药"}</b></td>')
+            header_cells += "".join(
+                f'<td align="right" style="color:{colors.muted};font-size:12px"><b>{escape(d)}</b></td>'
+                for d in distances
+            )
+            fall_parts = [f'<tr bgcolor="{colors.panel_alt}">{header_cells}</tr>']
+            for index, row in enumerate(fall_rows):
+                bg = colors.panel if index % 2 == 0 else colors.field
+                ammo = str(row.get("ammo") or "")
+                if not english:
+                    ammo = WEAPON_AMMO_NAMES.get(ammo, ammo)
+                cells = (f'<td style="color:{colors.text};font-size:12px">{escape(ammo)}</td>')
+                cells += "".join(
+                    f'<td align="right" style="color:{colors.text};font-size:12px">{escape(str(v))}</td>'
+                    for v in row.get("values") or []
+                )
+                fall_parts.append(f'<tr bgcolor="{bg}">{cells}</tr>')
+            sections.extend(['<table cellspacing="0" cellpadding="4" width="100%">',
+                             "".join(fall_parts), "</table>"])
+        return "".join(sections)
+
     def render(self, card):
         card = self.preferences.translated_card(card)
+        colors = PALETTES[self.theme]
         summary = escape(card.summary).replace("\n", "<br>")
         stats = self.stat_lines(card)
+        weapon_card = bool(card.ammo_type and card.weapon_stats)
         body = f'<p style="line-height:135%">{summary}</p>'
-        if stats:
+        if weapon_card:
+            body += self.weapon_stats_html(card)
+        elif stats:
             body += '<p style="line-height:150%">' + "<br>".join(stats) + "</p>"
         if not self.compact:
             colors = PALETTES[self.theme]
@@ -905,12 +1281,16 @@ class ReferenceWindow(QWidget):
                     body = (f'<p style="color:{colors.muted}">这条资料还没有英文缓存。'
                             '可在「设置 → 离线资料」更新所属板块，或打开下方的 Wiki 原文。</p>')
                 stats = self.stat_lines(card, True)
-                if stats:
+                if weapon_card:
+                    body += self.weapon_stats_html(card, True)
+                elif stats:
                     body += '<p style="line-height:160%;margin:0 0 16px">' + "<br>".join(stats) + "</p>"
             else:
                 notes = escape(card.notes).replace("\n", "<br>")
                 body = self.article_section("要点", summary)
-                if stats:
+                if weapon_card:
+                    body += self.weapon_stats_html(card)
+                elif stats:
                     body += self.article_section("基础数据", "<br>".join(stats))
                 if notes:
                     body += self.article_section("补充说明", notes)

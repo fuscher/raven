@@ -1,6 +1,6 @@
 {
   "source": "https://beforethehunt.com/en/map/desalle",
-  "source_version": "2.10.0.65",
+  "source_version": "2.10.1.14",
   "map_id": "desalle",
   "coordinate_space": "1000 × 1000, from the unrotated 1024 × 1024 map",
   "markers": {
@@ -354,8 +354,7 @@
       [433.5, 308.79, {"label": "Weeping Stone Mill · 工作台 1", "desc": "固定点位"}],
       [453.71, 384.57, {"label": "Weeping Stone Mill · 工作台 2", "desc": "固定点位"}],
       [365.72, 686.52, {"label": "Pelican Island Prison · 工作台 1", "desc": "固定点位"}],
-      [692.58, 655.86, {"label": "First Testimonial Church · 工作台 1", "desc": "固定点位"}],
-      [187.7, 187.4, {"label": "Kingsnake Mine · 工作台 4", "desc": "固定点位"}]
+      [692.58, 655.86, {"label": "First Testimonial Church · 工作台 1", "desc": "固定点位"}]
     ],
     "Rotjaw_Spawns": [
       [73.83, 760.35, {"label": "腐鳄 1", "desc": "Rotjaw（腐颚） · 水域候选刷新点"}],

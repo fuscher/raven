@@ -1,9 +1,8 @@
 from collections import Counter
 from urllib.parse import quote
 
-from PySide6.QtCore import QModelIndex, QPoint, QPointF, QRectF, QSignalBlocker, QSize, Qt, Signal
+from PySide6.QtCore import QModelIndex, QPoint, QPointF, QRectF, QSignalBlocker, Qt, Signal
 from PySide6.QtGui import (
-    QBrush,
     QColor,
     QCursor,
     QFont,
@@ -37,7 +36,6 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
-    QToolButton,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -47,9 +45,17 @@ from PySide6.QtWidgets import (
 from .library import DEFAULT_MAP_ID, MapPin, Preferences, search_key
 from .map_overlay import MapOverlay, default_overlay_geometry
 from .map_places import COMPOUND_TRANSLATIONS, STILLWATER
-from .map_preview import MapPreview
 from .theme import PALETTES
-from .wiki_map import GROUP_STYLES, MAP_DEFINITIONS, REFERENCE_LAYERS, WIKI_BOUNDS, WikiMapCache, group_style, reference_map_url
+from .wiki_map import (
+    GROUP_STYLES,
+    LOCAL_GROUPS,
+    MAP_DEFINITIONS,
+    REFERENCE_LAYERS,
+    WIKI_BOUNDS,
+    WikiMapCache,
+    group_style,
+    reference_map_url,
+)
 
 MAPS = {
     DEFAULT_MAP_ID: ("静水河口", STILLWATER),
@@ -60,7 +66,6 @@ PLACE_COLOR = QColor("#e4dfc7")
 PIN_COLOR = QColor("#efa77b")
 WIKI_BASE = "https://huntshowdown.wiki.gg/wiki/"
 GROUP_ORDER = list(GROUP_STYLES)
-EVENT_GROUPS = {"Event_Spawns": "活动据点", "DT_Spawns": "Devil's Trail", "RtH_Spawns": "Road to Hell"}
 GROUP_SIZES = {
     "Compounds": 15,
     "Boss_Lairs": 11,
@@ -70,16 +75,15 @@ GROUP_SIZES = {
     "Spawn_Points": 6,
     "Watch_Tower": 7,
     "Hunting_Tower": 7,
+    "Towers": 8,
     "Arsenals": 8,
     "Beetle_Spawns": 8,
     "Brute_Spawns": 8,
     "Easter_Eggs": 7,
-    "Event_Spawns": 8,
-    "DT_Spawns": 8,
-    "RtH_Spawns": 8,
     "Cash_Registers": 8,
     "Workbenches": 9,
     "Supply_Points": 10,
+    "Christmas_Crates": 10,
 }
 
 
@@ -118,20 +122,6 @@ def shape_icon(color: str, shape: str) -> QIcon:
     else:
         painter.drawPath(shape_path(shape, 9))
     painter.end()
-    return QIcon(pixmap)
-
-
-def event_disclosure_icon(expanded: bool, accent: str) -> QIcon:
-    pixmap = QPixmap(28, 28)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    points = ((6, 11), (14, 19), (22, 11)) if expanded else ((11, 6), (19, 14), (11, 22))
-    with QPainter(pixmap) as painter:
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        pen = QPen(QColor(accent), 3)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-        painter.setPen(pen)
-        painter.drawPolyline(QPolygonF([QPointF(x, y) for x, y in points]))
     return QIcon(pixmap)
 
 
@@ -417,7 +407,6 @@ class MapPage(QWidget):
             self.selector.addItem(name, map_id)
         toolbar.addWidget(self.selector)
         self.cache_button: QPushButton | None = None
-        self.preview_button: QPushButton | None = None
         self.overlay_button: QPushButton | None = None
         self.overlay: MapOverlay | None = None
         self.overlay_shortcut = ""
@@ -427,11 +416,6 @@ class MapPage(QWidget):
             self.cache_button.setToolTip("从 Hunt: Showdown Wiki 缓存当前地图，供离线查看。")
             self.cache_button.clicked.connect(self.request_cache)
             toolbar.addWidget(self.cache_button)
-            self.preview_button = QPushButton("截图预览…")
-            self.preview_button.setObjectName("quietButton")
-            self.preview_button.setToolTip("把当前图层的图注投影到一张本地截图上。")
-            self.preview_button.clicked.connect(self.open_map_preview)
-            toolbar.addWidget(self.preview_button)
             self.overlay_button = QPushButton("悬浮图层…")
             self.overlay_button.setObjectName("quietButton")
             self.overlay_button.setToolTip("直接在桌面上显示当前地图的图注。")
@@ -459,8 +443,6 @@ class MapPage(QWidget):
 
         self.legend: QTreeWidget | None = None
         self.legend_rows: dict[str, QTreeWidgetItem] = {}
-        self.event_legend: QTreeWidgetItem | None = None
-        self.event_disclosure: QToolButton | None = None
         self.legend_title: QLabel | None = None
         self.cache_message = ""
 
@@ -526,8 +508,6 @@ class MapPage(QWidget):
             self.legend.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             self.legend.setMinimumHeight(96)
             self.legend.itemChanged.connect(self.toggle_legend)
-            self.legend.itemExpanded.connect(self.update_event_disclosure)
-            self.legend.itemCollapsed.connect(self.update_event_disclosure)
             sidebar.addWidget(self.legend, 1)
             marks_title = QLabel("个人标记")
             marks_title.setObjectName("sectionLabel")
@@ -667,8 +647,7 @@ class MapPage(QWidget):
         self.markers.clear()
         self.meta.clear()
         self.wiki = self.maps is not None and self.maps.loaded
-        if self.preview_button is not None:
-            self.preview_button.setEnabled(self.wiki)
+        if self.overlay_button is not None:
             self.overlay_button.setEnabled(self.wiki)
         self.view.set_map_background(self.maps.pixmap if self.wiki else None)
         if self.wiki:
@@ -713,7 +692,8 @@ class MapPage(QWidget):
         if self.maps is None:
             return
         reference = self.maps.reference_markers
-        data = {**self.maps.markers, **reference}
+        primary = self.maps.primary_groups
+        data = reference
         groups = [group for group in GROUP_ORDER if group in data]
         groups += sorted(group for group in data if group not in GROUP_ORDER)
         scene = self.view.scene()
@@ -726,14 +706,15 @@ class MapPage(QWidget):
                 continue
             group_name, color, shape = group_style(group)
             size = GROUP_SIZES.get(group, 7)
-            source = reference_map_url(self.map_id) if group in reference else ""
+            source = (reference_map_url(self.map_id)
+                      if group in primary and group not in LOCAL_GROUPS else "")
             if source and group in REFERENCE_LAYERS and group != "Compounds":
                 source += f"?layer={REFERENCE_LAYERS[group]}"
             for index, entry in enumerate(entries):
                 if not isinstance(entry, list) or len(entry) < 2:
                     continue
                 x, y = entry[0], entry[1]
-                if group not in reference:
+                if group not in primary and group not in LOCAL_GROUPS:
                     # DataMaps measures along the map's rotated axes. The bitmap is north-up.
                     x, y = y, WIKI_BOUNDS.height() - x
                 props = entry[2] if len(entry) > 2 and isinstance(entry[2], dict) else {}
@@ -856,10 +837,7 @@ class MapPage(QWidget):
             self.sidebar_layout.setStretch(self.sidebar_stretch_index, 0 if self.wiki else 1)
         with QSignalBlocker(self.legend):
             scroll = self.legend.verticalScrollBar().value()
-            events_expanded = self.event_legend is not None and self.event_legend.isExpanded()
             self.legend_rows.clear()
-            self.event_legend = None
-            self.event_disclosure = None
             self.legend.clear()
             if not self.wiki:
                 return
@@ -873,63 +851,16 @@ class MapPage(QWidget):
                 name, color, shape = group_style(group)
                 if group == "personal":
                     name, color, shape = "个人标记", PIN_COLOR.name(), "circle"
-                is_event = group in EVENT_GROUPS
-                labels = [EVENT_GROUPS[group], str(count)] if is_event else [f"{name}  {count}"]
-                row = QTreeWidgetItem(labels)
+                row = QTreeWidgetItem([f"{name}  {count}"])
                 row.setIcon(0, shape_icon(color, shape))
                 row.setToolTip(0, f"{name} · {count} 个标记")
                 row.setData(0, Qt.ItemDataRole.UserRole, group)
                 row.setFlags(row.flags() | Qt.ItemFlag.ItemIsUserCheckable)
                 self.legend_rows[group] = row
-                if is_event:
-                    if self.event_legend is None:
-                        total = sum(counts[event] for event in EVENT_GROUPS)
-                        self.event_legend = QTreeWidgetItem([f"活动点  {total}"])
-                        font = self.event_legend.font(0)
-                        font.setBold(True)
-                        self.event_legend.setFont(0, font)
-                        self.event_legend.setFlags(self.event_legend.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-                        self.event_legend.setToolTip(0, "一次显示或隐藏所有活动点。")
-                        self.legend.addTopLevelItem(self.event_legend)
-                    row.setBackground(0, QColor(self.view.colors.field))
-                    row.setBackground(1, QColor(self.view.colors.field))
-                    row.setForeground(1, QColor(self.view.colors.muted))
-                    row.setTextAlignment(1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-                    self.event_legend.addChild(row)
-                else:
-                    self.legend.addTopLevelItem(row)
-                    row.setFirstColumnSpanned(True)
-            if self.event_legend is not None:
-                self.event_disclosure = QToolButton()
-                self.event_disclosure.setObjectName("mapLegendDisclosure")
-                self.event_disclosure.setCheckable(True)
-                self.event_disclosure.setIconSize(QSize(16, 16))
-                self.event_disclosure.clicked.connect(self.toggle_event_legend)
-                self.legend.setItemWidget(self.event_legend, 1, self.event_disclosure)
-                self.event_legend.setExpanded(events_expanded)
-                self.update_event_disclosure(self.event_legend)
+                self.legend.addTopLevelItem(row)
+                row.setFirstColumnSpanned(True)
             self.sync_legend_checks(self.preferences.options["map_layers"])
             self.legend.verticalScrollBar().setValue(scroll)
-
-    def toggle_event_legend(self) -> None:
-        if self.event_legend is not None:
-            self.event_legend.setExpanded(not self.event_legend.isExpanded())
-
-    def update_event_disclosure(self, item: QTreeWidgetItem) -> None:
-        if item is not self.event_legend or self.event_disclosure is None or self.legend is None:
-            return
-        expanded = item.isExpanded()
-        action = "收起活动图层" if expanded else "展开活动图层"
-        self.event_disclosure.setChecked(expanded)
-        self.event_disclosure.setIcon(event_disclosure_icon(expanded, self.view.colors.accent))
-        self.event_disclosure.setAccessibleName(action)
-        self.event_disclosure.setToolTip(action)
-        background = QBrush(QColor(self.view.colors.selected)) if expanded else QBrush()
-        with QSignalBlocker(self.legend):
-            item.setBackground(0, background)
-            item.setBackground(1, background)
-        last_row = item.child(item.childCount() - 1) if expanded else item
-        self.legend.scrollToItem(last_row)
 
     def sync_legend_checks(self, visible: list[str]) -> None:
         if self.legend is None:
@@ -937,26 +868,18 @@ class MapPage(QWidget):
         with QSignalBlocker(self.legend):
             for group, item in self.legend_rows.items():
                 item.setCheckState(0, Qt.CheckState.Checked if group in visible else Qt.CheckState.Unchecked)
-            if self.event_legend is not None:
-                states = {self.legend_rows[group].checkState(0) for group in EVENT_GROUPS if group in self.legend_rows}
-                state = states.pop() if len(states) == 1 else Qt.CheckState.PartiallyChecked
-                self.event_legend.setCheckState(0, state)
 
     def toggle_legend(self, item: QTreeWidgetItem, column: int) -> None:
         if column != 0:
             return
-        if item is self.event_legend:
-            groups = [group for group in EVENT_GROUPS if group in self.legend_rows]
-        else:
-            group = item.data(0, Qt.ItemDataRole.UserRole)
-            if not isinstance(group, str):
-                return
-            groups = [group]
+        group = item.data(0, Qt.ItemDataRole.UserRole)
+        if not isinstance(group, str):
+            return
         visible = set(self.preferences.options["map_layers"])
         if item.checkState(0) == Qt.CheckState.Checked:
-            visible.update(groups)
+            visible.add(group)
         else:
-            visible.difference_update(groups)
+            visible.discard(group)
         if not self.preferences.set_option("map_layers", sorted(visible)):
             self.apply_layers()
 
@@ -972,23 +895,6 @@ class MapPage(QWidget):
     def request_cache(self) -> None:
         if self.maps is not None:
             self.maps.request()
-
-    def open_map_preview(self) -> None:
-        if not self.wiki or self.maps is None or self.maps.pixmap is None:
-            return
-        if self.overlay is not None:
-            self.overlay.hide()
-        markers, landmarks = [], []
-        for key, (item, color) in self.markers.items():
-            if item.isVisible():
-                markers.append(self.copy_map_marker(key, item, color))
-            if self.meta[key]["group"] == "Compounds":
-                landmarks.append(self.copy_map_marker(key, item, color))
-        dialog = MapPreview(MAPS[self.map_id][0], self.maps.pixmap, WIKI_BOUNDS, markers, landmarks, self)
-        dialog.exec()
-        if dialog.overlay_layer is not None:
-            self.get_overlay().set_layer(*dialog.overlay_layer)
-        dialog.deleteLater()
 
     def copy_map_marker(self, key, item, color) -> MarkerItem:
         if isinstance(item, MarkerItem):
@@ -1232,7 +1138,7 @@ class MapPage(QWidget):
             self.rename.setEnabled(editing_pin)
             self.remove.setEnabled(editing_pin)
             data = self.meta.get(key, {}) if key else {}
-            fields = ("group_name", "english", "note") if data.get("group") in EVENT_GROUPS else ("chinese", "english", "note")
+            fields = ("chinese", "english", "note")
             parts = [str(data.get(field) or "") for field in fields]
             details = "\n".join(part for part in parts if part)
             if not details and data:
