@@ -26,12 +26,17 @@ def cache_entry_exists(path: Path, expected_type) -> bool:
 
 def cache_paths(root: Path, wiki, images, maps) -> list[Path]:
     """List RAVEN's current and legacy cache files relative to the given root."""
-    candidates = [Path(wiki.path(section).name) for section in (*wiki.groups, *LEGACY_SECTIONS)]
+    return known_cache_files(root, wiki.groups, bool(images), maps.filenames() if maps else ())
+
+
+def known_cache_files(root, groups, images, map_names):
+    """Shared allowlist for the settings page and the offline uninstaller."""
+    candidates = [Path(f"{section}.json") for section in (*groups, *LEGACY_SECTIONS)]
     if images and cache_entry_exists(root / "images", stat.S_ISDIR):
-        stems = {image_card_stem(card).lower() for group in wiki.groups.values()
+        stems = {image_card_stem(card).lower() for group in groups.values()
                  for card in group if card.wiki_image}
         hashed_stems = {stem[:52] for stem in stems}
-        candidates.extend(Path("images", target_filename(card)) for group in wiki.groups.values()
+        candidates.extend(Path("images", target_filename(card)) for group in groups.values()
                           for card in group if card.wiki_image and card.section in TARGET_WIDTHS)
         for path in sorted((root / "images").iterdir()):
             if path.suffix.lower() != ".png":
@@ -40,8 +45,8 @@ def cache_paths(root: Path, wiki, images, maps) -> list[Path]:
             hashed = re.fullmatch(r"(.+)-[0-9a-f]{8}", stem)
             if stem in stems or (hashed and hashed[1] in hashed_stems):
                 candidates.append(path.relative_to(root))
-    if maps and cache_entry_exists(root / "maps", stat.S_ISDIR):
-        candidates.extend(Path("maps", name) for name in maps.filenames())
+    if map_names and cache_entry_exists(root / "maps", stat.S_ISDIR):
+        candidates.extend(Path("maps", name) for name in map_names)
     return [path for path in dict.fromkeys(candidates) if cache_entry_exists(root / path, stat.S_ISREG)]
 
 

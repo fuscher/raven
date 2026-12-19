@@ -32,7 +32,6 @@ from .library import CATEGORY_TREE, Card, Preferences
 from .map_page import MapPage
 from .settings import SettingsPage
 from .status_mark import StatusLine
-from .tarkov_shell import TarkovShell
 from .titlebar import CornerGrip, HeaderBar
 from .wiki import WikiCache
 from .wiki_map import WikiMapCache
@@ -474,7 +473,7 @@ class ReferenceWindow(QWidget):
 
     def __init__(self, cards: list[Card], preferences: Preferences, compact: bool = False,
                  cache: WikiCache | None = None, images: ImageCache | None = None,
-                 maps: WikiMapCache | None = None):
+                 maps: WikiMapCache | None = None, *, hunt_only: bool = False):
         super().__init__()
         self.theme = preferences.options["theme"]
         self.cards = cards
@@ -549,24 +548,25 @@ class ReferenceWindow(QWidget):
             self.window_button.setFixedHeight(30)
             self.window_button.setToolTip("在桌面打开可置顶的速查窗")
             self.settings_button = SettingsButton()
-            game_switch = QWidget()
-            game_switch.setObjectName("gameSwitch")
-            game_switch.setAccessibleName("游戏板块")
-            game_row = QHBoxLayout(game_switch)
-            game_row.setContentsMargins(2, 2, 2, 2)
-            game_row.setSpacing(0)
-            self.games = QButtonGroup(game_switch)
-            for index, name in enumerate(("猎杀对决", "逃离塔科夫")):
-                button = QPushButton(name)
-                button.setObjectName("gameSwitchButton")
-                button.setAccessibleName(name)
-                button.setCheckable(True)
-                button.setFixedHeight(24)
-                self.games.addButton(button, index)
-                game_row.addWidget(button)
-            self.games.button(0).setChecked(True)
-            self.games.idClicked.connect(self.select_game)
-            action_row.addWidget(game_switch)
+            if not hunt_only:
+                game_switch = QWidget()
+                game_switch.setObjectName("gameSwitch")
+                game_switch.setAccessibleName("游戏板块")
+                game_row = QHBoxLayout(game_switch)
+                game_row.setContentsMargins(2, 2, 2, 2)
+                game_row.setSpacing(0)
+                self.games = QButtonGroup(game_switch)
+                for index, name in enumerate(("猎杀对决", "逃离塔科夫")):
+                    button = QPushButton(name)
+                    button.setObjectName("gameSwitchButton")
+                    button.setAccessibleName(name)
+                    button.setCheckable(True)
+                    button.setFixedHeight(24)
+                    self.games.addButton(button, index)
+                    game_row.addWidget(button)
+                self.games.button(0).setChecked(True)
+                self.games.idClicked.connect(self.select_game)
+                action_row.addWidget(game_switch)
             action_row.addWidget(self.window_button)
             action_row.addWidget(self.settings_button)
             self.header.set_actions(actions)
@@ -606,7 +606,9 @@ class ReferenceWindow(QWidget):
         layout.addWidget(self.tabs, 1)
         self.hunt_selected = True
         self.tarkov_shell = None
-        if not compact:
+        if not compact and not hunt_only:
+            from .tarkov_shell import TarkovShell
+
             self.tarkov_shell = TarkovShell(
                 marker_store=preferences.path.parent / "tarkov-markers.json",
                 preferences=preferences,
@@ -618,7 +620,10 @@ class ReferenceWindow(QWidget):
         library_layout = QVBoxLayout(library)
         library_layout.setContentsMargins(0, 8 if compact else 12, 0, 0)
         self.tabs.addTab(library, "资料" if compact else "资料库")
-        self.header.tabs.addTab("资料" if compact else "资料库")
+        if compact:
+            self.header.tabs.hide()
+        else:
+            self.header.tabs.addTab("资料库")
         library_layout.setSpacing(8 if compact else 10)
 
         self.search = QLineEdit()
@@ -801,12 +806,12 @@ class ReferenceWindow(QWidget):
         empty_layout.addStretch()
         body.addWidget(self.no_results, 1)
 
-        self.map_page = MapPage(preferences, compact, maps=maps)
-        map_label = "标记" if compact else "地图"
-        self.tabs.addTab(self.map_page, map_label)
-        self.header.tabs.addTab(map_label)
+        self.map_page = None
         if not compact:
-            self.settings = SettingsPage(preferences, cache, cards, images=images, maps=maps)
+            self.map_page = MapPage(preferences, False, maps=maps)
+            self.tabs.addTab(self.map_page, "地图")
+            self.header.tabs.addTab("地图")
+            self.settings = SettingsPage(preferences, cache, cards, images=images, maps=maps, hunt_only=hunt_only)
             settings_index = self.tabs.addTab(self.settings, "设置")
             self.tabs.setTabVisible(settings_index, False)
             self.header.tabs.addTab("设置")
@@ -855,7 +860,6 @@ class ReferenceWindow(QWidget):
                 if step < 0:
                     pager_row.addWidget(self.counter)
             footer.addWidget(self.pager)
-            self.tabs.currentChanged.connect(lambda index: self.pager.setVisible(index == 0))
         else:
             self.footer_bar.setMinimumHeight(22)
             footer.addStretch(1)
@@ -894,7 +898,7 @@ class ReferenceWindow(QWidget):
         self.restore_position()
 
     def select_game(self, index: int) -> None:
-        if self.hunt_selected == (index == 0):
+        if self.tarkov_shell is None or self.hunt_selected == (index == 0):
             return
         self.hunt_selected = index == 0
         self.tabs.setVisible(self.hunt_selected)

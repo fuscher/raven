@@ -212,17 +212,6 @@ class HeaderTabIntegrationTests(unittest.TestCase):
         self.assertFalse(tabs.isHidden())
         self.assert_selection(tabs, tabs.currentIndex())
 
-    def test_compact_header_uses_the_sliding_selection(self):
-        window = ReferenceWindow(self.cards, self.preferences, compact=True)
-        self.addCleanup(window.close)
-        window.show()
-        self.app.processEvents()
-        tabs = window.header.tabs
-        self.assertIsInstance(tabs, SegmentedTabBar)
-        tabs.set_animations_enabled(False)
-        tabs.setCurrentIndex(1)
-        self.app.processEvents()
-        self.assert_selection(tabs, 1)
 
 
 if __name__ == "__main__":

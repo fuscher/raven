@@ -1,5 +1,12 @@
 # -*- mode: python ; coding: utf-8 -*-
+import argparse
 from pathlib import Path
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--hunt-only", action="store_true")
+parser.add_argument("--single-file", action="store_true")
+options = parser.parse_args()
+HUNT_ONLY = options.hunt_only
 
 ROOT = Path(SPECPATH).parent
 
@@ -42,14 +49,26 @@ EXCLUDES = [
     "PySide6.QtPrintSupport",
 ]
 
+entry = ROOT / "launcher.py"
+game_data = []
+if HUNT_ONLY:
+    entry = ROOT / "packaging" / "launch_hunt.py"
+    EXCLUDES.extend([
+        "raven.tarkov_shell", "raven.tarkov_map_view", "raven.radar_model",
+        "raven.radar_overlay", "raven.radar_paint", "raven.basemap",
+        "raven.calibration", "raven.watcher", "raven.screenshot_name",
+    ])
+else:
+    game_data.append((str(ROOT / "assets" / "tarkov"), "assets/tarkov"))
+
 a = Analysis(
-    [str(ROOT / "launcher.py")],
+    [str(entry)],
     pathex=[str(ROOT)],
     binaries=[],
     datas=[
         (str(ROOT / "raven" / "data"), "raven/data"),
         (str(ROOT / "raven" / "assets"), "raven/assets"),
-        (str(ROOT / "assets" / "tarkov"), "assets/tarkov"),
+        *game_data,
     ],
     hiddenimports=[],
     hookspath=[],
@@ -94,8 +113,8 @@ a.datas = [e for e in a.datas if _keep(e)]
 exe = EXE(
     pyz,
     a.scripts,
-    [],
-    exclude_binaries=True,
+    *([a.binaries, a.datas] if options.single_file else []),
+    exclude_binaries=not options.single_file,
     name="RAVEN",
     debug=False,
     bootloader_ignore_signals=False,
@@ -110,12 +129,13 @@ exe = EXE(
     icon=str(ROOT / "raven" / "assets" / "raven-relief.ico"),
 )
 
-coll = COLLECT(
-    exe,
-    a.binaries,
-    a.datas,
-    strip=False,
-    upx=False,
-    upx_exclude=[],
-    name="RAVEN",
-)
+if not options.single_file:
+    coll = COLLECT(
+        exe,
+        a.binaries,
+        a.datas,
+        strip=False,
+        upx=False,
+        upx_exclude=[],
+        name="RAVEN",
+    )

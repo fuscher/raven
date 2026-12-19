@@ -8,7 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QLabel
 
 from raven.library import Preferences
 from raven.settings import SettingsPage
@@ -69,3 +69,21 @@ class SettingsNavigationTests(unittest.TestCase):
         self.style.slide.setCurrentTime(200)
         self.assertEqual(self.style.position, 0)
         self.assertEqual(self.page.stack.currentIndex(), 0)
+
+    def test_about_contains_version_and_uninstall(self):
+        with TemporaryDirectory() as folder:
+            page = SettingsPage(
+                Preferences(Path(folder) / "preferences.json"),
+                WikiCache(Path(folder), []),
+                [],
+            )
+            self.addCleanup(page.deleteLater)
+            labels = [widget.text() for widget in page.findChildren(QLabel)]
+            self.assertTrue(any("RAVEN 渡鸦" in text and "版本" in text for text in labels))
+            self.assertEqual(page.uninstall_button.text(), "卸载渡鸦…")
+            self.assertIsNotNone(page.uninstall_button.parentWidget())
+            page.resize(900, 700)
+            page.show()
+            self.app.processEvents()
+            page.nav.setCurrentRow(0)
+            self.assertTrue(page.uninstall_button.isVisible())

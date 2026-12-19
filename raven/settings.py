@@ -108,7 +108,7 @@ class SettingsPage(QWidget):
     shortcut_requested = Signal(str)
     overlay_shortcut_requested = Signal(str)
 
-    def __init__(self, preferences, cache, cards, images=None, maps=None):
+    def __init__(self, preferences, cache, cards, images=None, maps=None, *, hunt_only=False):
         super().__init__()
         self.preferences = preferences
         self.cache = cache
@@ -190,13 +190,25 @@ class SettingsPage(QWidget):
         language_row.addWidget(self.map_label_language)
         language_row.addStretch()
         general.addLayout(language_row)
-        general.addStretch()
+
+        self.section(general, "关于")
+        about = QFrame()
+        about.setObjectName("panel")
+        about_layout = QHBoxLayout(about)
+        about_layout.setContentsMargins(14, 11, 14, 11)
+        about_layout.setSpacing(12)
         version = QLabel(f"RAVEN 渡鸦 · 版本 {__version__}（Beta）")
         version.setObjectName("subtitle")
-        version.setAlignment(Qt.AlignmentFlag.AlignRight)
-        general.addWidget(version)
+        about_layout.addWidget(version)
+        about_layout.addStretch()
+        self.uninstall_button = QPushButton("卸载渡鸦…")
+        self.uninstall_button.setObjectName("dangerButton")
+        self.uninstall_button.setToolTip("选择要清理的离线缓存、个人设置和程序文件，确认后退出渡鸦。")
+        about_layout.addWidget(self.uninstall_button)
+        general.addWidget(about)
+        general.addStretch()
 
-        keys = self.page("快捷键", "选用猎杀对决板块时生效。")
+        keys = self.page("快捷键", "设置速查窗和地图图注的快捷键。" if hunt_only else "选用猎杀对决板块时生效。")
         self.shortcut_editors = {}
         self.shortcut_feedback = {}
         self.section(keys, "速查窗")
