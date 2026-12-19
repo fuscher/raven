@@ -83,7 +83,8 @@ DROP_SUFFIXES = (
 
 def _keep(entry):
     dest = entry[0].replace("\\", "/")
-    return (dest not in DROP_FILES
+    return (dest != "raven/assets/raven-a-refined.ico"
+            and dest not in DROP_FILES
             and not dest.startswith(DROP_PREFIXES)
             and not dest.endswith(DROP_SUFFIXES))
 
@@ -106,7 +107,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=str(ROOT / "raven" / "assets" / "raven-a-refined.ico"),
+    icon=str(ROOT / "raven" / "assets" / "raven-relief.ico"),
 )
 
 coll = COLLECT(

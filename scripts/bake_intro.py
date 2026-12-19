@@ -14,9 +14,9 @@ METALS = {
 }
 # Trace the three notches in the 256 px icon, leaving the face stationary.
 FEATHERS = [
-    [(200, 82), (256, 115), (256, 0), (209, 0), (181, 34), (170, 64)],
-    [(207, 152), (256, 202), (256, 115), (200, 82), (170, 64), (160, 87)],
-    [(207, 152), (256, 202), (256, 256), (151, 256), (183, 175), (160, 87)],
+    [(196, 82), (256, 115), (256, 0), (209, 0), (181, 34), (170, 64)],
+    [(204, 152), (256, 202), (256, 115), (196, 82), (170, 64), (160, 87)],
+    [(204, 152), (256, 202), (256, 256), (151, 256), (183, 175), (160, 87)],
 ]
 
 
@@ -53,8 +53,10 @@ def assemble(mark, parts, t):
 
 
 def main():
-    red = np.asarray(Image.open(ASSETS / "raven-a-refined.ico"), dtype=float)[:, :, 0]
-    alpha = image(255 * (red - 34) / 162)
+    with Image.open(ASSETS / "raven-cutout.ico") as source:
+        alpha = source.convert("RGBA").getchannel("A")
+    if alpha.size != (256, 256):
+        raise ValueError("Expected a 256 px brand mark for the feather masks")
     parts = split_mark(alpha)
     rim = np.maximum(0, np.asarray(alpha, float) - np.asarray(alpha.filter(ImageFilter.MinFilter(5))))
     y, x = np.mgrid[:256, :256]

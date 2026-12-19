@@ -431,6 +431,9 @@ class MapPage(QWidget):
         self.overlay: MapOverlay | None = None
         self.overlay_shortcut = ""
         self.overlay_from_hotkey = False
+        self.auto_switching = False
+        self.overlay_calibrations = {}
+        self.auto_controller = None
         if not compact and maps is not None:
             self.cache_button = QPushButton("缓存地图")
             self.cache_button.setObjectName("mapAction")
@@ -692,7 +695,9 @@ class MapPage(QWidget):
             return
         if key != "map_id":
             return
-        map_id = self.preferences.options[key]
+        self._apply_map(self.preferences.options[key])
+
+    def _apply_map(self, map_id):
         if map_id not in MAPS:
             map_id = DEFAULT_MAP_ID
         if self.map_tabs is not None:
@@ -706,7 +711,8 @@ class MapPage(QWidget):
         if self.map_id == map_id:
             return
         if self.overlay is not None:
-            self.overlay.clear_layer()
+            # Changing maps invalidates the scene even when preserving calibration.
+            self.overlay.clear_layer(preserve_alignment=self.auto_switching)
         if self.maps is not None:
             self.maps.changed.disconnect(self.cache_changed)
             self.maps.failed.disconnect(self.cache_failed)
@@ -1005,13 +1011,95 @@ class MapPage(QWidget):
             return
         markers = (self.copy_map_marker(key, item, color)
                    for key, (item, color) in self.markers.items() if item.isVisible())
-        self.overlay.set_live_markers(markers, WIKI_BOUNDS)
+        self.overlay.set_live_markers(markers, WIKI_BOUNDS, self.map_id)
+
+    def show_recognized_map(self, map_id, screen, valid):
+        cache = self.map_caches.for_map(map_id)
+        if not cache.loaded or not valid():
+            return False
+        # Prepare only this page. Publish to disk and the compact page once
+        # the locked window has accepted the correct layer and is still valid.
+        previous = self.map_id
+        trace = self.auto_controller.trace if self.auto_controller else None
+        switched = previous != map_id
+        accepted = False
+        result = "显示失败"
+        self.auto_switching = True
+        try:
+            if switched:
+                self._apply_map(map_id)
+            if not self._display_recognized_layer(map_id, screen, valid, switched):
+                return False
+            if switched:
+                if self.preferences.options["map_id"] != previous:
+                    result = "选图已变更"
+                    return False
+                if not self.preferences.set_option("map_id", map_id):
+                    result = "保存失败"
+                    return False
+            accepted = True
+            result = "切图成功" if switched else "同图复用"
+            return True
+        finally:
+            try:
+                if not accepted:
+                    if self.overlay is not None and self.overlay.layer_map_id == map_id:
+                        self.overlay.hide()
+                    if switched:
+                        self._apply_map(self.preferences.options["map_id"])
+                if trace is not None:
+                    trace.selection_result = result
+                    trace.final_map = self.map_id
+                    trace.restored = switched and not accepted and self.map_id == previous
+            finally:
+                self.auto_switching = False
+                if switched and self.overlay is not None:
+                    self.overlay.pending_selection = False
+                    if accepted:
+                        self.overlay.update()
+
+    def _display_recognized_layer(self, map_id, screen, valid, switched):
+        if self.map_id != map_id or not self.wiki or not valid():
+            return False
+        overlay = self.get_overlay()
+        if not overlay.has_layer():
+            self.refresh_overlay()
+        if not overlay.has_layer() or overlay.layer_map_id != map_id:
+            return False
+        if not overlay.aligned:
+            overlay.reset_alignment()
+            overlay.setGeometry(default_overlay_geometry(screen.geometry()))
+        elif overlay.screen() != screen:
+            previous = overlay.screen()
+            if previous:
+                self.overlay_calibrations[previous.name()] = (
+                    overlay.geometry(), overlay.zoom_factor, overlay.offset)
+            saved = self.overlay_calibrations.get(screen.name())
+            if saved and screen.geometry().intersects(saved[0]):
+                geometry, overlay.zoom_factor, overlay.offset = saved
+                overlay.setGeometry(geometry)
+            else:
+                overlay.reset_alignment()
+                overlay.setGeometry(default_overlay_geometry(screen.geometry()))
+        version = overlay.layer_version
+        if not valid() or version != overlay.layer_version or overlay.layer_map_id != map_id:
+            return False
+        # Until preferences are committed, even a synchronous paint only clears the window.
+        overlay.pending_selection = switched
+        overlay.trace = self.auto_controller.trace if self.auto_controller else None
+        if overlay.trace is not None:
+            overlay.trace.record_layer(overlay)
+        overlay.lock()
+        return (overlay.isVisible() and overlay.display_version == version
+                and overlay.layer_map_id == map_id and valid())
 
     def open_map_overlay(self) -> None:
+        if self.auto_controller:
+            self.auto_controller.cancel()
         if not self.wiki:
             return
         overlay = self.get_overlay()
-        if overlay.map_bounds is not None:
+        if overlay.has_layer():
             overlay.edit()
             return
         self.refresh_overlay()
@@ -1022,7 +1110,7 @@ class MapPage(QWidget):
 
     def get_overlay(self) -> MapOverlay:
         if self.overlay is None:
-            self.overlay = MapOverlay()
+            self.overlay = MapOverlay.acquire(self)
             self.overlay.set_shortcut_label(self.overlay_shortcut)
         return self.overlay
 

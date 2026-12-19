@@ -14,6 +14,7 @@ from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequ
 
 from . import DATA_DIR
 from .library import write_json
+from .map_signature import VERSION, REGION, build_template, valid_blocks
 
 API = "https://huntshowdown.wiki.gg/api.php"
 HOST = "huntshowdown.wiki.gg"
@@ -271,6 +272,9 @@ class WikiMapCache(QObject):
         self._scaled: tuple[int, QPixmap] | None = None
         self._pageid = 0
         self._staged: dict | None = None
+        self.signature_source = None
+        self.signature_memory_only = False
+        self._signature_warning = False
         self.generation = 0
         self.load()
 
@@ -288,7 +292,8 @@ class WikiMapCache(QObject):
 
     @staticmethod
     def filenames() -> tuple[str, ...]:
-        return tuple(name for map_id in MAP_DEFINITIONS for name in (f"{map_id}.json", f"{map_id}-map.png"))
+        return tuple(name for map_id in MAP_DEFINITIONS
+                     for name in (f"{map_id}.json", f"{map_id}-map.png", f"{map_id}-signature.json"))
 
     @property
     def loaded(self) -> bool:
@@ -333,6 +338,47 @@ class WikiMapCache(QObject):
     def image_path(self) -> Path:
         return self.folder / f"{self.map_id}-map.png"
 
+    def signature_path(self):
+        return self.folder / f"{self.map_id}-signature.json"
+
+    def source_stamp(self):
+        try:
+            files = (self.image_path().stat(), self.data_path().stat())
+            return [self.revision, *[v for f in files for v in (f.st_size, f.st_mtime_ns)]]
+        except OSError:
+            return None
+
+    def prepare_signature(self):
+        """Called outside the hotkey path, after load or a successful cache refresh."""
+        self.signature_memory_only = False
+        source = self.source_stamp()
+        if not self.loaded or not source or source != self.signature_source:
+            return None
+        meta = dict(version=VERSION, map_id=self.map_id, source=source, grid=3, cell=8)
+        path = self.signature_path()
+        try:
+            if path.stat().st_size <= 65536:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(data, dict) and all(data.get(k) == v for k, v in meta.items()):
+                    region = data["regions"]["A"]
+                    if region["rect"] == list(REGION) and valid_blocks(region["blocks"]):
+                        return region["blocks"]
+        except (OSError, ValueError, KeyError, TypeError, RecursionError):
+            pass
+        blocks = build_template(self.pixmap.toImage())
+        if not valid_blocks(blocks):
+            return None
+        try:
+            write_json(path, dict(meta, regions={"A": dict(rect=REGION, blocks=blocks)}))
+        except OSError:
+            self.signature_memory_only = True
+            if not self._signature_warning:
+                logging.warning("Using in-memory Hunt signature for %s", self.map_id)
+                self._signature_warning = True
+        else:
+            self._signature_warning = False
+        return blocks
+
     def set_folder(self, folder: Path) -> None:
         """Read map data from a new folder; late replies from the old one are ignored."""
         self.generation += 1
@@ -364,6 +410,7 @@ class WikiMapCache(QObject):
             return False
         self.data = {**data, "revision": revision, "markers": markers}
         self.pixmap = pixmap
+        self.signature_source = self.source_stamp()
         self._scaled = None
         return True
 
@@ -493,6 +540,7 @@ class WikiMapCache(QObject):
             raise OSError(file.errorString())
         write_json(self.data_path(), payload)
         self.data, self.pixmap = payload, pixmap
+        self.signature_source = self.source_stamp()
         self._staged = None
 
     def _fail(self, message: str) -> None:

@@ -262,6 +262,7 @@ class Preferences(QObject):
         self.path = path
         self.options = dict(theme="copper", topmost=True, show_on_start=False,
                             auto_cache=True, map_id=DEFAULT_MAP_ID,
+                            overlay_auto_map=True, overlay_key_mode="toggle",
                             cache_dir="", map_layers=["Compounds"], map_label_language="zh",
                             **HUNT_SHORTCUTS)
         self.modules = default_modules()
@@ -285,6 +286,8 @@ class Preferences(QObject):
                 value = options.get(key)
                 if type(value) is type(default):
                     if key == "map_label_language" and value not in MAP_LABEL_LANGUAGES:
+                        continue
+                    if key == "overlay_key_mode" and value not in ("hold", "toggle"):
                         continue
                     if key == "theme" and value not in THEMES:
                         continue

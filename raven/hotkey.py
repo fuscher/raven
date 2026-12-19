@@ -1,7 +1,9 @@
 import ctypes
 import logging
 import sys
+from collections import deque
 from ctypes import wintypes
+from time import perf_counter
 from typing import Callable
 
 from PySide6.QtCore import Qt, QTimer
@@ -72,8 +74,19 @@ def hooked_key(modifiers: int, key: int) -> bool:
     return modifiers == 0 and not 0x70 <= key <= 0x7A
 
 
+def auto_map_active(options) -> bool:
+    """Only shared single keys can drive automatic map recognition."""
+    return options["overlay_auto_map"] and hooked_key(*shortcut_codes(options["overlay_hotkey"]))
+
+
 class KeyboardHookEvent(ctypes.Structure):
     _fields_ = [("vkCode", wintypes.DWORD), ("scanCode", wintypes.DWORD),
+                ("flags", wintypes.DWORD), ("time", wintypes.DWORD),
+                ("extra", ctypes.c_size_t)]
+
+
+class MouseHookEvent(ctypes.Structure):
+    _fields_ = [("pt", wintypes.POINT), ("mouseData", wintypes.DWORD),
                 ("flags", wintypes.DWORD), ("time", wintypes.DWORD),
                 ("extra", ctypes.c_size_t)]
 
@@ -92,6 +105,9 @@ class HotkeyReceiver(QWidget):
     WM_SYSKEYDOWN = 0x0104
     WM_SYSKEYUP = 0x0105
     WH_KEYBOARD_LL = 13
+    WH_MOUSE_LL = 14
+    WM_MOUSEWHEEL = 0x020A
+    VK_ESCAPE = 0x1B
     KEY_INJECTED = 0x10
     MODIFIER_KEYS = (0x11, 0x12, 0x10, 0x5B, 0x5C)  # Ctrl, Alt, Shift, Win
     HOOKPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
@@ -108,11 +124,89 @@ class HotkeyReceiver(QWidget):
         self.hook = None
         self.hook_proc = None
         self.pressed: set[int] = set()
+        self.on_release: Callable[[], None] | None = None
+        self.on_escape = None
+        self.on_wheel = None
+        self.module = None
+        self.mouse_hook = self.mouse_proc = None
+        self.wheel_error = None
+        self.edges = deque()
+        self.measure_edges = False
+        self.edge_time = None
+        self.accepted_down = False
         # 触发延到下一轮事件循环，避免在钩子回调里直接开关窗口。
         self.pending = QTimer(self)
         self.pending.setSingleShot(True)
         self.pending.setInterval(0)
-        self.pending.timeout.connect(self._fire)
+        self.pending.timeout.connect(self._dispatch)
+
+    def reset_events(self):
+        self.pending.stop()
+        self.edges.clear()
+        self.pressed.clear()
+        self.accepted_down = False
+
+    def _dispatch(self):
+        while self.edges:
+            event = self.edges.popleft()
+            if isinstance(event, tuple):
+                down, self.edge_time = event
+            else:
+                down = event
+            try:
+                if callable(down):
+                    down()
+                elif down:
+                    self._fire()
+                elif self.on_release:
+                    self.on_release()
+            finally:
+                self.edge_time = None
+
+    def _enqueue(self, action):
+        self.edges.append((action, perf_counter()) if self.measure_edges else action)
+        self.pending.start()
+
+    def watches_key(self, label):
+        return (bool(self.hook) and self.label == label
+                and self.hook_key == shortcut_codes(label)[1])
+
+    def watch_wheel(self, action):
+        self.wheel_error = None
+        # Use the keyboard hook's existing Win32 signatures and Qt event queue.
+        if self.hook is None:
+            return False
+        if self.mouse_proc is None:
+            self.mouse_proc = self.HOOKPROC(self._on_mouse)
+        if not self.mouse_hook:
+            self.mouse_hook = self.user32.SetWindowsHookExW(
+                self.WH_MOUSE_LL, self.mouse_proc, self.module, 0)
+        if not self.mouse_hook:
+            self.wheel_error = ctypes.get_last_error()
+            return False
+        self.on_wheel = action
+        return True
+
+    def stop_wheel(self):
+        self.on_wheel = None
+        if self.mouse_hook:
+            remove = self.user32.UnhookWindowsHookEx
+            remove.argtypes = (wintypes.HHOOK,)
+            remove.restype = wintypes.BOOL
+            if remove(self.mouse_hook) or ctypes.get_last_error() == 1404:  # invalid hook
+                self.mouse_hook = None
+            else:
+                logger.warning("Could not remove wheel hook (%s)", ctypes.get_last_error())
+
+    def _on_mouse(self, code, message, event):
+        try:
+            if code >= 0 and message == self.WM_MOUSEWHEEL and self.on_wheel:
+                if not MouseHookEvent.from_address(int(event)).flags & 1:  # injected
+                    self._enqueue(self.on_wheel)
+                    self.on_wheel = None  # Only the first scroll matters.
+        except Exception:
+            logger.exception("Could not handle wheel event")
+        return self.user32.CallNextHookEx(self.mouse_hook, code, message, event)
 
     def _fire(self) -> None:
         if self.accept is not None:
@@ -174,8 +268,7 @@ class HotkeyReceiver(QWidget):
             if not had_hook:
                 self._unwatch()
             return False
-        self.pending.stop()
-        self.pressed.clear()
+        self.reset_events()
         if self.handle is not None:
             self._release(self.handle, self.active_id)
             self.handle = None
@@ -197,8 +290,8 @@ class HotkeyReceiver(QWidget):
         kernel32 = ctypes.WinDLL("kernel32")
         kernel32.GetModuleHandleW.argtypes = (wintypes.LPCWSTR,)
         kernel32.GetModuleHandleW.restype = wintypes.HMODULE
-        module = kernel32.GetModuleHandleW(None)
-        self.hook = set_hook(self.WH_KEYBOARD_LL, self.hook_proc, module, 0)
+        self.module = kernel32.GetModuleHandleW(None)
+        self.hook = set_hook(self.WH_KEYBOARD_LL, self.hook_proc, self.module, 0)
         call_next = self.user32.CallNextHookEx
         call_next.argtypes = (wintypes.HHOOK, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
         call_next.restype = ctypes.c_ssize_t
@@ -221,7 +314,8 @@ class HotkeyReceiver(QWidget):
         self.pressed.clear()
 
     def unregister(self) -> None:
-        self.pending.stop()
+        self.stop_wheel()
+        self.reset_events()
         if self.handle is not None:
             self._release(self.handle, self.active_id)
         self._unwatch()
@@ -252,15 +346,26 @@ class HotkeyReceiver(QWidget):
         try:
             if code >= 0:
                 info = KeyboardHookEvent.from_address(int(event))
-                if message in (self.WM_KEYUP, self.WM_SYSKEYUP):
+                if info.vkCode == self.VK_ESCAPE and self.on_escape and not info.flags & self.KEY_INJECTED:
+                    if message in (self.WM_KEYUP, self.WM_SYSKEYUP):
+                        self.pressed.discard(info.vkCode)
+                    elif message in (self.WM_KEYDOWN, self.WM_SYSKEYDOWN) and info.vkCode not in self.pressed:
+                        self.pressed.add(info.vkCode)
+                        self._enqueue(self.on_escape)
+                elif info.vkCode == self.hook_key and not info.flags & self.KEY_INJECTED and message in (
+                        self.WM_KEYUP, self.WM_SYSKEYUP):
                     self.pressed.discard(info.vkCode)
+                    if self.accepted_down and self.on_release:
+                        self._enqueue(False)
+                    self.accepted_down = False
                 elif message in (self.WM_KEYDOWN, self.WM_SYSKEYDOWN):
                     if info.vkCode == self.hook_key and not info.flags & self.KEY_INJECTED:
                         # 系统没有 MOD_NOREPEAT，长按的重复消息要自己滤掉。
                         repeated = info.vkCode in self.pressed
                         self.pressed.add(info.vkCode)
                         if not repeated and not self._modifiers_down() and not self.typing():
-                            self.pending.start()
+                            self.accepted_down = True
+                            self._enqueue(True)
             return self.user32.CallNextHookEx(self.hook, code, message, event)
         except Exception:
             logger.exception("Could not handle a global shortcut key")

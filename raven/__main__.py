@@ -2,21 +2,23 @@ import logging
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QSize, QStandardPaths, Qt
+from PySide6.QtCore import QStandardPaths, Qt
 from PySide6.QtGui import QKeySequence, QIcon
 from PySide6.QtWidgets import QApplication
 
 from . import ASSETS_DIR, __version__
 from .calibration import CalibrationError, load_calibration
 from .foreground import ForegroundGuard
-from .hotkey import HotkeyReceiver
+from .hotkey import HotkeyReceiver, auto_map_active
 from .images import ImageCache
+from .instance import start_instance
+from .map_overlay_controller import MapOverlayController
+from .diagnostic_panel import DiagnosticPanel
 from .library import Preferences, load_cards
 from .radar_model import RadarModel
 from .radar_overlay import RadarOverlay
 from .startup_intro import StartupIntro
 from .theme import PALETTES, stylesheet
-from .titlebar import transparent_icon
 from .tarkov_map_view import MARKER_LAYERS, interchange_map_dir
 from .watcher import ScreenshotWatcher, default_screenshot_directory
 from .windows import ReferenceWindow
@@ -41,10 +43,11 @@ def _load_radar_calibration(map_id: str):
 def main() -> int:
     logging.basicConfig(level=logging.INFO)
     app = QApplication(sys.argv)
+    if not start_instance(app):
+        return 0
     app.setApplicationName("RAVEN")
     app.setApplicationVersion(__version__)
-    source = QIcon(str(ASSETS_DIR / "raven-a-refined.ico"))
-    app.setWindowIcon(transparent_icon(source.pixmap(QSize(256, 256), 1.0).toImage()))
+    app.setWindowIcon(QIcon(str(ASSETS_DIR / "raven-relief.ico")))
     settings_dir = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
     preferences = Preferences(Path(settings_dir) / "preferences.json")
     app.setStyleSheet(stylesheet(preferences.options["theme"]))
@@ -172,8 +175,15 @@ def main() -> int:
         else:
             show_floating()
 
+    auto_map = MapOverlayController(main_window.map_page)
+    auto_map.status.connect(main_window.settings.recognition_status.setText)
+    main_window.settings.reset_overlay.clicked.connect(auto_map.cancel)
+
     def toggle_hunt_overlay() -> None:
         if not main_window.hunt_selected:
+            return
+        if auto_map_active(preferences.options):
+            auto_map.press()
             return
         page = main_window.map_page
         if page.toggle_map_overlay(from_hotkey=True):
@@ -222,6 +232,9 @@ def main() -> int:
         "overlay_hotkey": HotkeyReceiver(toggle_hunt_overlay, accept_hunt_shortcut),
     }
 
+    auto_map.bind_input(hunt_hotkeys["overlay_hotkey"])
+    diagnostics = DiagnosticPanel(main_window.settings, auto_map, hunt_hotkeys["overlay_hotkey"])
+
     def bind_shortcut(hunt: bool, key: str, label: str) -> None:
         if hunt != main_window.hunt_selected:
             return
@@ -245,7 +258,14 @@ def main() -> int:
 
         ok = receiver.register(label, persist if label != current else None)
         if hunt and key == "overlay_hotkey":
+            if not ok and auto_map.diagnostics is not None:
+                auto_map.diagnostics.registration_failures += 1
             main_window.map_page.set_overlay_shortcut(receiver.label)
+            # persist() emits option_changed before register() publishes the new binding.
+            if auto_map.active and auto_map_active(preferences.options):
+                if auto_map.enabled != auto_map.shortcut_ready():
+                    auto_map.configure(True)
+            diagnostics.sync()
         elif hunt and key == "hotkey":
             for window in (main_window, floating):
                 window.set_hotkey_available(bool(receiver.label))
@@ -261,6 +281,7 @@ def main() -> int:
             settings.shortcut_feedback[key].setText(message)
 
     def unregister_shortcuts() -> None:
+        auto_map.stop()
         for receiver in (*hunt_hotkeys.values(), *tarkov_hotkeys.values()):
             receiver.unregister()
 
@@ -270,6 +291,8 @@ def main() -> int:
         for key in active:
             label = preferences.options[key] if hunt else preferences.module_option("tarkov", key)
             bind_shortcut(hunt, key, label)
+        auto_map.configure(hunt)
+        diagnostics.sync()
 
     def on_module_changed(hunt: bool) -> None:
         activate_shortcuts(hunt)
@@ -316,6 +339,7 @@ def main() -> int:
 
     def shutdown() -> None:
         unregister_shortcuts()
+        diagnostics.finish()
         radar_watcher.stop()
         if radar_overlay.editing:
             radar_overlay.lock()
@@ -352,7 +376,10 @@ def main() -> int:
         show_floating()
     if preferences.options["auto_cache"]:
         cache.start(section for section in cache.groups if section not in cache.saved)
-    return app.exec()
+    try:
+        return app.exec()
+    finally:
+        app.session_guard.close()
 
 
 if __name__ == "__main__":

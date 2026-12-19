@@ -4,11 +4,13 @@ import unittest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QIcon
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QLineEdit, QWidget
 
+from raven import ASSETS_DIR
 from raven.startup_intro import StartupIntro
-from raven.theme import PALETTES, stylesheet
+from raven.theme import PALETTES, raven_mark, stylesheet
 
 
 class StartupIntroTests(unittest.TestCase):
@@ -25,6 +27,23 @@ class StartupIntroTests(unittest.TestCase):
         self.window.show()
         self.app.processEvents()
         self.addCleanup(self.window.close)
+
+    def test_relief_icon_and_transparent_brand(self):
+        icon = QIcon(str(ASSETS_DIR / "raven-relief.ico"))
+        self.assertEqual({size.width() for size in icon.availableSizes()},
+                         {16, 20, 24, 32, 40, 48, 64, 96, 128, 256})
+        tile = icon.pixmap(256, 256).toImage()
+        self.assertLess(tile.pixelColor(0, 0).alpha(), 10)
+        self.assertGreater(tile.pixelColor(30, 175).alpha(), 245)
+        for height in (18, 22):
+            mark = raven_mark(height)
+            self.assertEqual(mark.deviceIndependentSize().height(), height)
+            image = mark.toImage()
+            self.assertLess(image.pixelColor(height // 4, height * 4 // 3).alpha(), 10)
+            top = image.pixelColor(height, height // 3)
+            bottom = image.pixelColor(height, height * 3 // 2)
+            self.assertGreater(bottom.alpha(), 245)
+            self.assertGreater(top.red(), bottom.red())
 
     def test_artwork_and_live_reveal(self):
         # Use static content so focus and hover styles cannot change the reference.

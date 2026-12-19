@@ -27,6 +27,7 @@ from .catalog_view import EntryBanner, EntryDelegate
 from .category_navigation import CategoryNavigation
 from .theme import PALETTES, glyph, raven_mark, stylesheet, wordmark
 from .images import ImageCache
+from .instance import MAIN_TITLE
 from .library import CATEGORY_TREE, Card, Preferences
 from .map_page import MapPage
 from .settings import SettingsPage
@@ -485,7 +486,7 @@ class ReferenceWindow(QWidget):
         self.preferences = preferences
         self.compact = compact
         self.settings_key = "floating" if compact else "main"
-        self.setWindowTitle("RAVEN 渡鸦 · 速查" if compact else "RAVEN 渡鸦")
+        self.setWindowTitle(f"{MAIN_TITLE} · 速查" if compact else MAIN_TITLE)
         if compact:
             self.setWindowFlags(Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint)
             self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, preferences.options["topmost"])

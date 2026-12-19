@@ -234,10 +234,6 @@ QListWidget::item:selected, QListView#mapSuggestions::item:selected, QTreeWidget
     background: $selected; color: $accent; }
 
 QListWidget#settingsNav { background: transparent; border: none; padding: 0; }
-QListWidget#settingsNav::item { color: $muted; padding: 8px 10px; margin: 1px 0;
-    border-radius: ${radius_sm}px; }
-QListWidget#settingsNav::item:hover { background: $hover; color: $text; }
-QListWidget#settingsNav::item:selected { background: $selected; color: $accent; font-weight: bold; }
 
 QHeaderView::section { background: $panel_alt; color: $muted; border: none;
     border-bottom: 1px solid $line; padding: 6px 8px; font-size: 12px; }
@@ -411,42 +407,11 @@ def glyph(name: str, color: str, filled: bool = False) -> QIcon:
     return icon
 
 
-def keyed_mark(source: QImage, color: str) -> QPixmap:
-    """Key the icon's flat tile out of ``source`` and tint the silhouette.
-
-    The ``.ico`` frames are opaque RGB with a dark rounded tile behind the
-    copper head; the red channel separates the two cleanly, so luminance
-    coverage becomes the alpha channel of a single-colour mark.
-    """
-    if source.isNull():
-        return QPixmap()
-    image = QImage(source.size(), QImage.Format.Format_ARGB32_Premultiplied)
-    background = source.pixelColor(0, 0).red()
-    tint = QColor(color)
-    contrast = max(1, QColor("#c68f6d").red() - background)
-    for y in range(source.height()):
-        for x in range(source.width()):
-            coverage = (source.pixelColor(x, y).red() - background) / contrast
-            tint.setAlphaF(min(1.0, max(0.0, (coverage - 0.04) / 0.92)))
-            image.setPixelColor(x, y, tint)
-    return QPixmap.fromImage(image)
-
-
-@lru_cache(maxsize=4)
-def _mark_source(color: str) -> QPixmap:
-    source = QIcon(str(ASSETS_DIR / "raven-a-refined.ico")).pixmap(QSize(256, 256), 1.0).toImage()
-    return keyed_mark(source, color)
-
-
 @lru_cache(maxsize=8)
-def raven_mark(height: int = 22, color: str = "#c68f6d") -> QPixmap:
-    """The raven-head app icon at display size, tile keyed out.
-
-    Keeping the copper brand colour rather than the palette accent matches
-    the taskbar icon and the compact window, while the wordmark beside it
-    still follows the active theme.
-    """
-    pixmap = _mark_source(color)
+def raven_mark(height: int = 22) -> QPixmap:
+    """Preserve the transparent brand artwork and its copper gradient at 2x."""
+    icon = QIcon(str(ASSETS_DIR / "raven-cutout.ico"))
+    pixmap = icon.pixmap(QSize(256, 256), 1.0)
     if pixmap.isNull():
         return pixmap
     scale = 2

@@ -3,24 +3,93 @@ from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryFile
 
-from PySide6.QtCore import QEvent, Qt, QSize, Signal, QSignalBlocker
-from PySide6.QtGui import QKeySequence
+from PySide6.QtCore import QEasingCurve, QEvent, QRectF, Qt, QSize, Signal, QSignalBlocker, QVariantAnimation
+from PySide6.QtGui import QColor, QKeySequence, QPainter, QPen
 from PySide6.QtWidgets import (
     QButtonGroup, QSizePolicy,
     QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QKeySequenceEdit, QLabel, QListWidget, QMessageBox,
-    QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget,
+    QPushButton, QScrollArea, QStackedWidget, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget,
 )
 
 from . import __version__
 from .cache_files import cache_entry_exists, cache_paths, copy_cache_files
 from .cache_panel import CachePanel
-from .catalog_view import EntryBanner
-from .hotkey import HUNT_SHORTCUTS, shortcut_codes, shortcut_conflicts
+from .catalog_view import EntryBanner, font
+from .hotkey import HUNT_SHORTCUTS, auto_map_active, shortcut_codes, shortcut_conflicts
 from .library import MAP_LABEL_LANGUAGES, THEMES
+from .status_mark import system_animations_enabled
 from .theme import PALETTES, glyph, wordmark
 from .translation_editor import TranslationPanel
 
 NAV_ICONS = {"常规": "sliders", "快捷键": "keyboard", "离线资料": "layers", "中文资料": "book"}
+
+
+class SettingsNavDelegate(QStyledItemDelegate):
+    """Keep QListWidget input and accessibility, slide one highlight across rows."""
+
+    ROW_HEIGHT = 42
+
+    def __init__(self, nav, colors):
+        super().__init__(nav)
+        self.nav = nav
+        self.colors = colors
+        self.position = None
+        self.slide = QVariantAnimation(self)
+        self.slide.setDuration(200)
+        self.slide.setEasingCurve(QEasingCurve.Type.InOutCubic)
+        self.slide.valueChanged.connect(self._move)
+        nav.currentRowChanged.connect(self.follow)
+
+    def sizeHint(self, option, index):
+        return QSize(158, self.ROW_HEIGHT)
+
+    def _move(self, position):
+        self.position = position
+        self.nav.viewport().update()
+
+    def follow(self, row):
+        self.slide.stop()
+        if row < 0:
+            self._move(None)
+        elif self.position is None or not self.nav.isVisible() or not system_animations_enabled():
+            self._move(float(row))
+        else:
+            start = self.position
+            self.slide.setStartValue(start)
+            self.slide.setEndValue(float(row))
+            self.slide.start()
+
+    def paint(self, painter, option, index):
+        colors = self.colors
+        selected = index.row() == self.nav.currentRow()
+        hot = bool(option.state & QStyle.StateFlag.State_MouseOver)
+        rect = option.rect
+        painter.save()
+        painter.setClipRect(rect, Qt.ClipOperation.IntersectClip)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        box = QRectF(rect).adjusted(1, 2, -1, -2)
+        if hot and not selected:
+            painter.setBrush(QColor(colors.hover))
+            painter.drawRoundedRect(box, 7, 7)
+        if self.position is not None:
+            active = box.translated(0, (self.position - index.row()) * rect.height())
+            if active.intersects(QRectF(rect)):
+                painter.setBrush(QColor(colors.selected))
+                painter.drawRoundedRect(active, 7, 7)
+                painter.setBrush(QColor(colors.accent))
+                painter.drawRoundedRect(QRectF(active.left() + 4, active.center().y() - 9, 3, 18), 1.5, 1.5)
+        if selected and option.state & QStyle.StateFlag.State_KeyboardFocusChange and self.nav.hasFocus():
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(colors.accent), 1))
+            painter.drawRoundedRect(box.adjusted(.5, .5, -.5, -.5), 7, 7)
+        text = index.data()
+        icon_color = colors.accent if selected or hot else colors.muted
+        glyph(NAV_ICONS[text], icon_color).paint(painter, rect.x() + 16, rect.y() + 13, 16, 16)
+        painter.setFont(font(14, selected))
+        painter.setPen(QColor(colors.accent if selected else colors.text if hot else colors.muted))
+        painter.drawText(rect.adjusted(42, 0, -8, 0), Qt.AlignVCenter | Qt.AlignLeft, text)
+        painter.restore()
 
 
 class ShortcutEdit(QKeySequenceEdit):
@@ -55,13 +124,14 @@ class SettingsPage(QWidget):
         self.nav.setObjectName("settingsNav")
         self.nav.setAccessibleName("设置分类")
         self.nav.setFixedWidth(158)
-        self.nav.setIconSize(QSize(16, 16))
+        self.nav.setMouseTracking(True)
+        self.nav_style = SettingsNavDelegate(self.nav, self.palette)
+        self.nav.setItemDelegate(self.nav_style)
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         layout.addWidget(self.nav, 0, Qt.AlignmentFlag.AlignTop)
         self.stack = QStackedWidget()
         layout.addWidget(self.stack, 1)
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
-        self.nav.currentRowChanged.connect(self.sync_nav_icons)
 
         general = self.page("常规", "界面主题、速查窗行为，以及地图据点的标注方式。", watermark=True)
         self.section(general, "界面主题")
@@ -131,8 +201,53 @@ class SettingsPage(QWidget):
         self.shortcut_feedback = {}
         self.section(keys, "速查窗")
         self.add_shortcut_editor(keys, "hotkey", "显示或隐藏速查窗")
-        self.section(keys, "悬浮图层")
-        self.add_shortcut_editor(keys, "overlay_hotkey", "显示或隐藏悬浮图层")
+        self.section(keys, "地图图注")
+        self.add_shortcut_editor(keys, "overlay_hotkey", "显示或隐藏地图图注")
+        self.auto_map = QCheckBox("自动识别游戏地图（实验性）")
+        self.auto_map.setChecked(preferences.options["overlay_auto_map"])
+        keys.addWidget(self.auto_map)
+        help_text = QLabel("若要开启自动识别功能，请确保游戏使用的打开地图的快捷键与渡鸦相同。"
+                           )
+        # "分别判断界面和地图身份。未识别不显示，确认非地图后自动复位。Esc 关闭，滚轮暂停至下次开图。滚轮监听不可用时仍可识别，缩放后请自行关图。失步时请关图后按 Esc 复位。\n"
+        # "关闭自动识别、使用组合键或功能键时为纯手动模式。按键直接切换所选地图图层，不采样。请自行换图、关图和处理缩放。"
+        # "自动模式需与游戏使用相同单键（如 Tab、M）。仅在 Hunt 前台按键时最多采样三次局部画面，不保存、不上传。"
+        help_text.setWordWrap(True)
+        help_text.setObjectName("subtitle")
+        keys.addWidget(help_text)
+        mode_row = QHBoxLayout()
+        self.overlay_mode = QComboBox()
+        self.overlay_mode.addItem("按一次显示，再按一次隐藏", "toggle")
+        self.overlay_mode.addItem("按住显示，松开隐藏", "hold")
+        self.overlay_mode.setCurrentIndex(self.overlay_mode.findData(preferences.options["overlay_key_mode"]))
+        self.reset_overlay = QPushButton("复位同键状态")
+        mode_row.addWidget(self.overlay_mode)
+        mode_row.addWidget(self.reset_overlay)
+        mode_row.addStretch()
+        keys.addLayout(mode_row)
+        self.recognition_status = QLabel()
+        self.recognition_status.setWordWrap(True)
+        keys.addWidget(self.recognition_status)
+        self.sync_auto_map()
+        self.auto_map.toggled.connect(self.save_auto_map)
+        self.overlay_mode.currentIndexChanged.connect(self.save_auto_map)
+        self.section(keys, "性能诊断（测试功能）",
+                     "默认关闭，记录自动识别功能的日志信息，支持导出日志报告。"
+                     )
+        # 仅记录同键识别的耗时、地图代号、分数、边框特征和状态变化，不保存画面或键值。仅记录同键识别相关的耗时、地图代号、分数、边框特征及状态变化，不保存画面或键值，并支持选择目录后自动导出 CSV，默认关闭
+        diagnostics_row = QHBoxLayout()
+        self.diagnostic_toggle = QPushButton("开始记录…")
+        self.diagnostic_export = QPushButton("导出副本…")
+        for button in (self.diagnostic_toggle, self.diagnostic_export):
+            button.setObjectName("toggle")
+            button.setEnabled(False)
+            diagnostics_row.addWidget(button)
+        diagnostics_row.addStretch()
+        keys.addLayout(diagnostics_row)
+        self.diagnostic_info = QLabel("未记录 · 请先启用同键识别")
+        self.diagnostic_info.setWordWrap(True)
+        self.diagnostic_info.setTextFormat(Qt.TextFormat.PlainText)
+        self.diagnostic_info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        keys.addWidget(self.diagnostic_info)
         self.editor = self.shortcut_editors["hotkey"]
         self.feedback = self.shortcut_feedback["hotkey"]
         keys.addStretch()
@@ -185,12 +300,13 @@ class SettingsPage(QWidget):
         self.translations = TranslationPanel(cards, preferences)
         translations.addWidget(self.translations, 1)
         self.nav.setCurrentRow(0)
-        self.sync_nav_icons()
         self.fit_nav()
         preferences.option_changed.connect(self.sync_theme)
         preferences.option_changed.connect(self.sync_shortcut)
 
     def sync_shortcut(self, key: str) -> None:
+        if key in ("overlay_auto_map", "overlay_hotkey", "overlay_key_mode"):
+            self.sync_auto_map()
         editor = self.shortcut_editors.get(key)
         if editor is None:
             return
@@ -207,7 +323,8 @@ class SettingsPage(QWidget):
         if key != "theme":
             return
         self.palette = PALETTES[self.preferences.options["theme"]]
-        self.sync_nav_icons()
+        self.nav_style.colors = self.palette
+        self.nav.viewport().update()
         if self.page_watermark is not None:
             self.page_watermark.setPixmap(wordmark(self.palette.text, 33))
         current = self.preferences.options["theme"]
@@ -218,19 +335,8 @@ class SettingsPage(QWidget):
 
     def fit_nav(self) -> None:
         """Grow the navigation to its items so a short list never scrolls."""
-        rows = sum(max(self.nav.sizeHintForRow(index), 28) for index in range(self.nav.count()))
         self.nav.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.nav.setFixedHeight(rows + 2 * self.nav.frameWidth())
-
-    def sync_nav_icons(self) -> None:
-        current = self.nav.currentRow()
-        for index in range(self.nav.count()):
-            item = self.nav.item(index)
-            name = NAV_ICONS.get(item.text())
-            if not name:
-                continue
-            color = self.palette.accent if index == current else self.palette.muted
-            item.setIcon(glyph(name, color))
+        self.nav.setFixedHeight(self.nav.count() * self.nav_style.ROW_HEIGHT + 2 * self.nav.frameWidth())
 
     def save_map_label_language(self) -> None:
         key = "map_label_language"
@@ -333,6 +439,26 @@ class SettingsPage(QWidget):
         default = HUNT_SHORTCUTS[key]
         self.shortcut_editors[key].setKeySequence(QKeySequence(default))
         self.apply(key)
+
+    def sync_auto_map(self):
+        options = self.preferences.options
+        enabled = options["overlay_auto_map"]
+        with QSignalBlocker(self.auto_map), QSignalBlocker(self.overlay_mode):
+            self.auto_map.setChecked(enabled)
+            self.overlay_mode.setCurrentIndex(self.overlay_mode.findData(options["overlay_key_mode"]))
+        active = auto_map_active(options)
+        self.overlay_mode.setEnabled(active)
+        self.reset_overlay.setEnabled(active)
+
+    def save_auto_map(self):
+        enabled = self.auto_map.isChecked()
+        options = self.preferences.options
+        if enabled != options["overlay_auto_map"]:
+            if not self.preferences.set_option("overlay_auto_map", enabled):
+                self.recognition_status.setText("无法保存同键设置。")
+        elif not self.preferences.set_option("overlay_key_mode", self.overlay_mode.currentData()):
+            self.recognition_status.setText("无法保存响应模式。")
+        self.sync_auto_map()
 
     def apply(self, key: str = "hotkey") -> None:
         label = self.shortcut_editors[key].keySequence().toString(QKeySequence.SequenceFormat.PortableText)

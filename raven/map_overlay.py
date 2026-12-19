@@ -1,6 +1,13 @@
+from time import perf_counter
+from uuid import uuid4
+from weakref import ref
+
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QApplication, QGraphicsScene, QHBoxLayout, QLabel, QPushButton, QSizeGrip, QWidget
+from shiboken6 import isValid
+
+from .instance import OVERLAY_TITLE
 
 
 # 1920 × 1080 游戏截图中的地图内框，不含纸张边缘和标题。
@@ -9,6 +16,10 @@ _REFERENCE_MAP = QRect(591, 149, 740, 740)
 
 
 def default_overlay_geometry(screen: QRect) -> QRect:
+    return map_frame_geometry(screen)
+
+
+def map_frame_geometry(screen: QRect) -> QRect:
     """按全屏逻辑坐标缩放地图，保留内框相对屏幕中心的偏移。"""
     scale = min(screen.width(), screen.height()) / _REFERENCE_SCREEN.height()
     side = round(_REFERENCE_MAP.width() * scale)
@@ -22,12 +33,42 @@ class MapOverlay(QWidget):
 
     FLAGS = Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
 
+    _shared = None
+
+    @classmethod
+    def acquire(cls, page):
+        """The main page and any later owner share the same top-level widget."""
+        overlay = cls._shared() if cls._shared else None
+        if overlay is None or not isValid(overlay):
+            overlay = cls()
+            cls._shared = ref(overlay)
+        owner = overlay.owner() if overlay.owner else None
+        if owner is not page:
+            if owner is not None and isValid(owner):
+                if owner.auto_controller:
+                    owner.auto_controller.cancel()
+                owner.overlay = None
+            if overlay.owner:
+                overlay.clear_layer()
+                overlay.pending_selection = False
+            overlay.owner = ref(page)
+        return overlay
+
     def __init__(self):
         super().__init__(None, self.FLAGS)
-        self.setWindowTitle("渡鸦地图悬浮层")
+        self.setWindowTitle(OVERLAY_TITLE)
+        self.owner = None
+        self.aligned = False
+        self.pending_selection = False
+        self.instance_id = uuid4().hex[:12]
+        self.layer_map_id = None
+        self.layer_version = 0
+        self.marker_count = 0
+        self.display_version = None
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
         self.setMinimumSize(80, 80)
+        self.trace = None
         self.marker_scene = QGraphicsScene(self)
         self.map_bounds: QRectF | None = None
         self.zoom_factor = 1.0
@@ -55,16 +96,37 @@ class MapOverlay(QWidget):
         self.grip = QSizeGrip(self)
         QApplication.instance().aboutToQuit.connect(self.close)
 
-    def set_live_markers(self, items, bounds: QRectF) -> None:
-        self.marker_scene.clear()
-        self.map_bounds = QRectF(bounds)
-        self.marker_scene.setSceneRect(bounds)
+    def set_live_markers(self, items, bounds: QRectF, map_id: str) -> bool:
+        # Build offscreen, then publish one complete scene. A nested update wins.
+        version = self.layer_version
+        scene = QGraphicsScene()
+        scene.setSceneRect(bounds)
+        count = 0
         for item in items:
-            self.marker_scene.addItem(item)
+            scene.addItem(item)
+            count += 1
+        owner = self.owner() if self.owner else None
+        if (version != self.layer_version or owner is None or not isValid(owner)
+                or owner.overlay is not self
+                or owner.map_id != map_id):
+            return False
+        old_scene = self.marker_scene
+        scene.setParent(self)
+        self.marker_scene = scene
+        self.layer_map_id = map_id
+        self.layer_version += 1
+        self.marker_count = count
+        self.map_bounds = QRectF(bounds)
+        if self.isVisible():
+            self.display_version = self.layer_version
+        old_scene.clear()
+        old_scene.deleteLater()
         self.update()
+        return True
 
     def start_alignment(self, geometry: QRect) -> None:
         self.reset_alignment()
+        self.aligned = True
         self.setGeometry(geometry)
         self.controls.adjustSize()
         self.edit()
@@ -87,9 +149,14 @@ class MapOverlay(QWidget):
             self.reset_alignment()
 
     def has_layer(self) -> bool:
-        return self.map_bounds is not None
+        owner = self.owner() if self.owner else None
+        return (self.map_bounds is not None and owner is not None and isValid(owner)
+                and owner.overlay is self and self.layer_map_id == owner.map_id)
 
     def set_editing(self, editing: bool) -> None:
+        if not self.has_layer():
+            self.hide()
+            return
         geometry = self.geometry()
         self.editing = editing
         self.drag_offset = None
@@ -102,6 +169,8 @@ class MapOverlay(QWidget):
         self.setGeometry(geometry)
         self.controls.setVisible(editing)
         self.grip.setVisible(editing)
+        self.aligned = True
+        self.display_version = self.layer_version
         self.show()
         self.raise_()
         self.update()
@@ -119,8 +188,15 @@ class MapOverlay(QWidget):
         elif self.has_layer():
             self.lock()
 
-    def clear_layer(self) -> None:
+    def clear_layer(self, *, preserve_alignment=False) -> None:
         self.hide()
+        if not preserve_alignment:
+            self.aligned = False
+        self.display_version = None
+        self.layer_version += 1
+        self.layer_map_id = None
+        self.marker_count = 0
+        self.trace = None
         self.map_bounds = None
         self.marker_scene.clear()
 
@@ -134,6 +210,13 @@ class MapOverlay(QWidget):
 
     def paintEvent(self, event):
         with QPainter(self) as painter:
+            # Clear the dirty region of the translucent backing store, including
+            # pixels where the previous map had markers and the new one has none.
+            painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+            painter.fillRect(event.rect(), Qt.GlobalColor.transparent)
+            if self.pending_selection or self.display_version != self.layer_version or not self.has_layer():
+                return
+            painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
             painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
             if self.editing:
                 painter.fillRect(self.rect(), QColor(30, 24, 20, 32))
@@ -144,6 +227,19 @@ class MapOverlay(QWidget):
             if self.editing:
                 painter.setPen(QPen(QColor("#eab991"), 2, Qt.PenStyle.DashLine))
                 painter.drawRect(self.rect().adjusted(1, 1, -1, -1))
+
+        if self.trace is not None and self.trace.painted is None and not self.editing:
+            if self.marker_count:
+                self.trace.painted_once()
+            if self.trace.local_windows is None:
+                self.trace.record_paint(self)
+
+    def hideEvent(self, event):
+        self.display_version = None
+        if self.trace is not None:
+            self.trace.hidden = perf_counter()
+            self.trace = None
+        super().hideEvent(event)
 
     def mousePressEvent(self, event):
         if self.editing and event.button() == Qt.MouseButton.LeftButton:

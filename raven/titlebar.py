@@ -12,7 +12,7 @@ from PySide6.QtCore import (
     QVariantAnimation,
     Signal,
 )
-from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -23,16 +23,10 @@ from PySide6.QtWidgets import (
 )
 
 from .status_mark import system_animations_enabled
-from .theme import Palette, keyed_mark
+from .theme import Palette
 
 SEGMENT_DURATION = 240
 SEGMENT_INSET = 3
-
-
-def transparent_icon(source: QImage) -> QIcon:
-    # Extract the copper silhouette once, before Qt scales it for each window and the taskbar.
-    pixmap = keyed_mark(source, "#c68f6d")
-    return QIcon(pixmap) if not pixmap.isNull() else QIcon()
 
 
 class CornerGrip(QSizeGrip):
