@@ -4,13 +4,19 @@
   "channel": "beta",
   "version": "0.1.0b1",
   "published_at": "2026-12-19T00:00:00Z",
-  "release_page": "https://github.com/fuscher/raven/releases/tag/v0.1.0b1",
+  "release_page": "https://github.com/fuscher/raven/releases/tag/v0.1.0b1-hunt",
   "download": {
-    "url": "https://github.com/fuscher/raven/releases/download/v0.1.0b1/RAVEN-0.1.0b1-win64.zip",
-    "size": 42454965,
-    "sha256": "b59b6010aaf5a0a96613093e8ff7dff9627a93a876b6363e865f8edfb8bf3ca4"
+    "url": "https://github.com/fuscher/raven/releases/download/v0.1.0b1-hunt/RAVEN-0.1.0b1-win64-HuntSingle.zip",
+    "size": 43144913,
+    "sha256": "9c4fc99fe783d58c705af506c5f87872f38719a469a65aa3bbd214dcbb564ed7"
   },
   "notes": [
-    "当前版本"
+    "渡鸦RAVEN 0.1.0b1-HuntSingle 发布，支持 Hunt: Showdown 单机模式",
+    "资料库支持中英文搜索、分类筛选、收藏、置顶速查窗和自定义快捷键",
+    "离线资料支持 Wiki 英文简介缓存更新，以及个人中文译文编辑与备份",
+    "互动地图覆盖静水河口、劳森三角洲、德萨莱和玛门峡谷，支持标准图层、扩展图层与个人标记",
+    "地图悬浮图层支持手动显示与编辑、锁定穿透，以及实验性同键自动识别",
+    "新增检查更新功能：后台检查、手动检查、立即更新、稍后提醒和忽略此版本",
+    "自动更新支持 SHA-256 校验、独立更新进程、启动确认失败回滚和临时文件清理"
   ]
 }
