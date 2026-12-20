@@ -4,7 +4,7 @@ import unittest
 from PySide6.QtCore import QCoreApplication, QObject, Signal
 from PySide6.QtNetwork import QNetworkReply, QNetworkRequest
 
-from raven.update_checker import CHECK_INTERVAL_SECONDS, UpdateChecker, UpdateInfo, VersionError, compare_versions, parse_version
+from raven.update_checker import CHECK_INTERVAL_SECONDS, UpdateChecker, UpdateInfo, VersionError, compare_versions, parse_version, should_suppress_update
 
 
 class FakeReply(QObject):
@@ -60,6 +60,11 @@ class UpdateCheckerTests(unittest.TestCase):
     def test_invalid_version(self):
         with self.assertRaises(VersionError):
             parse_version("v0.1.0")
+
+    def test_skipped_version_only_suppresses_background_prompt(self):
+        self.assertTrue(should_suppress_update("0.1.0b2", "0.1.0b2", manual=False))
+        self.assertFalse(should_suppress_update("0.1.0b2", "0.1.0b2", manual=True))
+        self.assertFalse(should_suppress_update("0.1.0b3", "0.1.0b2", manual=False))
 
     def test_manifest_is_validated(self):
         data = json.loads(

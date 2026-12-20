@@ -41,6 +41,11 @@ def compare_versions(left: str, right: str) -> int:
     return (a > b) - (a < b)
 
 
+def should_suppress_update(version: str, skipped_version: str, *, manual: bool) -> bool:
+    """Suppress only a matching skipped version during background checks."""
+    return not manual and bool(skipped_version) and version == skipped_version
+
+
 @dataclass(frozen=True)
 class UpdateInfo:
     version: str

@@ -265,6 +265,7 @@ class Preferences(QObject):
                             overlay_auto_map=True, overlay_key_mode="toggle",
                             cache_dir="", map_layers=["Compounds"], map_label_language="zh",
                             update_last_check_at=0.0, update_etag="", update_manifest_cache="",
+                            update_skipped_version="",
                             **HUNT_SHORTCUTS)
         self.modules = default_modules()
         self.favorites: set[str] = set()

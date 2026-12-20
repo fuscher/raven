@@ -1,4 +1,5 @@
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -16,7 +17,8 @@ from .diagnostic_panel import DiagnosticPanel
 from .library import Preferences, load_cards
 from .startup_intro import StartupIntro
 from .theme import PALETTES, stylesheet
-from .update_checker import AUTO_CHECK_DELAY_MS, UpdateChecker
+from .update_checker import AUTO_CHECK_DELAY_MS, UpdateChecker, should_suppress_update
+from .updater import cleanup_helper, confirm_update, launch_update
 from .windows import ReferenceWindow
 from .wiki import WikiCache
 from .wiki_map import WikiMapCache
@@ -39,7 +41,7 @@ def _load_radar_calibration(map_id: str):
     return calibration
 
 
-def main(*, hunt_only: bool = False) -> int:
+def main(*, hunt_only: bool = False, update_marker: str | None = None) -> int:
     logging.basicConfig(level=logging.INFO)
     app = QApplication(sys.argv)
     if not start_instance(app):
@@ -83,19 +85,36 @@ def main(*, hunt_only: bool = False) -> int:
 
     def show_update(info) -> None:
         update_check_finished()
+        skipped = preferences.options.get("update_skipped_version", "")
+        if should_suppress_update(info.version, skipped, manual=manual_update_check):
+            main_window.settings.set_update_status(f"已忽略版本 {info.version}")
+            return
         main_window.settings.set_update_status(f"发现新版本 {info.version}")
         if not manual_update_check:
             return
         details = "\n".join(f"• {note}" for note in info.notes) or "有新的 RAVEN 版本可用。"
-        answer = QMessageBox.information(
-            main_window,
-            "发现更新",
-            f"发现 RAVEN 新版本 {info.version}。\n\n{details}\n\n是否打开下载页面？",
-            QMessageBox.StandardButton.Open | QMessageBox.StandardButton.Cancel,
-            QMessageBox.StandardButton.Open,
-        )
-        if answer == QMessageBox.StandardButton.Open:
-            QDesktopServices.openUrl(QUrl(info.release_page))
+        dialog = QMessageBox(main_window)
+        dialog.setWindowTitle("发现更新")
+        dialog.setText(f"发现 RAVEN 新版本 {info.version}。\n\n{details}")
+        update_button = dialog.addButton("立即更新", QMessageBox.ButtonRole.AcceptRole)
+        dialog.addButton("稍后提醒", QMessageBox.ButtonRole.RejectRole)
+        ignore_button = dialog.addButton("忽略此版本", QMessageBox.ButtonRole.DestructiveRole)
+        dialog.exec()
+        if dialog.clickedButton() is update_button:
+            started = bool(info.download_url and info.sha256) and launch_update(
+                url=info.download_url,
+                sha256=info.sha256,
+                install_dir=Path(sys.executable).resolve().parent,
+                parent_pid=os.getpid(),
+            )
+            if started:
+                QApplication.instance().quit()
+            else:
+                QDesktopServices.openUrl(QUrl(info.release_page))
+        elif dialog.clickedButton() is ignore_button:
+            preferences.options["update_skipped_version"] = info.version
+            preferences.save()
+            main_window.settings.set_update_status(f"已忽略版本 {info.version}")
 
     def show_up_to_date(version: str) -> None:
         update_check_finished()
@@ -502,6 +521,11 @@ def main(*, hunt_only: bool = False) -> int:
     intro = StartupIntro(main_window, PALETTES[preferences.options["theme"]])
     main_window.show()
     intro.play()
+    if update_marker:
+        def confirm_started_update() -> None:
+            helper = confirm_update(Path(update_marker))
+            QTimer.singleShot(5000, lambda: cleanup_helper(helper))
+        QTimer.singleShot(1500, confirm_started_update)
     QTimer.singleShot(AUTO_CHECK_DELAY_MS, request_background_update_check)
     if preferences.options["show_on_start"]:
         show_floating()

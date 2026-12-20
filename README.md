@@ -11,6 +11,28 @@
 - 安装包不含任何版权图片或 Wiki 地图底图，需在程序内按需点击缓存，详见下文「离线资料和来源」。
 - 用户配置与缓存默认保存在 `%APPDATA%\RAVEN\`（或本机 `QStandardPaths` 配置目录）下，卸载时直接删除解压目录即可。
 
+## 检查更新与自动更新
+
+程序使用仓库根目录的 `update.json` 作为更新清单，通过 GitHub HTTPS 地址读取最新版本。`update.json` 包含 `schema`、`version`、`release_page`、`download`（`url`、`size`、`sha256`）和 `notes`；版本号支持 `a`、`b`、`rc` 与正式版本的顺序比较。
+
+- 启动后延迟 8 秒在后台检查更新，每 24 小时最多自动检查一次。成功响应会保存检查时间、`ETag` 和清单缓存；下次请求携带 `If-None-Match`，收到 `304 Not Modified` 时复用本地缓存。
+- 「设置 → 常规 → 关于」中的「检查更新」会忽略 24 小时限频并立即检查。后台检查只更新状态；手动检查会显示版本、更新说明和操作选项。
+- 发现新版本后可选择「立即更新」「稍后提醒」或「忽略此版本」。忽略状态按版本号保存，仅抑制后台提醒；手动检查仍可再次看到该版本，发布更高版本后会恢复后台提醒。
+- 只有 PyInstaller 冻结的 Windows 便携版会执行自动更新；源码运行或清单缺少有效 `sha256` 时，`立即更新` 会打开 GitHub Release 页面。
+
+### 自动更新与失败回滚
+
+自动更新由独立更新进程完成，流程如下：
+
+1. 主程序将自身复制到系统临时目录下的 `raven-update-*` 副本，并从副本启动更新进程，避免锁住待替换的安装目录。
+2. 更新进程下载 `download.url` 指向的 ZIP，限制文件大小并校验完整 SHA-256；拒绝非 GitHub HTTPS 地址、路径穿越和符号链接，并在替换前检查 `RAVEN.exe` 的 Windows PE 头。
+3. 等待主程序退出后，将当前安装目录移动到同级 `.RAVEN.backup-*` 备份目录，再把解压后的新版本移动到原安装目录。
+4. 写入 `.raven-update-pending.json` 待确认标记并启动新版本。新版本完成初始化后确认启动；更新进程继续观察 3 秒稳定性，确认成功后才删除旧备份并清理临时更新目录。
+5. 新版本在 30 秒内未确认、启动后立即退出、进程无法启动，或更新器自身发生异常时，恢复旧安装目录。若更新进程异常中断，下次正常启动会检测待确认标记并执行回滚。
+6. 成功更新后，下载包、解压目录、临时更新副本和旧备份都会清理；清理脚本从临时目录的父目录运行，等待更新器释放文件锁后重试删除。
+
+失败回滚只恢复程序安装目录，不删除用户配置、缓存、个人标记或手动备份。更新期间不要手动移动或修改 `RAVEN` 安装目录。
+
 ## 本地运行
 
 在仓库根目录执行以下 PowerShell 命令。原型使用 Python 3.12 和 PySide6。
@@ -108,3 +130,21 @@ Copy-Item -LiteralPath packaging/Uninstall-RAVEN.cmd -Destination dist/HuntSingl
 只需 `RAVEN.exe` 即可启动。卸载时请先退出渡鸦，保留原文件名，将同版本的 `Uninstall-RAVEN.cmd` 与 EXE 放在同一目录，双击脚本。默认勾选程序和默认缓存，取消勾选程序可仅清理数据。自定义缓存按名称匹配，展开后核对再勾选。个人设置与双游戏版共用，删除后会一并丢失收藏、译文、图钉和双游戏版设置。
 
 删除前会再次确认。未选中的文件、旧自定义目录、手动备份、导出的诊断报告、塔科夫标记及脚本本身会保留。请在删除 EXE 前使用脚本。
+
+### 发布更新清单
+
+发布新版本时按以下顺序操作，避免客户端看到尚未上传完成的安装包：
+
+1. 更新 `raven/__init__.py` 和 `pyproject.toml` 中的版本号，运行完整测试并执行 `scripts/build_release.ps1`。
+2. 计算生成的 `dist/RAVEN-<版本>-win64.zip` 的文件大小和 SHA-256：
+
+   ```powershell
+   Get-Item dist\RAVEN-<版本>-win64.zip | Select-Object Length
+   Get-FileHash -Path dist\RAVEN-<版本>-win64.zip -Algorithm SHA256
+   ```
+
+3. 创建对应的 GitHub Release，先上传 ZIP 和更新说明。
+4. 更新根目录 `update.json` 的 `version`、`published_at`、`release_page`、`download.url`、`download.size`、`download.sha256` 和 `notes`，确认所有地址均为 `https://github.com/...`。
+5. 最后提交并推送 `update.json`。客户端下次检查时会读取新清单；若只更新了 ZIP 而没有更新清单，客户端仍会保持旧状态。
+
+`download.sha256` 必须与上传的 ZIP 一致，否则自动更新会在下载校验阶段中止并保留原程序。当前 `channel` 为 `beta`，`schema` 为 `1`。

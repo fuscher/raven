@@ -6,7 +6,9 @@
   "published_at": "2026-12-19T00:00:00Z",
   "release_page": "https://github.com/fuscher/raven/releases/tag/v0.1.0b1",
   "download": {
-    "url": "https://github.com/fuscher/raven/releases/download/v0.1.0b1/RAVEN-0.1.0b1-win64.zip"
+    "url": "https://github.com/fuscher/raven/releases/download/v0.1.0b1/RAVEN-0.1.0b1-win64.zip",
+    "size": 42454965,
+    "sha256": "b59b6010aaf5a0a96613093e8ff7dff9627a93a876b6363e865f8edfb8bf3ca4"
   },
   "notes": [
     "当前版本"
