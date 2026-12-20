@@ -22,6 +22,10 @@ RADAR_SHORTCUTS = {
 HUNT_SHORTCUTS = {
     "hotkey": HOTKEY_LABEL,
     "overlay_hotkey": OVERLAY_HOTKEY_LABEL,
+    "overlay_edit_hotkey": "Ctrl+Alt+Shift+F10",
+    "quick_mark_hotkey": "Ctrl+Alt+F6",
+    "quick_mark_remove_hotkey": "Ctrl+Alt+F5",
+    "quick_mark_clear_hotkey": "Ctrl+Alt+F4",
 }
 TARKOV_SHORTCUTS = {"overlay_hotkey": OVERLAY_HOTKEY_LABEL, **RADAR_SHORTCUTS}
 
@@ -38,6 +42,8 @@ logger = logging.getLogger(__name__)
 MOD_ALT = 0x0001
 MOD_CONTROL = 0x0002
 MOD_NOREPEAT = 0x4000
+MOUSE_MODIFIER = 0x0008
+MOUSE_SHORTCUTS = {"Mouse X1": 1, "Mouse X2": 2}
 
 # 不带 Ctrl / Alt 的单键用键盘钩子旁听，注册时不会独占按键。字母和数字的
 # Qt 键值与虚拟键码恰好相同，其余按键在此换算。
@@ -48,6 +54,8 @@ WATCHED: dict[int, "HotkeyReceiver"] = {}
 
 
 def shortcut_codes(label: str) -> tuple[int, int]:
+    if label in MOUSE_SHORTCUTS:
+        return MOUSE_MODIFIER, MOUSE_SHORTCUTS[label]
     sequence = QKeySequence.fromString(label)
     if sequence.count() != 1:
         raise ValueError
@@ -74,9 +82,14 @@ def hooked_key(modifiers: int, key: int) -> bool:
     return modifiers == 0 and not 0x70 <= key <= 0x7A
 
 
+def is_mouse_shortcut(label: str) -> bool:
+    return label in MOUSE_SHORTCUTS
+
+
 def auto_map_active(options) -> bool:
     """Only shared single keys can drive automatic map recognition."""
-    return options["overlay_auto_map"] and hooked_key(*shortcut_codes(options["overlay_hotkey"]))
+    label = options["overlay_hotkey"]
+    return options["overlay_auto_map"] and not is_mouse_shortcut(label) and hooked_key(*shortcut_codes(label))
 
 
 class KeyboardHookEvent(ctypes.Structure):
@@ -107,6 +120,8 @@ class HotkeyReceiver(QWidget):
     WH_KEYBOARD_LL = 13
     WH_MOUSE_LL = 14
     WM_MOUSEWHEEL = 0x020A
+    WM_XBUTTONDOWN = 0x020B
+    WM_XBUTTONUP = 0x020C
     VK_ESCAPE = 0x1B
     KEY_INJECTED = 0x10
     MODIFIER_KEYS = (0x11, 0x12, 0x10, 0x5B, 0x5C)  # Ctrl, Alt, Shift, Win
@@ -129,6 +144,8 @@ class HotkeyReceiver(QWidget):
         self.on_wheel = None
         self.module = None
         self.mouse_hook = self.mouse_proc = None
+        self.mouse_button: int | None = None
+        self.mouse_pressed = False
         self.wheel_error = None
         self.edges = deque()
         self.measure_edges = False
@@ -189,23 +206,70 @@ class HotkeyReceiver(QWidget):
 
     def stop_wheel(self):
         self.on_wheel = None
-        if self.mouse_hook:
-            remove = self.user32.UnhookWindowsHookEx
-            remove.argtypes = (wintypes.HHOOK,)
-            remove.restype = wintypes.BOOL
-            if remove(self.mouse_hook) or ctypes.get_last_error() == 1404:  # invalid hook
-                self.mouse_hook = None
-            else:
-                logger.warning("Could not remove wheel hook (%s)", ctypes.get_last_error())
+        if self.mouse_button is None:
+            self._stop_mouse_hook()
+
+    def _stop_mouse_hook(self):
+        if not self.mouse_hook:
+            return
+        remove = self.user32.UnhookWindowsHookEx
+        remove.argtypes = (wintypes.HHOOK,)
+        remove.restype = wintypes.BOOL
+        if remove(self.mouse_hook) or ctypes.get_last_error() == 1404:  # invalid hook
+            self.mouse_hook = None
+        else:
+            logger.warning("Could not remove mouse hook (%s)", ctypes.get_last_error())
+
+    def _release_mouse(self) -> None:
+        """Drop a side-button binding without disturbing wheel listening."""
+        if self.mouse_button is None:
+            return
+        self.mouse_button = None
+        self.mouse_pressed = False
+        if self.on_wheel is None:
+            self._stop_mouse_hook()
+
+    def _watch_mouse(self) -> bool:
+        if self.mouse_hook is not None:
+            return True
+        if self.mouse_proc is None:
+            self.mouse_proc = self.HOOKPROC(self._on_mouse)
+        set_hook = self.user32.SetWindowsHookExW
+        set_hook.argtypes = (ctypes.c_int, self.HOOKPROC, wintypes.HMODULE, wintypes.DWORD)
+        set_hook.restype = wintypes.HHOOK
+        kernel32 = ctypes.WinDLL("kernel32")
+        kernel32.GetModuleHandleW.argtypes = (wintypes.LPCWSTR,)
+        kernel32.GetModuleHandleW.restype = wintypes.HMODULE
+        self.module = self.module or kernel32.GetModuleHandleW(None)
+        self.mouse_hook = set_hook(self.WH_MOUSE_LL, self.mouse_proc, self.module, 0)
+        call_next = self.user32.CallNextHookEx
+        call_next.argtypes = (wintypes.HHOOK, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+        call_next.restype = ctypes.c_ssize_t
+        if not self.mouse_hook:
+            logger.warning("Could not install mouse shortcut hook (Win32 error %s)", ctypes.get_last_error())
+            self.mouse_hook = None
+            return False
+        return True
 
     def _on_mouse(self, code, message, event):
         try:
-            if code >= 0 and message == self.WM_MOUSEWHEEL and self.on_wheel:
-                if not MouseHookEvent.from_address(int(event)).flags & 1:  # injected
+            if code >= 0:
+                info = MouseHookEvent.from_address(int(event))
+                if info.flags & 1:  # injected
+                    return self.user32.CallNextHookEx(self.mouse_hook, code, message, event)
+                if message == self.WM_MOUSEWHEEL and self.on_wheel:
                     self._enqueue(self.on_wheel)
                     self.on_wheel = None  # Only the first scroll matters.
+                elif self.mouse_button is not None and message in (self.WM_XBUTTONDOWN, self.WM_XBUTTONUP):
+                    button = (info.mouseData >> 16) & 0xFFFF
+                    if button == self.mouse_button:
+                        if message == self.WM_XBUTTONUP:
+                            self.mouse_pressed = False
+                        elif not self.mouse_pressed:
+                            self.mouse_pressed = True
+                            self._enqueue(self._fire)
         except Exception:
-            logger.exception("Could not handle wheel event")
+            logger.exception("Could not handle mouse event")
         return self.user32.CallNextHookEx(self.mouse_hook, code, message, event)
 
     def _fire(self) -> None:
@@ -220,11 +284,13 @@ class HotkeyReceiver(QWidget):
 
     def register(self, label=HOTKEY_LABEL, persist=None) -> bool:
         modifiers, key = shortcut_codes(label)
-        if label == self.label and (self.handle is not None or self.hook is not None):
+        if label == self.label and (self.handle is not None or self.hook is not None or self.mouse_hook is not None):
             return True
         if sys.platform != "win32":
             return False
         self.user32 = ctypes.WinDLL("user32", use_last_error=True)
+        if is_mouse_shortcut(label):
+            return self._register_mouse(label, key, persist)
         if hooked_key(modifiers, key):
             return self._register_hook(label, key, persist)
         register = self.user32.RegisterHotKey
@@ -243,6 +309,28 @@ class HotkeyReceiver(QWidget):
         self.active_id = new_id
         self.label = label
         self.handle = handle
+        return True
+
+    def _register_mouse(self, label: str, button: int, persist) -> bool:
+        had_mouse = self.mouse_hook is not None
+        old_button = self.mouse_button
+        if not self._watch_mouse():
+            return False
+        if persist and not persist():
+            self.mouse_button = old_button
+            if not had_mouse:
+                self._stop_mouse_hook()
+            return False
+        if self.handle is not None:
+            self._release(self.handle, self.active_id)
+            self.handle = None
+        if self.hook is not None:
+            self._unwatch()
+        self.active_id = 0
+        self.hook_key = None
+        self.mouse_button = button
+        self.mouse_pressed = False
+        self.label = label
         return True
 
     def _register_hook(self, label: str, key: int, persist) -> bool:
@@ -272,6 +360,8 @@ class HotkeyReceiver(QWidget):
         if self.handle is not None:
             self._release(self.handle, self.active_id)
             self.handle = None
+        # Leaving a side-button shortcut must not leave the mouse hook firing.
+        self._release_mouse()
         if WATCHED.get(self.hook_key) is self:
             del WATCHED[self.hook_key]
         self.hook_key = key
@@ -315,6 +405,9 @@ class HotkeyReceiver(QWidget):
 
     def unregister(self) -> None:
         self.stop_wheel()
+        self.mouse_button = None
+        self.mouse_pressed = False
+        self._stop_mouse_hook()
         self.reset_events()
         if self.handle is not None:
             self._release(self.handle, self.active_id)

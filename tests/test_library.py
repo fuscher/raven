@@ -15,7 +15,7 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsEllipseItem, QLabel, QLineEdit, QMessageBox
+from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsEllipseItem, QLabel, QLineEdit, QMessageBox, QPushButton
 from PySide6.QtCore import QBuffer, QEvent, QIODevice, QPoint, QPointF, QRect, QRectF, QSize, Qt, QUrl
 from PySide6.QtGui import QImage, QKeySequence, QMouseEvent, QPixmap
 from PySide6.QtNetwork import QNetworkReply
@@ -561,6 +561,9 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(shortcut_codes("M"), (0, ord("M")))
         self.assertEqual(shortcut_codes("7"), (0, ord("7")))
         self.assertEqual(shortcut_codes("Tab"), (0, 0x09))
+        self.assertEqual(shortcut_codes("Mouse X1"), (8, 1))
+        self.assertEqual(shortcut_codes("Mouse X2"), (8, 2))
+        self.assertEqual(shortcut_codes("Ctrl+Alt+Shift+F10"), (7, 0x79))
         self.assertTrue(hooked_key(*shortcut_codes("M")))
         self.assertTrue(hooked_key(*shortcut_codes("Tab")))
         self.assertFalse(hooked_key(*shortcut_codes("F8")))
@@ -587,6 +590,8 @@ class LibraryTests(unittest.TestCase):
         main.settings_button.click()
         main.tabs.setCurrentIndex(0)
         self.assertFalse(main.settings_button.isChecked())
+        self.assertFalse(any(button.text() == "应用" for button in page.findChildren(QPushButton)))
+        self.assertLessEqual(page.shortcut_editors["quick_mark_hotkey"].maximumWidth(), 430)
         page.boxes["topmost"].click()
         self.assertFalse(mini.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
         page.boxes["auto_cache"].click()
@@ -619,6 +624,44 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(overlay_requested, ["Ctrl+Shift+L"])
         page.reset("overlay_hotkey")
         self.assertEqual(overlay_requested[-1], "Ctrl+Alt+F10")
+        edit_requested = []
+        page.overlay_edit_shortcut_requested.connect(edit_requested.append)
+        edit_editor = page.shortcut_editors["overlay_edit_hotkey"]
+        self.assertEqual(edit_editor.keySequence().toString(), "Ctrl+Alt+Shift+F10")
+        edit_editor.setKeySequence(QKeySequence(HOTKEY_LABEL))
+        page.apply("overlay_edit_hotkey")
+        self.assertIn("重复", page.shortcut_feedback["overlay_edit_hotkey"].text())
+        self.assertEqual(edit_requested, [])
+        edit_editor.setKeySequence(QKeySequence("Ctrl+Shift+M"))
+        page.apply("overlay_edit_hotkey")
+        self.assertEqual(edit_requested, ["Ctrl+Shift+M"])
+        page.reset("overlay_edit_hotkey")
+        self.assertEqual(edit_requested[-1], "Ctrl+Alt+Shift+F10")
+        map_requested = []
+        page.map_shortcut_requested.connect(lambda key, label: map_requested.append((key, label)))
+        mark_editor = page.shortcut_editors["quick_mark_hotkey"]
+        mark_editor.setKeySequence(QKeySequence(HOTKEY_LABEL))
+        page.apply("quick_mark_hotkey")
+        self.assertIn("重复", page.shortcut_feedback["quick_mark_hotkey"].text())
+        self.assertEqual(map_requested, [])
+        self.assertEqual(mark_editor.shortcut_label(), "Ctrl+Alt+F6")
+        mark_editor.setKeySequence(QKeySequence("Ctrl+Shift+L"))
+        page.apply("quick_mark_hotkey")
+        self.assertEqual(map_requested, [("quick_mark_hotkey", "Ctrl+Shift+L")])
+        mark_editor.set_shortcut_label("Mouse X1")
+        self.assertEqual(mark_editor.shortcut_label(), "Mouse X1")
+        self.assertEqual(mark_editor.findChild(QLineEdit).text(), "Mouse X1")
+        page.apply("quick_mark_hotkey")
+        self.assertEqual(map_requested[-1], ("quick_mark_hotkey", "Mouse X1"))
+        page.reset("quick_mark_hotkey")
+        self.assertEqual(map_requested[-1], ("quick_mark_hotkey", "Ctrl+Alt+F6"))
+        QTest.mouseClick(mark_editor.findChild(QLineEdit), Qt.MouseButton.XButton1)
+        self.assertEqual(mark_editor.shortcut_label(), "Mouse X1")
+        QTest.qWait(80)
+        self.assertEqual(map_requested[-1], ("quick_mark_hotkey", "Mouse X1"))
+        mark_editor.clearFocus()
+        self.app.processEvents()
+        self.assertEqual(mark_editor.findChild(QLineEdit).text(), "Mouse X1")
         self.assertTrue(prefs.set_option("overlay_hotkey", overlay_requested[0]))
         prefs.set_option("hotkey", requested[0])
         restored = Preferences(path)
@@ -3995,7 +4038,11 @@ Additional information.
         page = window.settings
         shell = window.tarkov_shell
 
-        self.assertEqual(set(page.shortcut_editors), {"hotkey", "overlay_hotkey"})
+        self.assertEqual(
+            set(page.shortcut_editors),
+            {"hotkey", "overlay_hotkey", "overlay_edit_hotkey", "quick_mark_hotkey",
+             "quick_mark_remove_hotkey", "quick_mark_clear_hotkey"},
+        )
         self.assertEqual(set(shell.shortcut_editors), set(TARKOV_SHORTCUTS))
         for key, default in TARKOV_SHORTCUTS.items():
             self.assertEqual(shell.shortcut_editors[key].keySequence(), QKeySequence(default))

@@ -2,8 +2,8 @@ from time import perf_counter
 from uuid import uuid4
 from weakref import ref
 
-from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer
+from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QApplication, QGraphicsScene, QHBoxLayout, QLabel, QPushButton, QSizeGrip, QWidget
 from shiboken6 import isValid
 
@@ -26,6 +26,51 @@ def map_frame_geometry(screen: QRect) -> QRect:
     x = screen.width() / 2 + (_REFERENCE_MAP.x() - _REFERENCE_SCREEN.width() / 2) * scale
     y = screen.height() / 2 + (_REFERENCE_MAP.y() - _REFERENCE_SCREEN.height() / 2) * scale
     return QRect(screen.x() + round(x), screen.y() + round(y), side, side)
+
+
+def _map_target(overlay_geometry: QRect, zoom_factor: float, offset: QPointF) -> QRectF | None:
+    if not isinstance(overlay_geometry, QRect) or not isinstance(offset, QPointF):
+        return None
+    if type(zoom_factor) not in (int, float) or zoom_factor <= 0:
+        return None
+    width = overlay_geometry.width() * float(zoom_factor)
+    height = overlay_geometry.height() * float(zoom_factor)
+    if width <= 0 or height <= 0:
+        return None
+    return QRectF(offset.x(), offset.y(), width, height)
+
+
+def scene_point(global_pos, overlay_geometry: QRect, map_bounds: QRectF | None,
+                zoom_factor: float = 1.0, offset: QPointF | None = None) -> QPointF | None:
+    """Convert a global screen position into map scene coordinates."""
+    if map_bounds is None or map_bounds.isEmpty():
+        return None
+    try:
+        local = QPointF(global_pos) - QPointF(overlay_geometry.topLeft())
+    except (TypeError, ValueError):
+        return None
+    target = _map_target(overlay_geometry, zoom_factor, offset or QPointF())
+    if target is None or not target.contains(local):
+        return None
+    x = map_bounds.left() + (local.x() - target.left()) / target.width() * map_bounds.width()
+    y = map_bounds.top() + (local.y() - target.top()) / target.height() * map_bounds.height()
+    point = QPointF(x, y)
+    return point if map_bounds.contains(point) else None
+
+
+def screen_point(scene: QPointF, overlay_geometry: QRect, map_bounds: QRectF | None,
+                 zoom_factor: float = 1.0, offset: QPointF | None = None) -> QPointF | None:
+    """Convert a map scene position into a global screen position."""
+    if map_bounds is None or map_bounds.isEmpty() or not isinstance(scene, QPointF):
+        return None
+    if not map_bounds.contains(scene):
+        return None
+    target = _map_target(overlay_geometry, zoom_factor, offset or QPointF())
+    if target is None:
+        return None
+    x = target.left() + (scene.x() - map_bounds.left()) / map_bounds.width() * target.width()
+    y = target.top() + (scene.y() - map_bounds.top()) / map_bounds.height() * target.height()
+    return QPointF(overlay_geometry.left() + x, overlay_geometry.top() + y)
 
 
 class MapOverlay(QWidget):
@@ -71,11 +116,18 @@ class MapOverlay(QWidget):
         self.trace = None
         self.marker_scene = QGraphicsScene(self)
         self.map_bounds: QRectF | None = None
+        self.quick_marks = ()
+        self.quick_mark_map_id = None
         self.zoom_factor = 1.0
         self.offset = QPointF()
         self.editing = True
         self.drag_offset: QPoint | None = None
         self.pan_start: QPointF | None = None
+        self.feedback_text = ""
+        self.feedback_point: QPointF | None = None
+        self.feedback_timer = QTimer(self)
+        self.feedback_timer.setSingleShot(True)
+        self.feedback_timer.timeout.connect(self.clear_feedback)
         self.controls = QWidget(self)
         row = QHBoxLayout(self.controls)
         row.setContentsMargins(4, 4, 4, 4)
@@ -124,6 +176,30 @@ class MapOverlay(QWidget):
         self.update()
         return True
 
+    def set_quick_marks(self, marks, map_id: str) -> bool:
+        owner = self.owner() if self.owner else None
+        if (owner is None or not isValid(owner) or owner.overlay is not self
+                or owner.map_id != map_id):
+            return False
+        self.quick_marks = tuple(marks)
+        self.quick_mark_map_id = map_id
+        self.update()
+        return True
+
+    def show_feedback(self, text: str, point: QPointF | None = None, duration: int = 1400) -> None:
+        self.feedback_text = str(text)
+        self.feedback_point = QPointF(point) if point is not None else None
+        self.feedback_timer.start(max(1, int(duration)))
+        self.update()
+
+    def clear_feedback(self) -> None:
+        self.feedback_timer.stop()
+        if not self.feedback_text and self.feedback_point is None:
+            return
+        self.feedback_text = ""
+        self.feedback_point = None
+        self.update()
+
     def start_alignment(self, geometry: QRect) -> None:
         self.reset_alignment()
         self.aligned = True
@@ -152,6 +228,43 @@ class MapOverlay(QWidget):
         owner = self.owner() if self.owner else None
         return (self.map_bounds is not None and owner is not None and isValid(owner)
                 and owner.overlay is self and self.layer_map_id == owner.map_id)
+
+    def scene_point(self, global_pos) -> QPointF | None:
+        return scene_point(global_pos, self.geometry(), self.map_bounds,
+                           self.zoom_factor, self.offset)
+
+    def scene_point_for_mark(self, global_pos) -> QPointF | None:
+        """Convert a position unless it is on an editing control."""
+        if self.editing:
+            local = self.mapFromGlobal(QPoint(global_pos))
+            if self.controls.geometry().contains(local) or self.grip.geometry().contains(local):
+                return None
+        return self.scene_point(global_pos)
+
+    def screen_point(self, point: QPointF) -> QPointF | None:
+        return screen_point(point, self.geometry(), self.map_bounds,
+                            self.zoom_factor, self.offset)
+
+    def quick_mark_at(self, global_pos, threshold: float = 14.0):
+        try:
+            cursor = QPointF(global_pos)
+        except (TypeError, ValueError):
+            return None
+        limit = float(threshold) ** 2
+        nearest = None
+        nearest_key = None
+        for index, mark in enumerate(self.quick_marks):
+            if getattr(mark, "map_id", None) != self.quick_mark_map_id:
+                continue
+            screen = self.screen_point(QPointF(mark.x, mark.y))
+            if screen is None:
+                continue
+            distance = (screen.x() - cursor.x()) ** 2 + (screen.y() - cursor.y()) ** 2
+            if distance <= limit:
+                key = (distance, -index)
+                if nearest_key is None or key < nearest_key:
+                    nearest, nearest_key = mark, key
+        return nearest
 
     def set_editing(self, editing: bool) -> None:
         if not self.has_layer():
@@ -195,10 +308,13 @@ class MapOverlay(QWidget):
         self.display_version = None
         self.layer_version += 1
         self.layer_map_id = None
+        self.quick_marks = ()
+        self.quick_mark_map_id = None
         self.marker_count = 0
         self.trace = None
         self.map_bounds = None
         self.marker_scene.clear()
+        self.clear_feedback()
 
     def closeEvent(self, event):
         self.clear_layer()
@@ -224,15 +340,62 @@ class MapOverlay(QWidget):
                             self.width() * self.zoom_factor, self.height() * self.zoom_factor)
             if self.map_bounds is not None:
                 self.marker_scene.render(painter, target, self.map_bounds, Qt.AspectRatioMode.IgnoreAspectRatio)
+            self._paint_quick_marks(painter)
             if self.editing:
                 painter.setPen(QPen(QColor("#eab991"), 2, Qt.PenStyle.DashLine))
                 painter.drawRect(self.rect().adjusted(1, 1, -1, -1))
+
+            self._paint_feedback(painter)
 
         if self.trace is not None and self.trace.painted is None and not self.editing:
             if self.marker_count:
                 self.trace.painted_once()
             if self.trace.local_windows is None:
                 self.trace.record_paint(self)
+
+    def _paint_quick_marks(self, painter: QPainter) -> None:
+        if self.quick_mark_map_id != self.layer_map_id:
+            return
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        font = QFont()
+        font.setPixelSize(11)
+        font.setBold(True)
+        painter.setFont(font)
+        for mark in self.quick_marks:
+            screen = self.screen_point(QPointF(mark.x, mark.y))
+            if screen is None:
+                continue
+            local = screen - QPointF(self.geometry().topLeft())
+            radius = 9.0
+            painter.setPen(QPen(QColor("#1c2420"), 1.5))
+            painter.setBrush(QColor("#d47b43"))
+            painter.drawEllipse(local, radius, radius)
+            painter.setPen(QColor("#fff8eb"))
+            painter.drawText(QRectF(local.x() - radius, local.y() - radius,
+                                    radius * 2, radius * 2),
+                             Qt.AlignmentFlag.AlignCenter, str(mark.number))
+        painter.restore()
+
+    def _paint_feedback(self, painter: QPainter) -> None:
+        if not self.feedback_text:
+            return
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if self.feedback_point is not None:
+            screen = self.screen_point(self.feedback_point)
+            if screen is not None:
+                local = screen - QPointF(self.geometry().topLeft())
+                painter.setPen(QPen(QColor("#f6d36b"), 2))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawEllipse(local, 16, 16)
+        box = QRectF(12, 12, max(180, self.width() - 24), 28)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(16, 20, 18, 220))
+        painter.drawRoundedRect(box, 5, 5)
+        painter.setPen(QColor("#f4efe3"))
+        painter.drawText(box, Qt.AlignmentFlag.AlignCenter, self.feedback_text)
+        painter.restore()
 
     def hideEvent(self, event):
         self.display_version = None

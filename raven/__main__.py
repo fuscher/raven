@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QStandardPaths, Qt
-from PySide6.QtGui import QKeySequence, QIcon
+from PySide6.QtGui import QCursor, QKeySequence, QIcon
 from PySide6.QtWidgets import QApplication
 
 from . import ASSETS_DIR, __version__
@@ -200,6 +200,14 @@ def main(*, hunt_only: bool = False) -> int:
         main_window.activateWindow()
         page.hint.setText("请先缓存当前地图，再用快捷键打开悬浮图层。")
 
+    def edit_hunt_overlay() -> None:
+        if not main_window.hunt_selected:
+            return
+        page = main_window.map_page
+        if not page.wiki:
+            return
+        page.edit_map_overlay()
+
     tarkov_hotkeys = {}
     if shell is not None:
         # 塔科夫下悬浮层快捷键只切显示/隐藏，不改变监听；守卫在触发回调内判定。
@@ -234,9 +242,22 @@ def main(*, hunt_only: bool = False) -> int:
     def accept_hunt_shortcut() -> bool:
         return main_window.hunt_selected
 
+    def add_quick_mark() -> None:
+        main_window.map_page.add_quick_mark_at_global(QCursor.pos())
+
+    def remove_quick_mark() -> None:
+        main_window.map_page.remove_quick_mark_at_global(QCursor.pos())
+
+    def clear_quick_marks() -> None:
+        main_window.map_page.clear_quick_marks()
+
     hunt_hotkeys = {
         "hotkey": HotkeyReceiver(toggle_floating, accept_hunt_shortcut),
         "overlay_hotkey": HotkeyReceiver(toggle_hunt_overlay, accept_hunt_shortcut),
+        "overlay_edit_hotkey": HotkeyReceiver(edit_hunt_overlay, accept_hunt_shortcut),
+        "quick_mark_hotkey": HotkeyReceiver(add_quick_mark, accept_hunt_shortcut),
+        "quick_mark_remove_hotkey": HotkeyReceiver(remove_quick_mark, accept_hunt_shortcut),
+        "quick_mark_clear_hotkey": HotkeyReceiver(clear_quick_marks, accept_hunt_shortcut),
     }
 
     auto_map.bind_input(hunt_hotkeys["overlay_hotkey"])
@@ -284,7 +305,13 @@ def main(*, hunt_only: bool = False) -> int:
                 message += f" 仍使用 {receiver.label}。"
         if settings is not None:
             if not ok:
-                settings.shortcut_editors[key].setKeySequence(QKeySequence(current))
+                settings.shortcut_editors[key].set_shortcut_label(current)
+            else:
+                # The preference write emits option_changed synchronously.  Keep the
+                # editor display authoritative after that signal chain completes,
+                # especially for mouse labels that are not represented by a
+                # QKeySequence.
+                settings.shortcut_editors[key].set_shortcut_label(label)
             settings.shortcut_feedback[key].setText(message)
 
     def unregister_shortcuts() -> None:
@@ -394,6 +421,12 @@ def main(*, hunt_only: bool = False) -> int:
     main_window.settings.shortcut_requested.connect(lambda label: bind_shortcut(True, "hotkey", label))
     main_window.settings.overlay_shortcut_requested.connect(
         lambda label: bind_shortcut(True, "overlay_hotkey", label)
+    )
+    main_window.settings.overlay_edit_shortcut_requested.connect(
+        lambda label: bind_shortcut(True, "overlay_edit_hotkey", label)
+    )
+    main_window.settings.map_shortcut_requested.connect(
+        lambda key, label: bind_shortcut(True, key, label)
     )
     main_window.module_changed.connect(on_module_changed)
     on_module_changed(main_window.hunt_selected)

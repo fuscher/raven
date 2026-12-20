@@ -3,11 +3,11 @@ from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryFile
 
-from PySide6.QtCore import QEasingCurve, QEvent, QRectF, Qt, QSize, Signal, QSignalBlocker, QVariantAnimation
+from PySide6.QtCore import QEasingCurve, QEvent, QTimer, QRectF, Qt, QSize, Signal, QSignalBlocker, QVariantAnimation
 from PySide6.QtGui import QColor, QKeySequence, QPainter, QPen
 from PySide6.QtWidgets import (
     QButtonGroup, QSizePolicy,
-    QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QKeySequenceEdit, QLabel, QListWidget, QMessageBox,
+    QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QKeySequenceEdit, QLabel, QLineEdit, QListWidget, QMessageBox,
     QPushButton, QScrollArea, QStackedWidget, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget,
 )
 
@@ -95,6 +95,80 @@ class SettingsNavDelegate(QStyledItemDelegate):
 class ShortcutEdit(QKeySequenceEdit):
     """QKeySequenceEdit 把 Tab 当成切换焦点的键，这里改成录成快捷键。"""
 
+    MOUSE_BUTTON_LABELS = {
+        Qt.MouseButton.XButton1: "Mouse X1",
+        Qt.MouseButton.XButton2: "Mouse X2",
+    }
+    shortcut_captured = Signal()
+
+    def __init__(self, *args, **kwargs):
+        self._mouse_label = ""
+        self._display_line = None
+        super().__init__(*args, **kwargs)
+        self._display_line = self.findChild(QLineEdit)
+        self._capture_timer = QTimer(self)
+        self._capture_timer.setSingleShot(True)
+        self._capture_timer.setInterval(50)
+        self._capture_timer.timeout.connect(self.shortcut_captured.emit)
+        if self._display_line is not None:
+            self._display_line.installEventFilter(self)
+
+    def setKeySequence(self, sequence):
+        self._mouse_label = ""
+        super().setKeySequence(sequence)
+
+    def shortcut_label(self) -> str:
+        return self._mouse_label or self.keySequence().toString(QKeySequence.SequenceFormat.PortableText)
+
+    def set_shortcut_label(self, label: str) -> None:
+        if label in self.MOUSE_BUTTON_LABELS.values():
+            self._mouse_label = label
+            super().clear()
+            if self._display_line is not None:
+                self._display_line.setText(label)
+        else:
+            self._mouse_label = ""
+            self.setKeySequence(QKeySequence(label))
+
+    def keyPressEvent(self, event):
+        self._mouse_label = ""
+        super().keyPressEvent(event)
+        self._capture_timer.start()
+
+    def focusOutEvent(self, event):
+        super().focusOutEvent(event)
+        if self._mouse_label:
+            self._restore_mouse_display()
+
+    def mousePressEvent(self, event):
+        label = self.MOUSE_BUTTON_LABELS.get(event.button())
+        if label is not None:
+            self._capture_mouse_label(label)
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def eventFilter(self, watched, event):
+        if watched is self._display_line and event.type() == QEvent.Type.MouseButtonPress:
+            label = self.MOUSE_BUTTON_LABELS.get(event.button())
+            if label is not None:
+                self._capture_mouse_label(label)
+                return True
+        if watched is self._display_line and event.type() == QEvent.Type.FocusOut and self._mouse_label:
+            self._restore_mouse_display()
+            return True
+        return super().eventFilter(watched, event)
+
+    def _capture_mouse_label(self, label: str) -> None:
+        self._mouse_label = label
+        super().clear()
+        self._restore_mouse_display()
+        self._capture_timer.start()
+
+    def _restore_mouse_display(self) -> None:
+        if self._display_line is not None:
+            self._display_line.setText(self._mouse_label)
+
     def event(self, event):
         if (event.type() == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Tab
                 and not event.modifiers()):
@@ -107,6 +181,8 @@ class ShortcutEdit(QKeySequenceEdit):
 class SettingsPage(QWidget):
     shortcut_requested = Signal(str)
     overlay_shortcut_requested = Signal(str)
+    overlay_edit_shortcut_requested = Signal(str)
+    map_shortcut_requested = Signal(str, str)
 
     def __init__(self, preferences, cache, cards, images=None, maps=None, *, hunt_only=False):
         super().__init__()
@@ -208,13 +284,21 @@ class SettingsPage(QWidget):
         general.addWidget(about)
         general.addStretch()
 
-        keys = self.page("快捷键", "设置速查窗和地图图注的快捷键。" if hunt_only else "选用猎杀对决板块时生效。")
+        keys = self.page(
+            "快捷键",
+            ("设置速查窗和地图图注的快捷键，录入后会自动应用。"
+             if hunt_only else "选用猎杀对决板块时生效，录入后会自动应用。"),
+        )
         self.shortcut_editors = {}
         self.shortcut_feedback = {}
         self.section(keys, "速查窗")
         self.add_shortcut_editor(keys, "hotkey", "显示或隐藏速查窗")
         self.section(keys, "地图图注")
         self.add_shortcut_editor(keys, "overlay_hotkey", "显示或隐藏地图图注")
+        self.add_shortcut_editor(keys, "overlay_edit_hotkey", "编辑悬浮层")
+        self.add_shortcut_editor(keys, "quick_mark_hotkey", "在鼠标位置添加临时标记")
+        self.add_shortcut_editor(keys, "quick_mark_remove_hotkey", "删除鼠标附近临时标记")
+        self.add_shortcut_editor(keys, "quick_mark_clear_hotkey", "清除当前地图全部临时标记")
         self.auto_map = QCheckBox("自动识别游戏地图（实验性）")
         self.auto_map.setChecked(preferences.options["overlay_auto_map"])
         keys.addWidget(self.auto_map)
@@ -426,20 +510,25 @@ class SettingsPage(QWidget):
         caption = QLabel(title)
         caption.setObjectName("groupLabel")
         layout.addWidget(caption)
-        editor = ShortcutEdit(QKeySequence(self.preferences.options[key]))
+        editor = ShortcutEdit()
+        editor.set_shortcut_label(self.preferences.options[key])
+        editor.setObjectName("shortcutEditor")
         editor.setAccessibleName(f"{title}的全局快捷键")
         editor.setMaximumSequenceLength(1)
-        editor.setToolTip("支持 F1–F11、Ctrl / Alt 组合键及 A–Z、0–9、Tab 单键；单键不会独占。")
+        editor.setMinimumWidth(300)
+        editor.setMaximumWidth(430)
+        editor.setToolTip("支持 F1–F11、Ctrl / Alt 组合键、A–Z、0–9、Tab 单键和鼠标侧键 X1 / X2；单键和侧键不会独占。")
         self.shortcut_editors[key] = editor
         row = QHBoxLayout()
+        row.setSpacing(10)
         row.addWidget(editor, 1)
         reset = QPushButton("恢复默认")
+        reset.setObjectName("shortcutReset")
+        reset.setMinimumWidth(86)
         reset.clicked.connect(lambda: self.reset(key))
         row.addWidget(reset)
-        apply = QPushButton("应用")
-        apply.setObjectName("toggle")
-        apply.clicked.connect(lambda: self.apply(key))
-        row.addWidget(apply)
+        row.addStretch(1)
+        editor.shortcut_captured.connect(lambda key=key: self.apply(key))
         layout.addLayout(row)
         feedback = QLabel()
         feedback.setWordWrap(True)
@@ -449,7 +538,7 @@ class SettingsPage(QWidget):
 
     def reset(self, key: str = "hotkey") -> None:
         default = HUNT_SHORTCUTS[key]
-        self.shortcut_editors[key].setKeySequence(QKeySequence(default))
+        self.shortcut_editors[key].set_shortcut_label(default)
         self.apply(key)
 
     def sync_auto_map(self):
@@ -473,17 +562,25 @@ class SettingsPage(QWidget):
         self.sync_auto_map()
 
     def apply(self, key: str = "hotkey") -> None:
-        label = self.shortcut_editors[key].keySequence().toString(QKeySequence.SequenceFormat.PortableText)
+        label = self.shortcut_editors[key].shortcut_label()
         try:
             codes = shortcut_codes(label)
         except ValueError:
+            self.shortcut_editors[key].set_shortcut_label(self.preferences.options[key])
             self.shortcut_feedback[key].setText("组合无效，请按说明重新录入。")
             return
         if shortcut_conflicts(self.preferences.options, key, codes, HUNT_SHORTCUTS):
+            self.shortcut_editors[key].set_shortcut_label(self.preferences.options[key])
             self.shortcut_feedback[key].setText("与渡鸦的另一个快捷键重复，请换一个组合。")
             return
-        signal = self.overlay_shortcut_requested if key == "overlay_hotkey" else self.shortcut_requested
-        signal.emit(label)
+        if key == "overlay_hotkey":
+            self.overlay_shortcut_requested.emit(label)
+        elif key == "overlay_edit_hotkey":
+            self.overlay_edit_shortcut_requested.emit(label)
+        elif key in ("quick_mark_hotkey", "quick_mark_remove_hotkey", "quick_mark_clear_hotkey"):
+            self.map_shortcut_requested.emit(key, label)
+        else:
+            self.shortcut_requested.emit(label)
 
     def caches_busy(self) -> bool:
         return bool(

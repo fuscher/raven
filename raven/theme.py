@@ -99,6 +99,11 @@ QLabel#pageTitle { font-size: 17px; font-weight: bold; }
 QLabel#mapTitle, QLabel#indexTitle { font-weight: bold; }
 QLabel#indexTitle { font-size: 13px; }
 QLabel#groupLabel { color: $muted; font-size: 12px; font-weight: bold; }
+QKeySequenceEdit#shortcutEditor {
+    min-height: 34px; padding: 5px 10px; font-size: 13px;
+}
+QKeySequenceEdit#shortcutEditor:focus { border-width: 2px; }
+QPushButton#shortcutReset { padding: 5px 10px; font-size: 12px; }
 QLabel#sectionLabel { color: $text; font-size: 13px; font-weight: bold; }
 QLabel#subtitle, QLabel#shortcut, QLabel#details, QLabel#indexCount,
 QLabel#entrySources, QLabel#fieldHint, QLabel#pageDescription { color: $muted; }

@@ -45,6 +45,7 @@ from PySide6.QtWidgets import (
 from .library import DEFAULT_MAP_ID, MapPin, Preferences, search_key
 from .map_overlay import MapOverlay, default_overlay_geometry
 from .map_places import COMPOUND_TRANSLATIONS, STILLWATER
+from .quick_marks import QuickMark, QuickMarks
 from .theme import PALETTES
 from .titlebar import SegmentedTabBar
 from .wiki_map import (
@@ -429,6 +430,7 @@ class MapPage(QWidget):
         self.cache_button: QPushButton | None = None
         self.overlay_button: QPushButton | None = None
         self.overlay: MapOverlay | None = None
+        self.quick_marks = QuickMarks()
         self.overlay_shortcut = ""
         self.overlay_from_hotkey = False
         self.auto_switching = False
@@ -1012,6 +1014,7 @@ class MapPage(QWidget):
         markers = (self.copy_map_marker(key, item, color)
                    for key, (item, color) in self.markers.items() if item.isVisible())
         self.overlay.set_live_markers(markers, WIKI_BOUNDS, self.map_id)
+        self.overlay.set_quick_marks(self.quick_marks.marks(self.map_id), self.map_id)
 
     def show_recognized_map(self, map_id, screen, valid):
         cache = self.map_caches.for_map(map_id)
@@ -1108,6 +1111,17 @@ class MapPage(QWidget):
         screen = QApplication.screenAt(position) or self.screen() or QApplication.primaryScreen()
         overlay.start_alignment(default_overlay_geometry(screen.geometry()))
 
+    def edit_map_overlay(self) -> bool:
+        """Show the overlay controls without changing the selected map."""
+        if not self.wiki:
+            return False
+        overlay = self.get_overlay()
+        if overlay.has_layer():
+            overlay.edit()
+        else:
+            self.open_map_overlay()
+        return True
+
     def get_overlay(self) -> MapOverlay:
         if self.overlay is None:
             self.overlay = MapOverlay.acquire(self)
@@ -1118,6 +1132,47 @@ class MapPage(QWidget):
         self.overlay_shortcut = label
         if self.overlay is not None:
             self.overlay.set_shortcut_label(label)
+
+    def add_quick_mark_at_global(self, global_pos) -> QuickMark | None:
+        overlay = self.overlay
+        if overlay is None or not overlay.isVisible() or not overlay.has_layer():
+            return None
+        point = overlay.scene_point_for_mark(global_pos)
+        if point is None:
+            overlay.show_feedback("光标不在地图内")
+            return None
+        mark = self.quick_marks.add(self.map_id, point.x(), point.y())
+        if mark is None:
+            overlay.show_feedback("临时标记数量已达上限")
+            return None
+        self.refresh_overlay()
+        overlay.show_feedback(f"已添加标点 {mark.number}", QPointF(mark.x, mark.y))
+        return mark
+
+    def remove_quick_mark_at_global(self, global_pos, threshold: float = 14.0) -> QuickMark | None:
+        overlay = self.overlay
+        if overlay is None or not overlay.isVisible() or not overlay.has_layer():
+            return None
+        if overlay.scene_point_for_mark(global_pos) is None:
+            overlay.show_feedback("光标不在地图内")
+            return None
+        nearest = overlay.quick_mark_at(global_pos, threshold)
+        if nearest is None:
+            overlay.show_feedback("光标附近没有快捷标记")
+            return None
+        removed = self.quick_marks.remove(nearest.id)
+        self.refresh_overlay()
+        overlay.show_feedback(f"已移除标点 {nearest.number}")
+        return removed
+
+    def clear_quick_marks(self) -> int:
+        overlay = self.overlay
+        if overlay is None or not overlay.isVisible() or not overlay.has_layer():
+            return 0
+        count = self.quick_marks.clear(self.map_id)
+        self.refresh_overlay()
+        overlay.show_feedback(f"已清除 {count} 个临时标记")
+        return count
 
     def toggle_map_overlay(self, from_hotkey: bool = False) -> bool:
         if not self.wiki:
