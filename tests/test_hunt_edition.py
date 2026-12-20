@@ -26,6 +26,7 @@ from unittest.mock import Mock, patch
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QWidget
 from raven import __main__ as entry
+from raven.hotkey import HUNT_SHORTCUTS
 
 errors = []
 def check():
@@ -44,7 +45,10 @@ def check():
         main.window_button.click()
         assert any(w.compact and w.isVisible() for w in windows)
         assert main.preferences.set_option('theme', 'atlas')
-        assert len(register.call_args_list) == 2
+        # Hunt currently exposes the primary window, map overlay, overlay editor,
+        # and three quick-mark shortcuts. Keep this tied to the shortcut table so
+        # the smoke test follows the supported Hunt edition surface.
+        assert len(register.call_args_list) == len(HUNT_SHORTCUTS)
         assert not any(n.startswith(('raven.tarkov', 'raven.radar', 'raven.watcher')) for n in sys.modules)
     except BaseException as exc:
         errors.append(exc)

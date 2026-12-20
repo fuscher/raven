@@ -2,9 +2,9 @@ import logging
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QStandardPaths, Qt
-from PySide6.QtGui import QCursor, QKeySequence, QIcon
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QStandardPaths, QTimer, Qt, QUrl
+from PySide6.QtGui import QCursor, QDesktopServices, QKeySequence, QIcon
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from . import ASSETS_DIR, __version__
 from .foreground import ForegroundGuard
@@ -16,6 +16,7 @@ from .diagnostic_panel import DiagnosticPanel
 from .library import Preferences, load_cards
 from .startup_intro import StartupIntro
 from .theme import PALETTES, stylesheet
+from .update_checker import AUTO_CHECK_DELAY_MS, UpdateChecker
 from .windows import ReferenceWindow
 from .wiki import WikiCache
 from .wiki_map import WikiMapCache
@@ -57,6 +58,73 @@ def main(*, hunt_only: bool = False) -> int:
     main_window = ReferenceWindow(cards, preferences, cache=cache, images=images, maps=maps, hunt_only=hunt_only)
     floating = ReferenceWindow(cards, preferences, compact=True, hunt_only=hunt_only)
     shell = main_window.tarkov_shell
+    update_checker = UpdateChecker(main_window)
+
+    def persist_update_metadata(timestamp: float, etag: str, manifest: str) -> None:
+        preferences.options["update_last_check_at"] = timestamp
+        preferences.options["update_etag"] = etag
+        preferences.options["update_manifest_cache"] = manifest
+        preferences.save()
+
+    update_checker.last_check_at = preferences.options["update_last_check_at"]
+    update_checker.etag = preferences.options["update_etag"]
+    update_checker.manifest_cache = preferences.options["update_manifest_cache"]
+    update_checker.metadata_changed.connect(persist_update_metadata)
+
+    def check_updates(*, manual: bool = True) -> None:
+        started = update_checker.check(force=manual)
+        if started:
+            main_window.settings.set_update_checking(True)
+
+    def update_check_finished() -> None:
+        main_window.settings.set_update_checking(False)
+
+    manual_update_check = False
+
+    def show_update(info) -> None:
+        update_check_finished()
+        main_window.settings.set_update_status(f"发现新版本 {info.version}")
+        if not manual_update_check:
+            return
+        details = "\n".join(f"• {note}" for note in info.notes) or "有新的 RAVEN 版本可用。"
+        answer = QMessageBox.information(
+            main_window,
+            "发现更新",
+            f"发现 RAVEN 新版本 {info.version}。\n\n{details}\n\n是否打开下载页面？",
+            QMessageBox.StandardButton.Open | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Open,
+        )
+        if answer == QMessageBox.StandardButton.Open:
+            QDesktopServices.openUrl(QUrl(info.release_page))
+
+    def show_up_to_date(version: str) -> None:
+        update_check_finished()
+        main_window.settings.set_update_status("当前已是最新版本")
+        if not manual_update_check:
+            return
+        QMessageBox.information(main_window, "检查更新", f"当前已是最新版本（{version}）。")
+
+    def show_update_error(message: str) -> None:
+        update_check_finished()
+        main_window.settings.set_update_status("检查更新失败")
+        if not manual_update_check:
+            return
+        QMessageBox.warning(main_window, "检查更新失败", message)
+
+    def request_manual_update_check() -> None:
+        nonlocal manual_update_check
+        manual_update_check = True
+        check_updates(manual=True)
+
+    def request_background_update_check() -> None:
+        nonlocal manual_update_check
+        manual_update_check = False
+        check_updates(manual=False)
+
+    main_window.settings.check_updates_requested.connect(request_manual_update_check)
+    update_checker.update_available.connect(show_update)
+    update_checker.up_to_date.connect(show_up_to_date)
+    update_checker.failed.connect(show_update_error)
 
     # ------------------------------------------------------------ 雷达悬浮层
     if shell is not None:
@@ -434,6 +502,7 @@ def main(*, hunt_only: bool = False) -> int:
     intro = StartupIntro(main_window, PALETTES[preferences.options["theme"]])
     main_window.show()
     intro.play()
+    QTimer.singleShot(AUTO_CHECK_DELAY_MS, request_background_update_check)
     if preferences.options["show_on_start"]:
         show_floating()
     if preferences.options["auto_cache"]:

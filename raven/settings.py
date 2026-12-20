@@ -183,6 +183,7 @@ class SettingsPage(QWidget):
     overlay_shortcut_requested = Signal(str)
     overlay_edit_shortcut_requested = Signal(str)
     map_shortcut_requested = Signal(str, str)
+    check_updates_requested = Signal()
 
     def __init__(self, preferences, cache, cards, images=None, maps=None, *, hunt_only=False):
         super().__init__()
@@ -276,6 +277,13 @@ class SettingsPage(QWidget):
         version = QLabel(f"RAVEN 渡鸦 · 版本 {__version__}（Beta）")
         version.setObjectName("subtitle")
         about_layout.addWidget(version)
+        self.update_status = QLabel("")
+        self.update_status.setObjectName("subtitle")
+        about_layout.addWidget(self.update_status)
+        self.check_updates_button = QPushButton("检查更新")
+        self.check_updates_button.setObjectName("secondaryButton")
+        self.check_updates_button.clicked.connect(self.check_updates_requested.emit)
+        about_layout.addWidget(self.check_updates_button)
         about_layout.addStretch()
         self.uninstall_button = QPushButton("卸载渡鸦…")
         self.uninstall_button.setObjectName("dangerButton")
@@ -399,6 +407,14 @@ class SettingsPage(QWidget):
         self.fit_nav()
         preferences.option_changed.connect(self.sync_theme)
         preferences.option_changed.connect(self.sync_shortcut)
+
+    def set_update_status(self, text: str) -> None:
+        self.update_status.setText(text)
+
+    def set_update_checking(self, checking: bool) -> None:
+        self.check_updates_button.setEnabled(not checking)
+        if checking:
+            self.update_status.setText("正在检查更新…")
 
     def sync_shortcut(self, key: str) -> None:
         if key in ("overlay_auto_map", "overlay_hotkey", "overlay_key_mode"):
