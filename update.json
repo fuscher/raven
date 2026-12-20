@@ -7,8 +7,8 @@
   "release_page": "https://github.com/fuscher/raven/releases/tag/v0.1.0b1-hunt",
   "download": {
     "url": "https://github.com/fuscher/raven/releases/download/v0.1.0b1-hunt/RAVEN-0.1.0b1-win64-HuntSingle.zip",
-    "size": 43144913,
-    "sha256": "9c4fc99fe783d58c705af506c5f87872f38719a469a65aa3bbd214dcbb564ed7"
+    "size": 42958132,
+    "sha256": "ea5db3ac18087ce9d4e11a17ee0ef32e2284dbc9b81beea4f7231b798d1d67ca"
   },
   "notes": [
     "渡鸦RAVEN 0.1.0b1-HuntSingle 发布，支持 Hunt: Showdown 单机模式",
