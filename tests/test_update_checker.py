@@ -30,7 +30,7 @@ class FakeReply(QObject):
         return self.status if attribute == QNetworkRequest.Attribute.HttpStatusCodeAttribute else None
 
     def rawHeader(self, name):
-        return self.etag if name == b"ETag" else b""
+        return self.etag if name == "ETag" else b""
 
     def deleteLater(self):
         pass

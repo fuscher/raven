@@ -155,7 +155,7 @@ class UpdateChecker(QObject):
             manifest = json.loads(raw.decode("utf-8"))
             info = UpdateInfo.from_manifest(manifest)
             now = self.clock()
-            etag = bytes(reply.rawHeader(b"ETag")).decode("ascii", errors="ignore") or self.etag
+            etag = bytes(reply.rawHeader("ETag")).decode("ascii", errors="ignore") or self.etag
             self.last_check_at = now
             self.etag = etag
             self.manifest_cache = raw.decode("utf-8")
