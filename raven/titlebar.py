@@ -269,6 +269,7 @@ class HeaderBar(QWidget):
         self.actions: QWidget | None = None
         self.setObjectName("headerBar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        self.setProperty("maximizedWindow", "false")
         self.box = QHBoxLayout(self)
         self.box.setContentsMargins(12, 0, 0, 0)
         self.box.setSpacing(0)
@@ -315,12 +316,19 @@ class HeaderBar(QWidget):
         else:
             self.owner.showMaximized()
 
+    def set_maximized_state(self, maximized: bool) -> None:
+        self.setProperty("maximizedWindow", "true" if maximized else "false")
+        self.style().unpolish(self)
+        self.style().polish(self)
+        self.update()
+
     def eventFilter(self, watched, event):
         if watched is self.owner and event.type() == QEvent.Type.WindowStateChange:
             maximized = self.owner.isMaximized()
             self.maximize.action = "restore" if maximized else "maximize"
             self.maximize.set_label("还原" if maximized else "最大化")
             self.maximize.update()
+            self.set_maximized_state(maximized)
             self.maximized_changed.emit(maximized)
         return super().eventFilter(watched, event)
 

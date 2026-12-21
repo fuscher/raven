@@ -152,7 +152,7 @@ class HeaderTabIntegrationTests(unittest.TestCase):
     def assert_selection(self, bar, index):
         self.assertEqual(bar.indicator_rect(), expected_selection(bar, index))
 
-    def test_header_tabs_slide_and_follow_hidden_settings(self):
+    def test_header_tabs_slide_across_all_pages(self):
         window = ReferenceWindow(self.cards, self.preferences)
         self.addCleanup(window.close)
         window.resize(1100, 760)
@@ -160,8 +160,11 @@ class HeaderTabIntegrationTests(unittest.TestCase):
         self.app.processEvents()
         tabs = window.header.tabs
         self.assertIsInstance(tabs, SegmentedTabBar)
+        self.assertEqual([tabs.tabText(index) for index in range(tabs.count())],
+                         ["资料库", "地图", "设置"])
         self.assertEqual(tabs.tabRect(0).width(), tabs.tabRect(1).width())
-        self.assertTrue(all(tabs.tabIcon(index).isNull() for index in (0, 1)))
+        self.assertEqual(tabs.tabRect(0).width(), tabs.tabRect(2).width())
+        self.assertTrue(all(tabs.tabIcon(index).isNull() for index in (0, 1, 2)))
         tabs.set_animations_enabled(True)
         QTest.mouseClick(tabs, Qt.MouseButton.LeftButton, pos=tabs.tabRect(1).center())
         self.assertEqual(window.tabs.currentIndex(), 1)
@@ -173,12 +176,13 @@ class HeaderTabIntegrationTests(unittest.TestCase):
         self.app.processEvents()
         self.assert_selection(tabs, 0)
 
-        window.toggle_settings(True)
+        QTest.mouseClick(tabs, Qt.MouseButton.LeftButton, pos=tabs.tabRect(2).center())
         self.app.processEvents()
-        self.assertEqual(tabs.currentIndex(), 2)
-        self.assertIsNone(tabs.indicator_rect())
+        self.assertEqual(window.tabs.currentIndex(), 2)
+        self.assertIs(window.tabs.currentWidget(), window.settings)
+        self.assert_selection(tabs, 2)
 
-        window.toggle_settings(False)
+        tabs.setCurrentIndex(0)
         self.app.processEvents()
         self.assert_selection(tabs, 0)
 

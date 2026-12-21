@@ -15,7 +15,7 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsEllipseItem, QLabel, QLineEdit, QMessageBox, QPushButton
+from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsEllipseItem, QLabel, QLineEdit, QPushButton
 from PySide6.QtCore import QBuffer, QEvent, QIODevice, QPoint, QPointF, QRect, QRectF, QSize, Qt, QUrl
 from PySide6.QtGui import QImage, QKeySequence, QMouseEvent, QPixmap
 from PySide6.QtNetwork import QNetworkReply
@@ -24,13 +24,23 @@ from PySide6.QtTest import QTest
 from raven.basemap import basemap_cache_path, resolve_basemap
 from raven.cache_panel import CachePanel
 from raven.calibration import CalibrationError, load_calibration, parse_calibration
+from raven.dialogs import MessageDialog
 from raven.foreground import ForegroundGuard, current_process_name
 from raven.hotkey import (
     HOTKEY_LABEL, OVERLAY_HOTKEY_LABEL, TARKOV_SHORTCUTS, HotkeyReceiver,
     KeyboardHookEvent, hooked_key, shortcut_codes,
 )
 from raven.images import ImageCache, image_info_url, image_stem, image_url, png_bytes
-from raven.library import CATEGORY_TREE, Preferences, load_cards
+from raven.library import (
+    CATEGORY_TREE,
+    DEFAULT_MARKER_COLOR,
+    MARKER_COLORS,
+    MARKER_SHAPES,
+    MarkerCategory,
+    Preferences,
+    custom_layer_key,
+    load_cards,
+)
 from raven.radar_model import RadarModel, RadarState, WARNING_TEXT
 from raven.radar_overlay import (
     BADGE_TEXTS,
@@ -43,7 +53,7 @@ from raven.radar_overlay import (
 )
 from raven.screenshot_name import InvalidName, NoPosition, ParsedScreenshot, parse_screenshot_name
 from raven.watcher import ScreenshotFile, ScreenshotWatcher, default_screenshot_directory
-from raven.map_page import MAP_BOUNDS, MapPage
+from raven.map_page import MAP_BOUNDS, CategoryDialog, MapPage, shape_path
 from raven.map_overlay import MapOverlay, default_overlay_geometry
 from raven.titlebar import SegmentedTabBar
 from raven.wiki import WikiCache, extract, introduction, validate
@@ -81,11 +91,13 @@ def json_reply(payload):
     return reply
 
 
-def click_message_button(text):
+def click_message_button(text, prompts=None):
     def respond(dialog):
+        if prompts is not None:
+            prompts.append(dialog.message.text())
         next(button for button in dialog.buttons() if button.text() == text).click()
 
-    return patch.object(QMessageBox, "exec", respond)
+    return patch.object(MessageDialog, "exec", respond)
 
 
 class LibraryTests(unittest.TestCase):
@@ -581,15 +593,15 @@ class LibraryTests(unittest.TestCase):
         main = ReferenceWindow(self.cards, prefs, cache=self.cache)
         mini = ReferenceWindow(self.cards, prefs, compact=True)
         page = main.settings
+        settings_index = main.tabs.indexOf(page)
+        self.assertEqual(settings_index, 2)
+        self.assertTrue(main.tabs.isTabVisible(settings_index))
+        self.assertEqual(main.header.tabs.tabText(settings_index), "设置")
         main.tabs.setCurrentWidget(main.map_page)
-        main.settings_button.click()
+        main.header.tabs.setCurrentIndex(settings_index)
         self.assertIs(main.tabs.currentWidget(), page)
-        self.assertFalse(main.tabs.isTabVisible(main.tabs.indexOf(page)))
-        main.settings_button.click()
-        self.assertIs(main.tabs.currentWidget(), main.map_page)
-        main.settings_button.click()
-        main.tabs.setCurrentIndex(0)
-        self.assertFalse(main.settings_button.isChecked())
+        main.header.tabs.setCurrentIndex(0)
+        self.assertEqual(main.tabs.currentIndex(), 0)
         self.assertFalse(any(button.text() == "应用" for button in page.findChildren(QPushButton)))
         self.assertLessEqual(page.shortcut_editors["quick_mark_hotkey"].maximumWidth(), 430)
         page.boxes["topmost"].click()
@@ -751,7 +763,8 @@ class LibraryTests(unittest.TestCase):
         for path in private:
             (source / path).write_bytes(b"personal")
         prefs.toggle_favorite(tarot.id)
-        prefs.add_pin("Personal", 0, 0)
+        personal_category = prefs.add_category("Personal")
+        prefs.add_marker(personal_category.id, "Personal", 0, 0)
         self.assertTrue(prefs.save_translation(tarot, "个人译文", "", 1))
 
         window = ReferenceWindow(self.cards, prefs, cache=wiki, images=images, maps=maps)
@@ -2223,13 +2236,26 @@ Additional information.
         page.activate_marker(("wiki", "Compounds:0"))
         self.assertIn("倾炬火葬场", page.place_details.text())
 
-        prefs.add_pin("我的观察点", 500, 500, "stillwater", reveal=True)
-        pin = next(iter(prefs.pins.values()))
-        self.assertIn(("pin", pin.id), page.markers)
+        self.assertFalse(page.first_category.isHidden())
+        self.assertTrue(page.new_category_button.isHidden())
+        self.assertTrue(page.add.isHidden())
+        self.assertTrue(page.marker_actions.isHidden())
+        category = prefs.add_category("我的图注", shape="star", color=MARKER_COLORS[9], scale=1.5)
+        self.assertTrue(page.first_category.isHidden())
+        self.assertFalse(page.new_category_button.isHidden())
+        self.assertFalse(page.add.isHidden())
+        marker = prefs.add_marker(category.id, "我的观察点", 500, 500, "stillwater", reveal=True)
+        marker_key = ("marker", marker.id)
+        self.assertIn(marker_key, page.markers)
+        self.assertEqual(page.markers[marker_key][0].shape_name, "star")
+        self.assertAlmostEqual(page.markers[marker_key][0].size, 12 * 1.5)
+        self.assertEqual(page.category_rows[category.id].text(0), "我的图注")
+        self.assertEqual(page.category_rows[category.id].text(1), "1")
+        self.assertEqual(page.category_rows[category.id].checkState(0), Qt.CheckState.Checked)
         page.search.setText("我的观察点")
         self.assertEqual(page.suggestions.rowCount(), 1)
         page.activate_suggestion(page.suggestions.index(0, 0))
-        self.assertEqual(page.selected_pin(), pin)
+        self.assertEqual(page.selected_marker(), marker)
         self.assertTrue(page.rename.isEnabled())
 
         compact = MapPage(prefs, True, maps=cache)
@@ -2239,9 +2265,9 @@ Additional information.
         self.assertIsNone(compact.legend)
         self.assertIn(("wiki", "Compounds:0"), compact.markers)
         self.assertNotIn(("wiki", "Spawn_Points:0"), compact.markers)
-        self.assertIn(("pin", pin.id), compact.markers)
+        self.assertIn(marker_key, compact.markers)
         self.assertEqual(compact.results.count(), 1)
-        compact.activate_marker(("pin", pin.id))
+        compact.activate_marker(marker_key)
         self.assertIsNotNone(compact.results.currentItem())
 
         legend_row("Cash_Registers").setCheckState(0, Qt.CheckState.Checked)
@@ -2258,8 +2284,9 @@ Additional information.
         self.assertTrue(reopened.markers[arsenal_key][0].isVisible())
         self.assertFalse(reopened.markers[("wiki", "Easter_Eggs:0")][0].isVisible())
         self.assertFalse(hasattr(reopened, "event_legend"))
-        self.assertTrue(reopened.markers[("pin", pin.id)][0].isVisible())
-        self.assertEqual(reopened.preferences.pins, prefs.pins)
+        self.assertTrue(reopened.markers[marker_key][0].isVisible())
+        self.assertEqual(reopened.preferences.markers, prefs.markers)
+        self.assertEqual(reopened.preferences.marker_categories, prefs.marker_categories)
 
         page.cache_status.linkActivated.emit("details")
         self.assertTrue(page.select_map("lawson"))
@@ -2408,9 +2435,12 @@ Additional information.
         self.assertNotIn("ashwater", page.map_ids())
         self.assertEqual(page.current_map_id(), "stillwater")
         self.assertEqual(prefs.options["map_id"], "stillwater")
-        self.assertNotIn(("pin", "old-pin"), page.markers)
+        self.assertNotIn(("marker", "old-pin"), page.markers)
         self.assertTrue(prefs.save())
-        self.assertEqual(Preferences(path).pins["old-pin"].map_id, "ashwater")
+        reopened = Preferences(path)
+        self.assertEqual(reopened.markers["old-pin"].map_id, "ashwater")
+        self.assertEqual(len(reopened.marker_categories), 1)
+        self.assertEqual(next(iter(reopened.marker_categories.values())).name, "个人标记")
 
     def test_map_tabs_show_cache_state_and_keep_dropdown_only_in_compact_mode(self):
         path = self.folder / "map-tabs-preferences.json"
@@ -2498,8 +2528,9 @@ Additional information.
 
     def test_map_search_shows_scrollable_suggestions_only_while_searching(self):
         prefs = Preferences(self.folder / "suggestion-preferences.json")
+        category = prefs.add_category("Lookup")
         for index in range(8):
-            prefs.add_pin(f"Lookup Point {index}", 100 + index * 30, 200, "stillwater")
+            prefs.add_marker(category.id, f"Lookup Point {index}", 100 + index * 30, 200, "stillwater")
         page = MapPage(prefs, False)
         self.addCleanup(page.close)
         page.resize(880, 620)
@@ -2515,11 +2546,11 @@ Additional information.
         self.assertTrue(popup.isVisible())
         self.assertEqual(page.suggestions.rowCount(), 8)
         self.assertGreater(popup.verticalScrollBar().maximum(), 0)
-        self.assertIsNone(page.selected_pin())
+        self.assertIsNone(page.selected_marker())
         QTest.keyClick(popup, Qt.Key.Key_Down)
         QTest.keyClick(popup, Qt.Key.Key_Return)
         self.assertFalse(popup.isVisible())
-        self.assertEqual(page.selected_pin().name, "Lookup Point 1")
+        self.assertEqual(page.selected_marker().name, "Lookup Point 1")
 
         QTest.keyClicks(page.search, "up")
         self.assertTrue(popup.isVisible())
@@ -2530,7 +2561,7 @@ Additional information.
         third = popup.model().index(2, 0)
         QTest.mouseClick(popup.viewport(), Qt.MouseButton.LeftButton, pos=popup.visualRect(third).center())
         self.assertFalse(popup.isVisible())
-        self.assertEqual(page.selected_pin().name, "Lookup Point 2")
+        self.assertEqual(page.selected_marker().name, "Lookup Point 2")
 
         page.search.setText("zzzz")
         self.assertFalse(popup.isVisible())
@@ -2538,6 +2569,363 @@ Additional information.
         page.search.clear()
         self.assertEqual(page.suggestions.rowCount(), 0)
         self.assertFalse(popup.isVisible())
+
+    def test_custom_marker_shapes_have_geometry(self):
+        for shape in MARKER_SHAPES:
+            path = shape_path(shape, 12)
+            bounds = path.boundingRect()
+            self.assertFalse(path.isEmpty(), shape)
+            self.assertGreater(bounds.width(), 8, shape)
+            self.assertGreater(bounds.height(), 8, shape)
+            self.assertLessEqual(bounds.width(), 12.01, shape)
+            self.assertLessEqual(bounds.height(), 12.01, shape)
+
+    def test_category_dialog_values_and_preview(self):
+        dialog = CategoryDialog(None, "新建图注", suggested_name="个人标记1")
+        self.addCleanup(dialog.deleteLater)
+        self.assertEqual(dialog.values(), ("", "diamond", DEFAULT_MARKER_COLOR, 1.0))
+        self.assertEqual(dialog.name.placeholderText(), "留空则为「个人标记1」")
+        self.assertFalse(dialog.preview.pixmap().isNull())
+        dialog.name.setText("  观察  ")
+        dialog.set_shape("pentagon")
+        dialog.set_color(MARKER_COLORS[7])
+        dialog.set_scale(180)
+        self.assertEqual(dialog.values(), ("观察", "pentagon", MARKER_COLORS[7], 1.8))
+        self.assertEqual(dialog.scale_label.text(), "1.8×")
+        dialog.set_scale(999)
+        self.assertEqual(dialog.values()[3], 2.0)
+        dialog.set_scale(0)
+        self.assertEqual(dialog.values()[3], 0.5)
+        existing = MarkerCategory("cat", "旧图注", "star", MARKER_COLORS[2], 1.4)
+        edit = CategoryDialog(None, "编辑图注", category=existing)
+        self.addCleanup(edit.deleteLater)
+        self.assertEqual(edit.values(), ("旧图注", "star", MARKER_COLORS[2], 1.4))
+        self.assertEqual(edit.size_slider.value(), 140)
+        self.assertEqual(edit.name.placeholderText(), "图注名称")
+
+    def test_custom_marker_categories_crud_naming_and_persistence(self):
+        path = self.folder / "marker-preferences.json"
+        prefs = Preferences(path)
+        first = prefs.add_category("")
+        self.assertIsNotNone(first)
+        self.assertEqual(first.name, "个人标记1")
+        self.assertEqual(first.shape, "diamond")
+        self.assertEqual(first.color, DEFAULT_MARKER_COLOR)
+        self.assertEqual(first.scale, 1.0)
+        self.assertIn(custom_layer_key(first.id), prefs.options["map_layers"])
+        second = prefs.add_category("", shape="star", color=MARKER_COLORS[3], scale=9)
+        self.assertEqual(second.name, "个人标记2")
+        self.assertEqual(second.scale, 2.0)
+        self.assertEqual(second.shape, "star")
+        self.assertEqual(second.color, MARKER_COLORS[3])
+        third = prefs.add_category("  ", shape="bogus", color="#000000", scale=0.1)
+        self.assertEqual(third.name, "个人标记3")
+        self.assertEqual(third.shape, "diamond")
+        self.assertEqual(third.color, DEFAULT_MARKER_COLOR)
+        self.assertEqual(third.scale, 0.5)
+        self.assertTrue(prefs.remove_category(first.id))
+        self.assertNotIn(custom_layer_key(first.id), prefs.options["map_layers"])
+        reused = prefs.add_category("")
+        self.assertEqual(reused.name, "个人标记1")
+        fourth = prefs.add_category("伏击点")
+        self.assertTrue(prefs.update_category(fourth.id, name="", shape="fan",
+                                              color=MARKER_COLORS[-1], scale=1.34))
+        updated = prefs.marker_categories[fourth.id]
+        self.assertEqual(updated.name, "个人标记4")
+        self.assertEqual(updated.shape, "fan")
+        self.assertEqual(updated.color, MARKER_COLORS[-1])
+        self.assertEqual(updated.scale, 1.34)
+
+        marker = prefs.add_marker(second.id, "", 100, 200, "stillwater")
+        self.assertIsNotNone(marker)
+        self.assertEqual(marker.name, "个人标记1")
+        self.assertIsNone(prefs.add_marker("missing", "x", 0, 0))
+        self.assertIsNone(prefs.add_marker(second.id, "x", float("nan"), 0))
+        self.assertIsNone(prefs.add_marker(second.id, "x", 0, 0, ""))
+        second_marker = prefs.add_marker(second.id, "点位", 300, 400, "lawson")
+        self.assertTrue(prefs.rename_marker(second_marker.id, ""))
+        self.assertEqual(prefs.markers[second_marker.id].name, "个人标记2")
+        self.assertTrue(prefs.rename_marker(marker.id, "观察"))
+        self.assertEqual(prefs.markers[marker.id].name, "观察")
+        self.assertFalse(prefs.rename_marker("missing", "x"))
+        third_marker = prefs.add_marker(third.id, "T", 10, 10, "stillwater")
+        self.assertEqual(prefs.category_marker_count(second.id), 2)
+        self.assertTrue(prefs.remove_category(second.id))
+        self.assertNotIn(marker.id, prefs.markers)
+        self.assertNotIn(second_marker.id, prefs.markers)
+        self.assertNotIn(custom_layer_key(second.id), prefs.options["map_layers"])
+        self.assertEqual(prefs.category_marker_count(third.id), 1)
+        self.assertTrue(prefs.remove_markers([third_marker.id]))
+        self.assertEqual(len(prefs.markers), 0)
+        self.assertTrue(prefs.remove_markers(["missing"]))
+        layers_before = list(prefs.options["map_layers"])
+        with patch.object(prefs, "save", return_value=False):
+            self.assertIsNone(prefs.add_category("失败"))
+        self.assertNotIn("失败", [category.name for category in prefs.marker_categories.values()])
+        self.assertEqual(prefs.options["map_layers"], layers_before)
+        self.assertTrue(prefs.set_option("marker_opacity", 0.45))
+        reopened = Preferences(path)
+        self.assertEqual(reopened.marker_categories, prefs.marker_categories)
+        self.assertEqual(reopened.markers, prefs.markers)
+        self.assertEqual(reopened.options["marker_opacity"], 0.45)
+        self.assertEqual(len(reopened.marker_categories), 3)
+
+        clamped = self.folder / "opacity-clamp.json"
+        clamped.write_text(json.dumps({"options": {"marker_opacity": 5.0}}), encoding="utf-8")
+        self.assertEqual(Preferences(clamped).options["marker_opacity"], 1.0)
+        clamped.write_text(json.dumps({"options": {"marker_opacity": 0.01}}), encoding="utf-8")
+        self.assertEqual(Preferences(clamped).options["marker_opacity"], 0.1)
+
+    def test_custom_marker_validation_and_legacy_migration(self):
+        path = self.folder / "legacy-pins.json"
+        path.write_text(json.dumps({
+            "options": {"map_layers": ["Compounds", "personal"]},
+            "pins": [
+                {"id": "keep", "name": "老标记", "x": 10, "y": 20, "map_id": "lawson"},
+                {"id": "legacy-map", "name": "旧图", "x": 1, "y": 2},
+                {"id": "bad", "name": "", "x": 1, "y": 2},
+            ],
+        }), encoding="utf-8")
+        prefs = Preferences(path)
+        self.assertEqual(len(prefs.marker_categories), 1)
+        category = next(iter(prefs.marker_categories.values()))
+        self.assertEqual(category.name, "个人标记")
+        self.assertEqual(set(prefs.markers), {"keep", "legacy-map"})
+        self.assertEqual(prefs.markers["keep"].category_id, category.id)
+        self.assertEqual(prefs.markers["keep"].x, 10)
+        self.assertEqual(prefs.markers["keep"].map_id, "lawson")
+        self.assertEqual(prefs.markers["legacy-map"].map_id, "ashwater")
+        self.assertIn(custom_layer_key(category.id), prefs.options["map_layers"])
+        self.assertNotIn("personal", prefs.options["map_layers"])
+        self.assertTrue(prefs.save())
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        self.assertNotIn("pins", saved)
+        self.assertIn("marker_categories", saved)
+        self.assertIn("markers", saved)
+
+        bad = self.folder / "invalid-markers.json"
+        bad.write_text(json.dumps({
+            "marker_categories": [
+                {"id": "c1", "name": "", "shape": "star", "color": MARKER_COLORS[2], "scale": 0.2},
+                {"id": "c2", "name": "  坏颜色  ", "shape": "hexagon", "color": "#123456", "scale": 3},
+                {"id": "c1", "name": "重复", "shape": "fan", "color": MARKER_COLORS[0], "scale": 1},
+                {"name": "缺少 id"},
+            ],
+            "markers": [
+                {"id": "m1", "category_id": "c1", "name": "", "x": 1, "y": 2, "map_id": "stillwater"},
+                {"id": "m2", "category_id": "missing", "name": "孤儿", "x": 1, "y": 2},
+                {"id": "m3", "category_id": "c1", "name": "Bad", "x": "1", "y": 2},
+                {"id": "m4", "category_id": "c2", "name": "五边形" * 20, "x": -5.5, "y": 9, "map_id": "desalle"},
+            ],
+            "options": {"map_layers": ["personal"]},
+        }), encoding="utf-8")
+        prefs = Preferences(bad)
+        self.assertEqual(set(prefs.marker_categories), {"c1", "c2"})
+        self.assertEqual(prefs.marker_categories["c1"].name, "个人标记1")
+        self.assertEqual(prefs.marker_categories["c1"].scale, 0.5)
+        self.assertEqual(prefs.marker_categories["c2"].name, "坏颜色")
+        self.assertEqual(prefs.marker_categories["c2"].color, DEFAULT_MARKER_COLOR)
+        self.assertEqual(prefs.marker_categories["c2"].scale, 2.0)
+        self.assertEqual(set(prefs.markers), {"m1", "m4"})
+        self.assertEqual(prefs.markers["m1"].name, "个人标记1")
+        self.assertEqual(prefs.markers["m4"].name, ("五边形" * 20)[:48])
+        self.assertEqual(prefs.markers["m4"].x, -5.5)
+        self.assertNotIn("personal", prefs.options["map_layers"])
+
+    def test_category_menu_button_fits_viewport_with_and_without_scrollbar(self):
+        prefs = Preferences(self.folder / "marker-focus.json")
+        page = MapPage(prefs, False, maps=WikiMapCache(self.folder))
+        self.addCleanup(page.close)
+        page.setStyleSheet(stylesheet("copper"))
+        page.resize(900, 620)
+        page.show()
+        tree = page.categories
+        for count in range(1, 6):
+            prefs.add_category(f"图注{count}")
+            if count not in (1, 5):
+                continue
+            with self.subTest(count=count):
+                self.app.processEvents()
+                button = tree.itemWidget(tree.topLevelItem(0), 2)
+                button.setFocus()
+                self.app.processEvents()
+                self.assertEqual(tree.verticalScrollBar().isVisible(), count > 4)
+                self.assertTrue(tree.viewport().rect().contains(button.geometry()))
+
+    def test_custom_marker_page_ui_selection_opacity_and_gestures(self):
+        prefs = Preferences(self.folder / "marker-ui-preferences.json")
+        category = prefs.add_category("箱子", shape="hexagon", color=MARKER_COLORS[4], scale=1.2)
+        other = prefs.add_category("伏击", shape="fan", color=MARKER_COLORS[5])
+        first = prefs.add_marker(category.id, "甲", 100, 100, "stillwater")
+        second = prefs.add_marker(category.id, "乙", 200, 200, "stillwater")
+        third = prefs.add_marker(other.id, "丙", 300, 300, "stillwater")
+        folder = self.folder / "marker-ui-cache"
+        folder.mkdir(parents=True)
+        (folder / "stillwater-map.png").write_bytes(make_png())
+        (folder / "stillwater.json").write_text(json.dumps({
+            "schema": 1, "map_id": "stillwater", "revision": 1, "markers": {},
+        }), encoding="utf-8")
+        maps = WikiMapCache(folder)
+        page = MapPage(prefs, False, maps=maps)
+        self.addCleanup(page.close)
+        page.resize(900, 620)
+        page.show()
+        self.app.processEvents()
+        self.assertTrue(page.wiki)
+        self.assertEqual(page.category_rows[category.id].text(0), "箱子")
+        self.assertEqual(page.category_rows[category.id].text(1), "2")
+        self.assertEqual(page.category_rows[other.id].text(0), "伏击")
+        self.assertEqual(page.category_rows[other.id].text(1), "1")
+        self.assertEqual(page.category_rows[category.id].checkState(0), Qt.CheckState.Checked)
+        self.assertEqual(page.active_category(), category)
+        first_key = ("marker", first.id)
+        second_key = ("marker", second.id)
+        third_key = ("marker", third.id)
+        first_item = page.markers[first_key][0]
+        self.assertEqual(first_item.shape_name, "hexagon")
+        self.assertAlmostEqual(first_item.size, 12 * 1.2)
+        self.assertEqual(first_item.opacity(), 1.0)
+        self.assertTrue(first_item.isVisible())
+
+        page.category_rows[category.id].setCheckState(0, Qt.CheckState.Unchecked)
+        self.assertFalse(first_item.isVisible())
+        self.assertTrue(page.markers[third_key][0].isVisible())
+        self.assertNotIn(custom_layer_key(category.id), prefs.options["map_layers"])
+        page.category_rows[category.id].setCheckState(0, Qt.CheckState.Checked)
+        self.assertTrue(first_item.isVisible())
+
+        self.assertEqual(page.category_count.text(), "2")
+        more = page.categories.itemWidget(page.category_rows[other.id], 2)
+        with patch.object(page.category_menu, "popup") as popup:
+            more.click()
+            popup.assert_called_once()
+        self.assertEqual(page.active_category_id, other.id)
+        with patch.object(page.category_menu, "popup") as popup:
+            page.category_context_menu(page.categories.visualItemRect(page.category_rows[category.id]).center())
+            popup.assert_called_once()
+        self.assertEqual(page.active_category_id, category.id)
+
+        page.activate_marker(first_key)
+        self.assertEqual(page.selected_keys, {first_key})
+        self.assertFalse(page.marker_actions.isHidden())
+        self.assertFalse(page.rename.isHidden())
+        self.assertTrue(page.rename.isEnabled())
+        self.assertTrue(page.remove.isEnabled())
+        page.toggle_marker(second_key)
+        self.assertEqual(page.selected_keys, {first_key, second_key})
+        self.assertEqual(page.selected_key, second_key)
+        self.assertFalse(page.rename.isEnabled())
+        self.assertTrue(page.remove.isEnabled())
+        self.assertEqual(page.place_details.text(), "已选中 2 个标记")
+        self.assertTrue(page.place_details.isHidden())
+        self.assertTrue(page.rename.isHidden())
+        self.assertEqual(page.selection_count.text(), "已选中 2 个标记")
+        page.toggle_marker(first_key)
+        self.assertEqual(page.selected_keys, {second_key})
+        self.assertTrue(page.rename.isEnabled())
+        page.select_area(QRectF(0, 0, 250, 250))
+        self.assertEqual(page.selected_keys, {first_key, second_key})
+        self.assertIsNone(page.selected_key)
+        page.select_area(QRectF(290, 290, 20, 20))
+        self.assertEqual(page.selected_keys, {third_key})
+        self.assertEqual(page.selected_key, third_key)
+        page.clear_marker_selection()
+        self.assertEqual(page.selected_keys, set())
+        self.assertFalse(page.remove.isEnabled())
+        page.action_animation.setCurrentTime(page.action_animation.duration())
+        self.assertTrue(page.marker_actions.isHidden())
+
+        page.add_marker_at(QPointF(400, 400))
+        added = [marker for marker in prefs.markers.values() if marker.name == "个人标记1"]
+        self.assertEqual(len(added), 1)
+        self.assertEqual(added[0].category_id, category.id)
+        added_key = ("marker", added[0].id)
+        self.assertIn(added_key, page.markers)
+        page.activate_marker(added_key)
+        with patch("raven.map_page.get_text", return_value=("改名", True)):
+            page.rename_marker()
+        self.assertEqual(prefs.markers[added[0].id].name, "改名")
+        page.add_marker_at(QPointF(450, 450))
+        auto_named = [marker for marker in prefs.markers.values()
+                      if marker.category_id == category.id and marker.name == "个人标记1"]
+        self.assertEqual(len(auto_named), 1)
+        self.assertNotEqual(auto_named[0].id, added[0].id)
+
+        page.select_area(QRectF(0, 0, 1000, 1000))
+        self.assertEqual(len(page.selected_keys), 5)
+        prompts = []
+        with click_message_button("删除", prompts):
+            page.remove_selected_markers()
+        self.assertIn("删除选中的 5 个标记？", prompts[0])
+        self.assertEqual(len(prefs.markers), 0)
+        self.assertEqual(page.category_rows[category.id].text(0), "箱子")
+        self.assertEqual(page.category_rows[category.id].text(1), "0")
+
+        kept = prefs.add_marker(category.id, "甲", 100, 100, "stillwater")
+        kept_item = page.markers[("marker", kept.id)][0]
+        page.opacity.setValue(50)
+        self.assertEqual(page.opacity_value.text(), "50%")
+        self.assertAlmostEqual(kept_item.opacity(), 0.5)
+        self.assertEqual(Preferences(prefs.path).options["marker_opacity"], 0.5)
+        page.opacity.setValue(100)
+        self.assertAlmostEqual(kept_item.opacity(), 1.0)
+
+        g1 = prefs.add_marker(category.id, "框一", 100, 100, "stillwater")
+        g2 = prefs.add_marker(category.id, "框二", 200, 200, "stillwater")
+        g3 = prefs.add_marker(other.id, "框三", 600, 600, "stillwater")
+        viewport = page.view.viewport()
+
+        def send(kind, pos, button, buttons):
+            event = QMouseEvent(kind, QPointF(pos), QPointF(viewport.mapToGlobal(pos)),
+                                button, buttons, Qt.KeyboardModifier.NoModifier)
+            QApplication.sendEvent(viewport, event)
+
+        page.clear_marker_selection()
+        page.view.locate(QPointF(500, 500))
+        self.app.processEvents()
+        hbar = page.view.horizontalScrollBar()
+        vbar = page.view.verticalScrollBar()
+        before = (hbar.value(), vbar.value())
+        center = viewport.rect().center()
+        send(QEvent.Type.MouseButtonPress, center, Qt.MouseButton.RightButton, Qt.MouseButton.RightButton)
+        self.assertEqual(viewport.cursor().shape(), Qt.CursorShape.ClosedHandCursor)
+        send(QEvent.Type.MouseMove, center + QPoint(30, 20),
+             Qt.MouseButton.NoButton, Qt.MouseButton.RightButton)
+        send(QEvent.Type.MouseButtonRelease, center + QPoint(30, 20),
+             Qt.MouseButton.RightButton, Qt.MouseButton.NoButton)
+        self.assertEqual((hbar.value(), vbar.value()), (before[0] - 30, before[1] - 20))
+        self.assertEqual(viewport.cursor().shape(), Qt.CursorShape.OpenHandCursor)
+
+        page.view.locate(QPointF(350, 350))
+        self.app.processEvents()
+        start = page.view.mapFromScene(QPointF(100, 100)) - QPoint(12, 12)
+        end = page.view.mapFromScene(QPointF(200, 200)) + QPoint(12, 12)
+        send(QEvent.Type.MouseButtonPress, start, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton)
+        send(QEvent.Type.MouseMove, end, Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton)
+        self.assertTrue(page.view.rubber.isVisible())
+        send(QEvent.Type.MouseButtonRelease, end, Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton)
+        self.assertFalse(page.view.rubber.isVisible())
+        self.assertEqual(page.selected_keys,
+                         {("marker", kept.id), ("marker", g1.id), ("marker", g2.id)})
+
+        page.clear_marker_selection()
+        click_pos = page.view.mapFromScene(QPointF(600, 600))
+        QTest.mouseClick(viewport, Qt.MouseButton.LeftButton, pos=click_pos)
+        self.assertEqual(page.selected_keys, {("marker", g3.id)})
+        self.assertEqual(page.selected_key, ("marker", g3.id))
+
+        page.active_category_id = category.id
+        page.rebuild_category_box()
+        prompts = []
+        with click_message_button("删除", prompts):
+            page.delete_category()
+        self.assertIn("箱子", prompts[0])
+        self.assertIn("3 个标记", prompts[0])
+        self.assertNotIn(category.id, prefs.marker_categories)
+        self.assertEqual(set(prefs.markers), {g3.id})
+        self.assertEqual(page.active_category_id, other.id)
+        self.assertNotIn(("marker", kept.id), page.markers)
+        self.assertEqual(page.selected_keys, {("marker", g3.id)})
 
     def test_tarkov_shell_navigation(self):
         prefs = Preferences(self.folder / "tarkov-navigation.json")
@@ -2807,7 +3195,9 @@ Additional information.
         self.assertEqual(window.games.button(1).text(), "逃离塔科夫")
         self.assertFalse(window.tabs.isHidden())
         self.assertTrue(shell.isHidden())
-        self.assertFalse(window.settings_button.isHidden())
+        self.assertEqual([window.header.tabs.tabText(index)
+                          for index in range(window.header.tabs.count())],
+                         ["资料库", "地图", "设置"])
         self.assertFalse(window.window_button.isHidden())
 
         shell.set_current_index(2)
@@ -2816,7 +3206,6 @@ Additional information.
         self.assertTrue(window.tabs.isHidden())
         self.assertTrue(window.header.tabs.isHidden())
         self.assertFalse(shell.isHidden())
-        self.assertTrue(window.settings_button.isHidden())
         self.assertTrue(window.window_button.isHidden())
         self.assertIsNone(window.shortcut)
         self.assertTrue(window.library_hint.isHidden())
@@ -2831,7 +3220,6 @@ Additional information.
         self.assertFalse(window.header.tabs.isHidden())
         self.assertTrue(shell.isHidden())
         self.assertFalse(window.footer_bar.isHidden())
-        self.assertFalse(window.settings_button.isHidden())
         self.assertFalse(window.window_button.isHidden())
         self.assertIsNone(window.shortcut)
         self.assertFalse(window.library_hint.isHidden())

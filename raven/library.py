@@ -131,6 +131,8 @@ def write_json(path: Path, data: dict) -> None:
 
 @dataclass(frozen=True)
 class MapPin:
+    """Legacy personal marker kept for reading old settings files."""
+
     id: str
     name: str
     x: float
@@ -152,6 +154,100 @@ class MapPin:
         if not isinstance(map_id, str) or not map_id:
             return None
         return cls(pin_id, name.strip()[:48], x, y, map_id)
+
+
+MARKER_SHAPES = ("diamond", "star", "fan", "hexagon", "pentagon")
+MARKER_COLORS = (
+    "#d64f3f", "#f28c4f", "#e8b84b", "#82b144", "#4aaa7a", "#22b0ad",
+    "#63b8e6", "#5a74e6", "#b585ef", "#e073a8", "#a86b3c", "#93a5b3",
+)
+DEFAULT_MARKER_SHAPE = MARKER_SHAPES[0]
+DEFAULT_MARKER_COLOR = MARKER_COLORS[0]
+MARKER_NAME_LIMIT = 48
+MARKER_SCALE_MIN = 0.5
+MARKER_SCALE_MAX = 2.0
+MARKER_OPACITY_MIN = 0.1
+MARKER_OPACITY_MAX = 1.0
+DEFAULT_CATEGORY_NAME = "个人标记"
+
+
+def custom_layer_key(category_id: str) -> str:
+    return f"custom:{category_id}"
+
+
+def default_marker_name(existing) -> str:
+    """Return the smallest unused 个人标记N name among the given names."""
+    used = set()
+    for name in existing:
+        if isinstance(name, str) and name.startswith(DEFAULT_CATEGORY_NAME):
+            suffix = name[len(DEFAULT_CATEGORY_NAME):]
+            if suffix.isascii() and suffix.isdigit():
+                used.add(int(suffix))
+    index = 1
+    while index in used:
+        index += 1
+    return f"{DEFAULT_CATEGORY_NAME}{index}"
+
+
+def clamp_marker_scale(value) -> float:
+    if type(value) not in (int, float) or not isfinite(value):
+        return 1.0
+    return min(MARKER_SCALE_MAX, max(MARKER_SCALE_MIN, round(float(value), 2)))
+
+
+@dataclass(frozen=True)
+class MarkerCategory:
+    id: str
+    name: str
+    shape: str = DEFAULT_MARKER_SHAPE
+    color: str = DEFAULT_MARKER_COLOR
+    scale: float = 1.0
+
+    @classmethod
+    def from_json(cls, value: object):
+        if not isinstance(value, dict):
+            return None
+        category_id = value.get("id")
+        if not isinstance(category_id, str) or not category_id:
+            return None
+        name = value.get("name")
+        name = name.strip()[:MARKER_NAME_LIMIT] if isinstance(name, str) else ""
+        shape = value.get("shape")
+        if shape not in MARKER_SHAPES:
+            shape = DEFAULT_MARKER_SHAPE
+        color = value.get("color")
+        if color not in MARKER_COLORS:
+            color = DEFAULT_MARKER_COLOR
+        return cls(category_id, name, shape, color, clamp_marker_scale(value.get("scale")))
+
+
+@dataclass(frozen=True)
+class MapMarker:
+    id: str
+    category_id: str
+    name: str
+    x: float
+    y: float
+    map_id: str = DEFAULT_MAP_ID
+
+    @classmethod
+    def from_json(cls, value: object):
+        if not isinstance(value, dict):
+            return None
+        marker_id, category_id = value.get("id"), value.get("category_id")
+        name = value.get("name")
+        x, y = value.get("x"), value.get("y")
+        if not isinstance(marker_id, str) or not marker_id:
+            return None
+        if not isinstance(category_id, str) or not category_id or not isinstance(name, str):
+            return None
+        if not all(type(point) in (int, float) and abs(point) <= 100_000 and isfinite(point)
+                   for point in (x, y)):
+            return None
+        map_id = value.get("map_id", LEGACY_MAP_ID)
+        if not isinstance(map_id, str) or not map_id:
+            return None
+        return cls(marker_id, category_id, name.strip()[:MARKER_NAME_LIMIT], float(x), float(y), map_id)
 
 
 TARKOV_MODULE_DEFAULTS = {
@@ -254,7 +350,7 @@ class Preferences(QObject):
     option_changed = Signal(str)
     module_option_changed = Signal(str, str)
     favorites_changed = Signal()
-    pins_changed = Signal()
+    markers_changed = Signal()
     save_failed = Signal(str)
 
     def __init__(self, path: Path):
@@ -264,13 +360,15 @@ class Preferences(QObject):
                             auto_cache=True, map_id=DEFAULT_MAP_ID,
                             overlay_auto_map=True, overlay_key_mode="toggle",
                             cache_dir="", map_layers=["Compounds"], map_label_language="zh",
+                            marker_opacity=1.0,
                             update_last_check_at=0.0, update_etag="", update_manifest_cache="",
                             update_skipped_version="",
                             **HUNT_SHORTCUTS)
         self.modules = default_modules()
         self.favorites: set[str] = set()
         self.windows: dict[str, str] = {}
-        self.pins: dict[str, MapPin] = {}
+        self.marker_categories: dict[str, MarkerCategory] = {}
+        self.markers: dict[str, MapMarker] = {}
         self.translations: dict[str, dict] = {}
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
@@ -301,6 +399,8 @@ class Preferences(QObject):
                     if key == "map_layers":
                         value = list(dict.fromkeys(group for group in value
                                                    if isinstance(group, str) and 0 < len(group) <= 80))
+                    if key == "marker_opacity":
+                        value = min(MARKER_OPACITY_MAX, max(MARKER_OPACITY_MIN, round(value, 2)))
                     if key == "map_id" and value == LEGACY_MAP_ID:
                         value = DEFAULT_MAP_ID
                     self.options[key] = value
@@ -320,12 +420,21 @@ class Preferences(QObject):
             self.windows.update(
                 (name, value) for name, value in windows.items() if isinstance(value, str)
             )
-        pins = data.get("pins")
-        if isinstance(pins, list):
-            for entry in pins:
-                pin = MapPin.from_json(entry)
-                if pin is not None:
-                    self.pins[pin.id] = pin
+        categories = data.get("marker_categories")
+        if isinstance(categories, list):
+            for entry in categories:
+                category = MarkerCategory.from_json(entry)
+                if category is not None and category.id not in self.marker_categories:
+                    self.marker_categories[category.id] = category
+        markers = data.get("markers")
+        if isinstance(markers, list):
+            for entry in markers:
+                marker = MapMarker.from_json(entry)
+                if (marker is not None and marker.category_id in self.marker_categories
+                        and marker.id not in self.markers):
+                    self.markers[marker.id] = marker
+        self.migrate_legacy_pins(data.get("pins"))
+        self.fill_default_marker_names()
         translations = data.get("translations")
         if isinstance(translations, dict):
             for card_id, entry in translations.items():
@@ -413,32 +522,152 @@ class Preferences(QObject):
             self.module_option_changed.emit("tarkov", f"overlay.{key}")
         return True
 
-    def add_pin(self, name: str, x: float, y: float, map_id: str = DEFAULT_MAP_ID, *, reveal: bool = False) -> None:
-        pin = MapPin(uuid4().hex, name, x, y, map_id)
-        previous = self.options["map_layers"]
-        if reveal and "personal" not in previous:
-            self.options["map_layers"] = [*previous, "personal"]
-        if not self.replace_pins({**self.pins, pin.id: pin}):
-            self.options["map_layers"] = previous
-        elif self.options["map_layers"] != previous:
+    def migrate_legacy_pins(self, pins: object) -> None:
+        legacy = []
+        if isinstance(pins, list):
+            legacy = [pin for pin in (MapPin.from_json(entry) for entry in pins) if pin is not None]
+        layers = self.options["map_layers"]
+        if legacy and not self.marker_categories and not self.markers:
+            category = MarkerCategory(uuid4().hex, DEFAULT_CATEGORY_NAME)
+            self.marker_categories[category.id] = category
+            for pin in legacy:
+                if pin.id not in self.markers:
+                    self.markers[pin.id] = MapMarker(
+                        pin.id, category.id, pin.name, pin.x, pin.y, pin.map_id
+                    )
+            key = custom_layer_key(category.id)
+            if "personal" in layers:
+                self.options["map_layers"] = list(dict.fromkeys(
+                    key if group == "personal" else group for group in layers
+                ))
+        if "personal" in self.options["map_layers"]:
+            self.options["map_layers"] = [
+                group for group in self.options["map_layers"] if group != "personal"
+            ]
+
+    def fill_default_marker_names(self) -> None:
+        category_names = {category.name for category in self.marker_categories.values() if category.name}
+        for category_id, category in list(self.marker_categories.items()):
+            if not category.name:
+                name = default_marker_name(category_names)
+                category_names.add(name)
+                self.marker_categories[category_id] = replace(category, name=name)
+        marker_names = {marker.name for marker in self.markers.values() if marker.name}
+        for marker_id, marker in list(self.markers.items()):
+            if not marker.name:
+                name = default_marker_name(marker_names)
+                marker_names.add(name)
+                self.markers[marker_id] = replace(marker, name=name)
+
+    def next_category_name(self) -> str:
+        return default_marker_name(category.name for category in self.marker_categories.values())
+
+    def next_marker_name(self) -> str:
+        return default_marker_name(marker.name for marker in self.markers.values())
+
+    def category_marker_count(self, category_id: str) -> int:
+        return sum(1 for marker in self.markers.values() if marker.category_id == category_id)
+
+    def normalize_category(self, category_id: str, name: str, shape: str, color: str, scale: float) -> MarkerCategory:
+        clean_name = name.strip()[:MARKER_NAME_LIMIT] if isinstance(name, str) else ""
+        if not clean_name:
+            clean_name = default_marker_name(
+                category.name for cid, category in self.marker_categories.items() if cid != category_id
+            )
+        if shape not in MARKER_SHAPES:
+            shape = DEFAULT_MARKER_SHAPE
+        if color not in MARKER_COLORS:
+            color = DEFAULT_MARKER_COLOR
+        return MarkerCategory(category_id, clean_name, shape, color, clamp_marker_scale(scale))
+
+    def add_category(self, name: str = "", shape: str = DEFAULT_MARKER_SHAPE,
+                     color: str = DEFAULT_MARKER_COLOR, scale: float = 1.0) -> MarkerCategory | None:
+        category_id = uuid4().hex
+        category = self.normalize_category(category_id, name, shape, color, scale)
+        previous_layers = self.options["map_layers"]
+        layer_key = custom_layer_key(category_id)
+        if layer_key not in previous_layers:
+            self.options["map_layers"] = [*previous_layers, layer_key]
+        if not self.replace_marker_data({**self.marker_categories, category_id: category}, self.markers):
+            self.options["map_layers"] = previous_layers
+            return None
+        if self.options["map_layers"] != previous_layers:
             self.option_changed.emit("map_layers")
+        return category
 
-    def rename_pin(self, pin_id: str, name: str) -> None:
-        pin = self.pins[pin_id]
-        self.replace_pins({**self.pins, pin_id: replace(pin, name=name)})
+    def update_category(self, category_id: str, *, name: str, shape: str, color: str, scale: float) -> bool:
+        if category_id not in self.marker_categories:
+            return False
+        category = self.normalize_category(category_id, name, shape, color, scale)
+        return self.replace_marker_data({**self.marker_categories, category_id: category}, self.markers)
 
-    def remove_pin(self, pin_id: str) -> None:
-        pins = self.pins.copy()
-        del pins[pin_id]
-        self.replace_pins(pins)
+    def remove_category(self, category_id: str) -> bool:
+        if category_id not in self.marker_categories:
+            return False
+        previous_layers = self.options["map_layers"]
+        layer_key = custom_layer_key(category_id)
+        if layer_key in previous_layers:
+            self.options["map_layers"] = [group for group in previous_layers if group != layer_key]
+        categories = {cid: category for cid, category in self.marker_categories.items() if cid != category_id}
+        markers = {mid: marker for mid, marker in self.markers.items() if marker.category_id != category_id}
+        if not self.replace_marker_data(categories, markers):
+            self.options["map_layers"] = previous_layers
+            return False
+        if self.options["map_layers"] != previous_layers:
+            self.option_changed.emit("map_layers")
+        return True
 
-    def replace_pins(self, pins: dict[str, MapPin]) -> bool:
-        previous = self.pins
-        self.pins = pins
-        if self.save():
-            self.pins_changed.emit()
+    def add_marker(self, category_id: str, name: str, x: float, y: float,
+                   map_id: str = DEFAULT_MAP_ID, *, reveal: bool = False) -> MapMarker | None:
+        if category_id not in self.marker_categories:
+            return None
+        if not all(type(point) in (int, float) and abs(point) <= 100_000 and isfinite(point)
+                   for point in (x, y)):
+            return None
+        if not isinstance(map_id, str) or not map_id:
+            return None
+        clean_name = name.strip()[:MARKER_NAME_LIMIT] if isinstance(name, str) else ""
+        if not clean_name:
+            clean_name = self.next_marker_name()
+        marker = MapMarker(uuid4().hex, category_id, clean_name, float(x), float(y), map_id)
+        previous_layers = self.options["map_layers"]
+        layer_key = custom_layer_key(category_id)
+        if reveal and layer_key not in previous_layers:
+            self.options["map_layers"] = [*previous_layers, layer_key]
+        if not self.replace_marker_data(self.marker_categories, {**self.markers, marker.id: marker}):
+            self.options["map_layers"] = previous_layers
+            return None
+        if self.options["map_layers"] != previous_layers:
+            self.option_changed.emit("map_layers")
+        return marker
+
+    def rename_marker(self, marker_id: str, name: str) -> bool:
+        marker = self.markers.get(marker_id)
+        if marker is None:
+            return False
+        clean_name = name.strip()[:MARKER_NAME_LIMIT] if isinstance(name, str) else ""
+        if not clean_name:
+            clean_name = default_marker_name(
+                item.name for mid, item in self.markers.items() if mid != marker_id
+            )
+        return self.replace_marker_data(
+            self.marker_categories, {**self.markers, marker_id: replace(marker, name=clean_name)}
+        )
+
+    def remove_markers(self, marker_ids) -> bool:
+        ids = set(marker_ids)
+        markers = {mid: marker for mid, marker in self.markers.items() if mid not in ids}
+        if len(markers) == len(self.markers):
             return True
-        self.pins = previous
+        return self.replace_marker_data(self.marker_categories, markers)
+
+    def replace_marker_data(self, categories: dict[str, MarkerCategory], markers: dict[str, MapMarker]) -> bool:
+        previous_categories, previous_markers = self.marker_categories, self.markers
+        self.marker_categories, self.markers = categories, markers
+        if self.save():
+            self.markers_changed.emit()
+            return True
+        self.marker_categories, self.markers = previous_categories, previous_markers
         return False
 
     def toggle_favorite(self, card_id: str) -> None:
@@ -461,7 +690,8 @@ class Preferences(QObject):
                 "favorites": sorted(self.favorites),
                 "options": self.options,
                 "windows": self.windows,
-                "pins": [asdict(pin) for pin in self.pins.values()],
+                "marker_categories": [asdict(category) for category in self.marker_categories.values()],
+                "markers": [asdict(marker) for marker in self.markers.values()],
                 "translations": self.translations,
                 "modules": self.modules,
             })

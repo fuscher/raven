@@ -8,10 +8,11 @@ from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout,
-    QHeaderView, QLabel, QLineEdit, QListWidget, QMessageBox, QPlainTextEdit, QPushButton,
+    QHeaderView, QLabel, QLineEdit, QListWidget, QPlainTextEdit, QPushButton,
     QTableWidget, QTableWidgetItem, QTextBrowser, QVBoxLayout, QWidget,
 )
 
+from .dialogs import MessageDialog, RavenDialog
 from .library import Preferences, write_json
 
 BACKUP_FORMAT = "raven-zh-translations"
@@ -151,22 +152,22 @@ class TranslationPanel(QWidget):
             self.show_backup_message("导入失败", "无法保存，请检查用户配置目录的写入权限。")
 
     def show_backup_message(self, title, details):
-        message = QMessageBox(self)
-        message.setWindowTitle(title)
-        message.setTextFormat(Qt.TextFormat.PlainText)
-        message.setText(details)
-        message.exec()
+        dialog = MessageDialog(
+            self, title, details,
+            icon="warning" if "失败" in title else "info",
+        )
+        dialog.exec()
+        dialog.deleteLater()
 
 
-class ImportConfirmation(QDialog):
+class ImportConfirmation(RavenDialog):
     def __init__(self, added, skipped, overwrites, parent=None):
-        super().__init__(parent)
+        super().__init__(parent, "导入中文资料")
         self.added = added
         self.skipped = skipped
         self.overwrites = overwrites
-        self.setWindowTitle("导入中文资料")
         self.setMinimumWidth(500)
-        layout = QVBoxLayout(self)
+        layout = self.body
         layout.setContentsMargins(18, 16, 18, 16)
         layout.setSpacing(12)
         self.summary = QLabel()
@@ -254,15 +255,14 @@ class ImportConfirmation(QDialog):
         self.confirm.setEnabled(bool(self.added or selected))
 
 
-class TranslationDialog(QDialog):
+class TranslationDialog(RavenDialog):
     def __init__(self, card, preferences, parent=None):
-        super().__init__(parent)
+        super().__init__(parent, f"编辑中文资料 · {card.name}")
         self.card = card
         self.preferences = preferences
         current = preferences.translated_card(card)
-        self.setWindowTitle(f"编辑中文资料 · {card.name}")
-        self.resize(560, 390)
-        layout = QVBoxLayout(self)
+        self.resize(560, 420)
+        layout = self.body
         layout.setContentsMargins(18, 16, 18, 16)
         layout.setSpacing(12)
         form = QFormLayout()
@@ -310,12 +310,10 @@ class TranslationDialog(QDialog):
 
     def reject(self):
         if self.values() != self.initial:
-            discard = QMessageBox.question(
+            if not MessageDialog.confirm(
                 self, "放弃修改", "放弃这次尚未保存的修改？",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                QMessageBox.StandardButton.No,
-            )
-            if discard != QMessageBox.StandardButton.Yes:
+                accept="放弃修改", reject="继续编辑", destructive=True,
+            ):
                 return
         super().reject()
 

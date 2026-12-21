@@ -9,14 +9,16 @@ from pathlib import Path
 from PySide6.QtCore import QStandardPaths, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QDialog, QDialogButtonBox, QLabel, QMessageBox,
-    QTreeWidget, QTreeWidgetItem, QVBoxLayout,
+    QApplication, QCheckBox, QDialog, QDialogButtonBox, QLabel,
+    QTreeWidget, QTreeWidgetItem,
 )
 
 from . import ASSETS_DIR
 from .cache_files import cache_entry_exists, known_cache_files
+from .dialogs import MessageDialog, RavenDialog
 from .instance import MAIN_TITLE, SessionGuard, windows_with_title
 from .library import Preferences, load_cards
+from .theme import stylesheet
 from .wiki_map import WikiMapCache
 
 REMOVE_PROGRAM = 42  # The launcher script waits for the one-file process to exit.
@@ -76,12 +78,13 @@ def remove_files(selected):
     return removed, errors
 
 
-class CleanupDialog(QDialog):
+class CleanupDialog(RavenDialog):
     def __init__(self, config, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("卸载 RAVEN 渡鸦")
-        self.resize(610, 425)
-        layout = QVBoxLayout(self)
+        super().__init__(parent, "卸载 RAVEN 渡鸦")
+        self.resize(610, 455)
+        layout = self.body
+        layout.setContentsMargins(16, 14, 16, 16)
+        layout.setSpacing(10)
         layout.addWidget(QLabel("请选择要永久删除的内容。展开分类可逐项核对。"))
         info = QLabel("猎杀专版和双游戏版共享设置与缓存。自定义目录按文件名匹配，请确认没有同名的个人文件。"
                       "其他文件、历史自定义目录、手动导出的报告和塔科夫地图标记将保留。")
@@ -154,8 +157,8 @@ def confirm_cleanup(config, parent=None):
         if program:
             question += f"删除程序文件：\n{sys.executable}\n"
         question += "确定继续吗？"
-        if QMessageBox.question(parent, "最终确认", question, QMessageBox.Yes | QMessageBox.No,
-                                QMessageBox.No) != QMessageBox.Yes:
+        if not MessageDialog.confirm(parent, "最终确认", question, accept="确定", reject="取消",
+                                     destructive=True):
             return None
         return files, program
     finally:
@@ -208,18 +211,18 @@ def schedule_program_removal():
 def finish_cleanup(files, program, *, integrated=False):
     count, errors = remove_files(files)
     if errors:
-        QMessageBox.warning(None, "清理未完成", f"已清理 {count} 个文件，程序保留供重试。\n" +
-                            "\n".join(errors[:5]))
+        MessageDialog.warning(None, "清理未完成", f"已清理 {count} 个文件，程序保留供重试。\n" +
+                              "\n".join(errors[:5]))
         return 1
     message = f"已清理 {count} 个数据文件。"
     if program:
         message += "关闭此提示后将删除程序本体。"
-    QMessageBox.information(None, "RAVEN", message)
+    MessageDialog.information(None, "RAVEN", message)
     if program and integrated:
         try:
             schedule_program_removal()
         except OSError as error:
-            QMessageBox.warning(None, "程序未删除", f"请在退出后手动删除程序。\n{error}")
+            MessageDialog.warning(None, "程序未删除", f"请在退出后手动删除程序。\n{error}")
             return 1
         return 0
     return REMOVE_PROGRAM if program else 0
@@ -229,18 +232,21 @@ def uninstall():
     app = QApplication([sys.argv[0]])
     app.setApplicationName("RAVEN")
     app.setWindowIcon(QIcon(str(ASSETS_DIR / "raven-relief.ico")))
+    location = QStandardPaths.writableLocation(QStandardPaths.AppConfigLocation)
+    if location:
+        prefs = Preferences(Path(location) / "preferences.json")
+        app.setStyleSheet(stylesheet(prefs.options["theme"]))
     guard = SessionGuard()
     try:
         if not guard.acquire() or next(windows_with_title(MAIN_TITLE), None):
-            QMessageBox.warning(None, "RAVEN", "请先退出所有版本的渡鸦，再运行卸载脚本。")
+            MessageDialog.warning(None, "RAVEN", "请先退出所有版本的渡鸦，再运行卸载脚本。")
             return 1
-        location = QStandardPaths.writableLocation(QStandardPaths.AppConfigLocation)
         if not location:
             raise OSError("无法确定渡鸦配置目录。")
         plan = confirm_cleanup(Path(location))
         return finish_cleanup(*plan) if plan else 0
     except OSError as error:
-        QMessageBox.warning(None, "无法清理", str(error))
+        MessageDialog.warning(None, "无法清理", str(error))
         return 1
     finally:
         guard.close()

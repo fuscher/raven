@@ -1,12 +1,12 @@
 """Reveal the live main window after the raven feathers settle."""
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QVariantAnimation
-from PySide6.QtGui import QColor, QPainter, QPixmap, QRadialGradient
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPixmap, QRadialGradient
 from PySide6.QtWidgets import QWidget
 from shiboken6 import isValid
 
 from . import ASSETS_DIR
-from .theme import PALETTES, Palette, wordmark
+from .theme import PALETTES, Palette, window_radius, wordmark
 
 
 def _phase(time: float, start: float, end: float) -> float:
@@ -21,6 +21,7 @@ class StartupIntro(QWidget):
         self.setStyleSheet("background: transparent;")
         self._ms = 0.0
         theme = next(key for key, value in PALETTES.items() if value == palette)
+        self._palette = palette
         self._sheet = QPixmap(str(ASSETS_DIR / f"intro-{theme}.png"))
         self._wordmark = wordmark("#f3e6d3" if theme == "copper" else palette.text, 24)
         self._colors = {
@@ -96,6 +97,14 @@ class StartupIntro(QWidget):
         veil = 1 - _phase(t, 836, 1050)
         opacity = veil * _phase(t, 0, 160) * (1 - _phase(t, 718, 882))
         with QPainter(self) as painter:
+            parent = self.parentWidget()
+            radius = window_radius(self._palette)
+            if parent is not None and (parent.isMaximized() or parent.isFullScreen()):
+                radius = 0
+            if radius:
+                clip = QPainterPath()
+                clip.addRoundedRect(QRectF(self.rect()), radius, radius)
+                painter.setClipPath(clip)
             painter.setOpacity(veil)
             painter.drawPixmap(0, 0, self._background())
             if not opacity:

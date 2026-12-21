@@ -74,11 +74,21 @@ _QSS = Template("""
 QWidget { background: $bg; color: $text; font-family: "Microsoft YaHei UI"; font-size: 14px;
           selection-background-color: $accent; selection-color: $ink; }
 QDialog { background: $bg; }
+QDialog#ravenDialog { background: transparent; border: none; }
+QWidget#dialogHeader { background: $panel; border-bottom: 1px solid $line;
+    border-top-left-radius: ${window_radius_inner}px; border-top-right-radius: ${window_radius_inner}px; }
+QLabel#dialogTitle { font-size: 13px; font-weight: bold; }
+QLabel#dialogMessage { font-size: 14px; }
+QLabel#dialogDetail { color: $muted; font-size: 13px; }
 QLabel, QCheckBox, QRadioButton, QTabBar { background: transparent; }
 QFrame#rule { background: $line; border: none; max-height: 1px; }
 
 /* ---------- window chrome ---------- */
-QWidget#headerBar { background: $panel; border-bottom: 1px solid $line; }
+QWidget#headerBar { background: $panel; border-bottom: 1px solid $line;
+    border-top-left-radius: ${window_radius_inner}px; border-top-right-radius: ${window_radius_inner}px; }
+QWidget#headerBar[maximizedWindow="true"], QFrame#tarkovNav[maximizedWindow="true"] {
+    border-top-left-radius: 0; border-top-right-radius: 0; border-bottom-left-radius: 0; }
+QWidget#windowBody { background: transparent; }
 QWidget#headerBrand, QWidget#headerActions { background: transparent; }
 QFrame#appHeader { background: $bg; border-bottom: 1px solid $line; }
 QWidget#gameSwitch {
@@ -160,7 +170,7 @@ QPushButton#mapAction:pressed:enabled, QPushButton#mapAction:disabled { backgrou
 QPushButton#dangerButton { background: transparent; border-color: $line; color: $danger; }
 QPushButton#dangerButton:hover { border-color: $danger; background: $sunken; }
 
-QPushButton#settingsButton, QPushButton#pagerButton { padding: 0; }
+QPushButton#pagerButton { padding: 0; }
 QPushButton#pagerButton { font-size: 17px; border-color: transparent; background: transparent; }
 QPushButton#pagerButton:hover { background: $hover; border-color: $line; }
 QPushButton#themeChoice { padding: 0; background: $panel; border: 1px solid $line;
@@ -250,14 +260,38 @@ QTableWidget#translationConflicts::indicator:checked { background: $accent; bord
 
 QFrame#index, QWidget#mapTools { background: $panel; border: 1px solid $line;
     border-radius: ${radius}px; }
+QFrame#markerBox { background: $sunken; border: 1px solid $line; border-radius: ${radius}px; }
+QTreeWidget#markerCategories { background: transparent; border: none; outline: 0; font-size: 13px; }
+QTreeWidget#markerCategories::item { padding: 0; }
+QTreeWidget#markerCategories::item:hover:!selected { background: $hover; }
+QTreeWidget#markerCategories::item:selected { background: $selected; color: $accent; }
+QTreeWidget#markerCategories::item:selected:first { border-left: 2px solid $accent; }
+QLabel#markerEmpty, QLabel#markerCount { color: $muted; font-size: 12px; }
+QLabel#markerEmpty { padding: 6px 0; }
+QFrame#markerActions { border-top: 1px solid $line; }
+QFrame#markerBox QToolButton { background: transparent; border: 1px solid transparent; padding: 0; }
+QFrame#markerBox QToolButton:hover { background: $hover; }
+QFrame#markerBox QToolButton:focus { border-color: $accent; }
+QToolButton#markerDelete:hover { border-color: $danger; }
+QPushButton#markerAction { background: $accent_soft; color: $accent; padding: 0 6px; }
+QPushButton#markerAction:hover, QPushButton#markerAction:focus,
+QPushButton#markerAction:checked { border-color: $accent; }
+QSlider::groove:horizontal { height: 4px; background: $field; border: 1px solid $line;
+    border-radius: 2px; }
+QSlider::sub-page:horizontal { background: $accent; border-radius: 2px; }
+QSlider::handle:horizontal { width: 14px; height: 14px; margin: -6px 0; border-radius: 7px;
+    background: $accent; border: 1px solid $accent; }
+QSlider::handle:horizontal:hover { border-color: $text; }
 QGraphicsView#mapView { background: $sunken; border: 1px solid $line;
     border-radius: ${radius}px; }
 QFrame#card { background: transparent; border: none; }
 QFrame#panel { background: $panel; border: 1px solid $line; border-radius: ${radius}px; }
 
 /* ---------- tarkov workspace ---------- */
-QWidget#tarkovShell { background: $bg; }
-QFrame#tarkovNav { background: $panel; border: none; border-right: 1px solid $line; }
+QWidget#tarkovShell { background: transparent; }
+QWidget#tarkovContentWrap { background: transparent; }
+QFrame#tarkovNav { background: $panel; border: none; border-right: 1px solid $line;
+    border-bottom-left-radius: ${window_radius_inner}px; }
 QPushButton#tarkovNavButton { background: transparent; color: $muted;
     border: 0; border-left: 2px solid transparent; border-radius: 0; padding: 0; }
 QPushButton#tarkovNavButton:hover { background: $hover; }
@@ -266,10 +300,10 @@ QPushButton#tarkovNavButton:checked { background: $accent_soft;
 QPushButton#tarkovNavButton:checked:hover { background: $accent_soft;
     border-left-color: $accent; }
 QPushButton#tarkovNavButton:focus { border: 1px solid $accent; }
-QStackedWidget#tarkovContent { background: $bg; border: none; }
-QWidget#tarkovPage { background: $bg; }
-QStackedWidget#tarkovMapStack { background: $bg; border: none; }
-QWidget#tarkovGalleryView, QWidget#tarkovMapDetail, QWidget#tarkovMapSide { background: $bg; }
+QStackedWidget#tarkovContent { background: transparent; border: none; }
+QWidget#tarkovPage { background: transparent; }
+QStackedWidget#tarkovMapStack { background: transparent; border: none; }
+QWidget#tarkovGalleryView, QWidget#tarkovMapDetail, QWidget#tarkovMapSide { background: transparent; }
 QPushButton#tarkovBackButton, QPushButton#tarkovSideButton { background: $field; color: $text;
     border: 1px solid $line; border-radius: ${radius_sm}px; padding: 0 6px;
     font-size: 12px; }
@@ -359,8 +393,27 @@ QSizeGrip { background: transparent; }
 """)
 
 
+_ACTIVE_THEME = "copper"
+
+
+def window_radius(palette: Palette) -> int:
+    """Outer window corner radius: subtle, clamped to each theme's scale."""
+    return min(8, palette.radius_lg)
+
+
 def stylesheet(key: str) -> str:
-    return _QSS.substitute(asdict(PALETTES[key]))
+    global _ACTIVE_THEME
+    _ACTIVE_THEME = key
+    palette = PALETTES[key]
+    values = asdict(palette)
+    radius = window_radius(palette)
+    values["window_radius"] = radius
+    values["window_radius_inner"] = max(0, radius - 1)
+    return _QSS.substitute(values)
+
+
+def active_palette() -> Palette:
+    return PALETTES[_ACTIVE_THEME]
 
 
 _PATHS = {
@@ -388,9 +441,15 @@ _PATHS = {
     "check": "M5 12.5l4.5 4.5L19 7.5",
     "close": "M6 6l12 12M18 6L6 18",
     "plus": "M12 5v14M5 12h14",
+    "more": "M5 12h.7M11.65 12h.7M18.3 12h.7",
+    "edit": "M4 16L16 4l4 4L8 20H4ZM13 7l4 4",
+    "trash": "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7",
     "minus": "M5 12h14",
     "sliders": "M4 7h10M18 7h2M4 17h4M12 17h8M16 4v6M9 14v6",
     "keyboard": "M3 6h18v12H3ZM7 10h2M11 10h2M15 10h2M7 14h10",
+    "info": "M12 2a10 10 0 1 1 0 20a10 10 0 0 1 0-20M12 11V17M12 7.5V8",
+    "warning": "M12 3L22 20H2ZM12 9V14M12 17V17.2",
+    "question": "M12 2a10 10 0 1 1 0 20a10 10 0 0 1 0-20M9.5 9.2a2.6 2.6 0 1 1 4 2.2c-.9.5-1.5 1-1.5 2.1M12 16.8V17",
 }
 
 

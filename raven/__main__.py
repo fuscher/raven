@@ -5,9 +5,10 @@ from pathlib import Path
 
 from PySide6.QtCore import QStandardPaths, QTimer, Qt, QUrl
 from PySide6.QtGui import QCursor, QDesktopServices, QKeySequence, QIcon
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication
 
 from . import ASSETS_DIR, __version__
+from .dialogs import MessageDialog
 from .foreground import ForegroundGuard
 from .hotkey import HotkeyReceiver, auto_map_active
 from .images import ImageCache
@@ -93,14 +94,17 @@ def main(*, hunt_only: bool = False, update_marker: str | None = None) -> int:
         if not manual_update_check:
             return
         details = "\n".join(f"• {note}" for note in info.notes) or "有新的 RAVEN 版本可用。"
-        dialog = QMessageBox(main_window)
-        dialog.setWindowTitle("发现更新")
-        dialog.setText(f"发现 RAVEN 新版本 {info.version}。\n\n{details}")
-        update_button = dialog.addButton("立即更新", QMessageBox.ButtonRole.AcceptRole)
-        dialog.addButton("稍后提醒", QMessageBox.ButtonRole.RejectRole)
-        ignore_button = dialog.addButton("忽略此版本", QMessageBox.ButtonRole.DestructiveRole)
+        dialog = MessageDialog(
+            main_window, "发现更新",
+            f"发现 RAVEN 新版本 {info.version}。\n\n{details}",
+            icon="info",
+            buttons=(("忽略此版本", "destructive"), ("稍后提醒", "reject"), ("立即更新", "accept")),
+            default="accept",
+        )
         dialog.exec()
-        if dialog.clickedButton() is update_button:
+        choice = dialog.clicked_role
+        dialog.deleteLater()
+        if choice == "accept":
             started = bool(info.download_url and info.sha256) and launch_update(
                 url=info.download_url,
                 sha256=info.sha256,
@@ -111,7 +115,7 @@ def main(*, hunt_only: bool = False, update_marker: str | None = None) -> int:
                 QApplication.instance().quit()
             else:
                 QDesktopServices.openUrl(QUrl(info.release_page))
-        elif dialog.clickedButton() is ignore_button:
+        elif choice == "destructive":
             preferences.options["update_skipped_version"] = info.version
             preferences.save()
             main_window.settings.set_update_status(f"已忽略版本 {info.version}")
@@ -121,14 +125,14 @@ def main(*, hunt_only: bool = False, update_marker: str | None = None) -> int:
         main_window.settings.set_update_status("当前已是最新版本")
         if not manual_update_check:
             return
-        QMessageBox.information(main_window, "检查更新", f"当前已是最新版本（{version}）。")
+        MessageDialog.information(main_window, "检查更新", f"当前已是最新版本（{version}）。")
 
     def show_update_error(message: str) -> None:
         update_check_finished()
         main_window.settings.set_update_status("检查更新失败")
         if not manual_update_check:
             return
-        QMessageBox.warning(main_window, "检查更新失败", message)
+        MessageDialog.warning(main_window, "检查更新失败", message)
 
     def request_manual_update_check() -> None:
         nonlocal manual_update_check
@@ -465,15 +469,14 @@ def main(*, hunt_only: bool = False, update_marker: str | None = None) -> int:
     def request_cleanup():
         nonlocal cleanup
         from .uninstall import confirm_cleanup
-        from PySide6.QtWidgets import QMessageBox
 
         if main_window.settings.caches_busy():
-            QMessageBox.information(main_window, "卸载渡鸦", "请等待缓存任务结束后再卸载。")
+            MessageDialog.information(main_window, "卸载渡鸦", "请等待缓存任务结束后再卸载。")
             return
         try:
             cleanup = confirm_cleanup(preferences.path.parent, main_window)
         except OSError as error:
-            QMessageBox.warning(main_window, "无法读取缓存", str(error))
+            MessageDialog.warning(main_window, "无法读取缓存", str(error))
             return
         if cleanup is not None:
             app.quit()

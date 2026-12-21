@@ -7,7 +7,7 @@ from PySide6.QtCore import QEasingCurve, QEvent, QTimer, QRectF, Qt, QSize, Sign
 from PySide6.QtGui import QColor, QKeySequence, QPainter, QPen
 from PySide6.QtWidgets import (
     QButtonGroup, QSizePolicy,
-    QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QKeySequenceEdit, QLabel, QLineEdit, QListWidget, QMessageBox,
+    QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QKeySequenceEdit, QLabel, QLineEdit, QListWidget,
     QPushButton, QScrollArea, QStackedWidget, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget,
 )
 
@@ -15,6 +15,7 @@ from . import __version__
 from .cache_files import cache_entry_exists, cache_paths, copy_cache_files
 from .cache_panel import CachePanel
 from .catalog_view import EntryBanner, font
+from .dialogs import MessageDialog
 from .hotkey import HUNT_SHORTCUTS, auto_map_active, shortcut_codes, shortcut_conflicts
 from .library import MAP_LABEL_LANGUAGES, THEMES
 from .status_mark import system_animations_enabled
@@ -640,19 +641,18 @@ class SettingsPage(QWidget):
             self.apply_cache_dir(target)
             return
 
-        dialog = QMessageBox(QMessageBox.Icon.Question, "更换缓存目录", "", parent=self)
-        dialog.setTextFormat(Qt.TextFormat.PlainText)
-        dialog.setText(f"要将离线资料复制到新目录吗？\n{target}")
-        dialog.setInformativeText("迁移会保留原目录里的文件。仅切换会使用新目录中已有的缓存。")
-        migrate = dialog.addButton("迁移并切换", QMessageBox.ButtonRole.AcceptRole)
-        switch = dialog.addButton("仅切换", QMessageBox.ButtonRole.ActionRole)
-        dialog.addButton(QMessageBox.StandardButton.Cancel).setText("取消")
-        dialog.setDefaultButton(migrate)
+        dialog = MessageDialog(
+            self, "更换缓存目录", f"要将离线资料复制到新目录吗？\n{target}",
+            detail="迁移会保留原目录里的文件。仅切换会使用新目录中已有的缓存。",
+            icon="question",
+            buttons=(("取消", "reject"), ("仅切换", "action"), ("迁移并切换", "accept")),
+            default="accept",
+        )
         dialog.exec()
-        selected = dialog.clickedButton()
+        selected = dialog.clicked_role
         dialog.deleteLater()
-        if selected in (migrate, switch):
-            self.apply_cache_dir(target, migrate=selected is migrate)
+        if selected in ("accept", "action"):
+            self.apply_cache_dir(target, migrate=selected == "accept")
 
     def apply_cache_dir(self, folder: Path, *, migrate: bool = False) -> bool:
         if self.caches_busy():
@@ -699,16 +699,14 @@ class SettingsPage(QWidget):
             self.folder_feedback.setText("当前目录没有可删除的缓存。")
             return
 
-        dialog = QMessageBox(QMessageBox.Icon.Warning, "删除缓存", "", parent=self)
-        dialog.setTextFormat(Qt.TextFormat.PlainText)
-        dialog.setText(f"确定删除此目录中的 {len(files)} 个离线缓存文件吗？\n{root}")
-        dialog.setInformativeText("删除后可重新下载离线资料。")
-        delete = dialog.addButton("删除缓存", QMessageBox.ButtonRole.DestructiveRole)
-        cancel = dialog.addButton(QMessageBox.StandardButton.Cancel)
-        cancel.setText("取消")
-        dialog.setDefaultButton(cancel)
+        dialog = MessageDialog(
+            self, "删除缓存", f"确定删除此目录中的 {len(files)} 个离线缓存文件吗？\n{root}",
+            detail="删除后可重新下载离线资料。", icon="warning",
+            buttons=(("取消", "reject"), ("删除缓存", "destructive")),
+            default="reject",
+        )
         dialog.exec()
-        confirmed = dialog.clickedButton() is delete
+        confirmed = dialog.clicked_role == "destructive"
         dialog.deleteLater()
         if not confirmed:
             return

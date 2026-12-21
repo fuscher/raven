@@ -1,13 +1,11 @@
 from html import escape
-from math import cos, pi, sin
 from urllib.parse import quote
 
-from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFontMetrics, QIcon, QKeySequence, QPainter, QPen, QPolygonF, QShortcut
+from PySide6.QtCore import QEvent, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFontMetrics, QIcon, QKeySequence, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
-    QDialog,
     QListWidget,
     QMenu,
     QTextBrowser,
@@ -25,7 +23,8 @@ from PySide6.QtWidgets import (
 
 from .catalog_view import EntryBanner, EntryDelegate
 from .category_navigation import CategoryNavigation
-from .theme import PALETTES, glyph, raven_mark, stylesheet, wordmark
+from .dialogs import RavenDialog
+from .theme import PALETTES, glyph, raven_mark, stylesheet, window_radius, wordmark
 from .images import ImageCache
 from .instance import MAIN_TITLE
 from .library import CATEGORY_TREE, Card, Preferences
@@ -97,33 +96,6 @@ class WindowLayout(QVBoxLayout):
     def hasHeightForWidth(self) -> bool:
         # The window uses an explicit minimum. Tab contents wrap inside its available area.
         return False
-
-
-class SettingsButton(QPushButton):
-    def __init__(self):
-        super().__init__()
-        self.setObjectName("settingsButton")
-        self.setAccessibleName("设置")
-        self.setToolTip("设置")
-        self.setCheckable(True)
-        self.setFixedSize(34, 32)
-
-    def paintEvent(self, event):
-        super().paintEvent(event)
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.translate(self.width() / 2, self.height() / 2)
-        pen = QPen(self.palette().buttonText().color(), 1.4)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-        painter.setPen(pen)
-        points = []
-        for tooth in range(8):
-            for offset, radius in ((-0.5, 6.3), (-0.24, 6.3), (-0.19, 8.1),
-                                   (0.19, 8.1), (0.24, 6.3)):
-                angle = (tooth + offset) * pi / 4
-                points.append(QPointF(radius * cos(angle), radius * sin(angle)))
-        painter.drawPolygon(QPolygonF(points))
-        painter.drawEllipse(QPointF(), 2.5, 2.5)
 
 
 class ImagePreview(QLabel):
@@ -475,6 +447,7 @@ class ReferenceWindow(QWidget):
                  cache: WikiCache | None = None, images: ImageCache | None = None,
                  maps: WikiMapCache | None = None, *, hunt_only: bool = False):
         super().__init__()
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.theme = preferences.options["theme"]
         self.cards = cards
         self.cache = cache
@@ -499,8 +472,9 @@ class ReferenceWindow(QWidget):
             self.resize(min(1120, area.width() - 40), min(740, area.height() - 40))
 
         frame = WindowLayout(self)
-        frame.setContentsMargins(0, 0, 0, 0)
+        frame.setContentsMargins(1, 1, 1, 1)
         frame.setSpacing(0)
+        self.frame_layout = frame
         self.header = HeaderBar(
             self, "关闭速查窗" if compact else "关闭", PALETTES[self.theme]
         )
@@ -511,6 +485,7 @@ class ReferenceWindow(QWidget):
             self.header.maximize.hide()
         frame.addWidget(self.header)
         content = QWidget()
+        content.setObjectName("windowBody")
         frame.addWidget(content, 1)
         layout = QVBoxLayout(content)
         self.body_layout = layout
@@ -547,7 +522,6 @@ class ReferenceWindow(QWidget):
             action_row.setSpacing(6)
             self.window_button.setFixedHeight(30)
             self.window_button.setToolTip("在桌面打开可置顶的速查窗")
-            self.settings_button = SettingsButton()
             if not hunt_only:
                 game_switch = QWidget()
                 game_switch.setObjectName("gameSwitch")
@@ -568,7 +542,6 @@ class ReferenceWindow(QWidget):
                 self.games.idClicked.connect(self.select_game)
                 action_row.addWidget(game_switch)
             action_row.addWidget(self.window_button)
-            action_row.addWidget(self.settings_button)
             self.header.set_actions(actions)
             if cache:
                 cache.changed.connect(self.update_cache)
@@ -616,6 +589,7 @@ class ReferenceWindow(QWidget):
             layout.addWidget(self.tarkov_shell, 1)
             self.tarkov_shell.hide()
             self.header.maximized_changed.connect(self.tarkov_shell.grip.setHidden)
+        self.header.maximized_changed.connect(self.apply_window_state)
         library = QWidget()
         library_layout = QVBoxLayout(library)
         library_layout.setContentsMargins(0, 8 if compact else 12, 0, 0)
@@ -812,15 +786,8 @@ class ReferenceWindow(QWidget):
             self.tabs.addTab(self.map_page, "地图")
             self.header.tabs.addTab("地图")
             self.settings = SettingsPage(preferences, cache, cards, images=images, maps=maps, hunt_only=hunt_only)
-            settings_index = self.tabs.addTab(self.settings, "设置")
-            self.tabs.setTabVisible(settings_index, False)
+            self.tabs.addTab(self.settings, "设置")
             self.header.tabs.addTab("设置")
-            self.header.tabs.setTabVisible(settings_index, False)
-            self.previous_tab = 0
-            self.settings_button.toggled.connect(self.toggle_settings)
-            self.tabs.currentChanged.connect(
-                lambda index: self.settings_button.setChecked(index == settings_index)
-            )
         preferences.option_changed.connect(self.apply_option)
 
         self.status = StatusLine()
@@ -911,7 +878,6 @@ class ReferenceWindow(QWidget):
         else:
             self.body_layout.setContentsMargins(0, 0, 0, 0)
             self.body_layout.setSpacing(0)
-        self.settings_button.setVisible(self.hunt_selected)
         self.window_button.setVisible(self.hunt_selected)
         if self.shortcut is not None:
             self.shortcut.setVisible(self.hunt_selected and self.hotkey_available)
@@ -920,17 +886,40 @@ class ReferenceWindow(QWidget):
         self.find.setEnabled(self.hunt_selected and self.tabs.currentIndex() == 0)
         self.module_changed.emit(self.hunt_selected)
 
+    def corner_radius(self) -> int:
+        if self.isMaximized() or self.isFullScreen():
+            return 0
+        return window_radius(PALETTES[self.theme])
+
+    def apply_window_state(self, maximized: bool) -> None:
+        margin = 0 if maximized else 1
+        self.frame_layout.setContentsMargins(margin, margin, margin, margin)
+        self.header.set_maximized_state(maximized)
+        shell = self.tarkov_shell
+        if shell is not None:
+            nav = getattr(shell, "nav", None)
+            if nav is not None:
+                nav.setProperty("maximizedWindow", "true" if maximized else "false")
+                nav.style().unpolish(nav)
+                nav.style().polish(nav)
+        self.update()
+
+    def paintEvent(self, event):
+        colors = PALETTES[self.theme]
+        radius = self.corner_radius()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if not radius:
+            painter.fillRect(self.rect(), QColor(colors.bg))
+            return
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        painter.setBrush(QColor(colors.bg))
+        painter.setPen(QPen(QColor(colors.line_strong), 1))
+        painter.drawRoundedRect(rect, radius, radius)
+
     def select_tab(self, index: int) -> None:
         if index >= 0 and index != self.tabs.currentIndex():
             self.tabs.setCurrentIndex(index)
-
-    def toggle_settings(self, opened: bool) -> None:
-        if opened:
-            if self.tabs.currentWidget() is not self.settings:
-                self.previous_tab = self.tabs.currentIndex()
-                self.tabs.setCurrentWidget(self.settings)
-        elif self.tabs.currentWidget() is self.settings:
-            self.tabs.setCurrentIndex(self.previous_tab)
 
     def apply_option(self, key):
         if key == "theme":
@@ -946,6 +935,7 @@ class ReferenceWindow(QWidget):
 
     def apply_appearance(self):
         palette = PALETTES[self.theme]
+        self.update()
         self.header.tabs.set_colors(palette)
         self.header.tabs.sync_indicator()
         self.section.set_theme(palette)
@@ -1398,10 +1388,10 @@ class ReferenceWindow(QWidget):
         pixmap = self.banner.item.pixmap
         if pixmap is None:
             return
-        dialog = QDialog(self)
+        dialog = RavenDialog(self, self.active_card.name + " · 图片预览")
         dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        dialog.setWindowTitle(self.active_card.name + " · 图片预览")
-        layout = QVBoxLayout(dialog)
+        layout = dialog.body
+        layout.setContentsMargins(16, 14, 16, 16)
         view = QLabel()
         bounds = self.screen().availableGeometry().size() * .8
         limit = pixmap.size() if self.banner.item.kind == "scene" else QSize(1024, 640)
