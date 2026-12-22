@@ -23,15 +23,28 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QEvent, QObject, QTimer
 from PySide6.QtWidgets import QWidget
 from raven import __main__ as entry
 from raven.hotkey import HUNT_SHORTCUTS
+
+class StartupWindows(QObject):
+    def __init__(self, app):
+        super().__init__(app)
+        self.shown = []
+        app.installEventFilter(self)
+
+    def eventFilter(self, widget, event):
+        if event.type() == QEvent.Show and isinstance(widget, QWidget) and widget.isWindow():
+            self.shown.append(type(widget).__name__)
+        return False
+
 
 errors = []
 def check():
     try:
         windows = [w for w in app.topLevelWidgets() if isinstance(w, entry.ReferenceWindow)]
+        assert startup.shown == ["ReferenceWindow"], startup.shown
         assert len(windows) == 1
         main = windows[0]
         assert main.isVisible() and main.hunt_selected
@@ -58,6 +71,7 @@ with TemporaryDirectory() as tmp:
     prefs.modules['tarkov']['radar_enabled'] = True
     assert prefs.save()
     app = entry.QApplication([])
+    startup = StartupWindows(app)
     app.session_guard = Mock()
     with patch.object(entry, 'QApplication', return_value=app), \
          patch.object(entry, 'start_instance', return_value=True), \

@@ -44,13 +44,21 @@ class Sample:
     interface: str = "不确定"
     left: int | None = None
     bottom: int | None = None
+    prepared: float | None = None
+    center_end: float | None = None
+    offset_end: float | None = None
+
+    def deviation(self, request):
+        return ms(self.start, request.dispatch + self.slot / 1000)
 
     def row(self, request, index):
         return [request.id, index, self.slot, ms(self.start, request.dispatch),
                 self.width, self.height, ms(self.grabbed, self.start), ms(self.end, self.grabbed),
                 ms(self.end, self.start), self.path, self.candidate, self.best, self.second,
                 self.blocks, "是" if self.confirm else "否", self.result, self.reason,
-                self.interface, self.left, self.bottom]
+                self.interface, self.left, self.bottom, self.deviation(request),
+                ms(self.prepared, self.grabbed), ms(self.center_end, self.prepared),
+                ms(self.offset_end, self.center_end)]
 
 
 @dataclass(slots=True)
@@ -162,6 +170,10 @@ class DiagnosticBatch:
         samples = [s for r in self.requests for s in r.samples]
         for label, values in (
             ("按键派发", [ms(r.dispatch, r.key_down) for r in self.requests]),
+            ("采样绝对偏差", [abs(s.deviation(r)) for r in self.requests for s in r.samples if s.start is not None]),
+            ("采样预处理", [ms(s.prepared, s.grabbed) for s in samples]),
+            ("中心匹配", [ms(s.center_end, s.prepared) for s in samples]),
+            ("偏移追加匹配", [ms(s.offset_end, s.center_end) for s in samples]),
             ("局部抓屏", [ms(s.grabbed, s.start) for s in samples]),
             ("图像处理", [ms(s.end, s.grabbed) for s in samples]),
             ("中心识别合计", [ms(s.end, s.start) for s in samples if s.path == "中心"]),
@@ -207,7 +219,8 @@ class DiagnosticBatch:
                   (r.row(self.id) for r in self.requests))
             table("状态流转", ["请求ID", "序号", "相对请求毫秒", "事件", "原状态", "新状态"],
                   (row for r in self.requests for row in r.transitions))
-            table("采样", SAMPLE + ["界面判断", "左框对比度", "底框对比度"], (s.row(r, i) for r in self.requests for i, s in enumerate(r.samples, 1)))
+            table("采样", SAMPLE + ["界面判断", "左框对比度", "底框对比度", "采样偏差毫秒",
+                                "预处理毫秒", "中心匹配毫秒", "偏移追加匹配毫秒"], (s.row(r, i) for r in self.requests for i, s in enumerate(r.samples, 1)))
             table("汇总", ["阶段", "有效计时数", "P50毫秒", "P95毫秒", "P99毫秒", "最大毫秒"], self.summary())
             folder.rename(target)
         return target

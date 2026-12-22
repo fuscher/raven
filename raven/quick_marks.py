@@ -5,6 +5,11 @@ from math import isfinite
 from uuid import uuid4
 
 
+MARK_SIZE_STEP = 5
+MARK_SIZE_DEFAULT = 75
+MARK_SIZES = range(50, 151, MARK_SIZE_STEP)
+
+
 @dataclass(frozen=True, slots=True)
 class QuickMark:
     id: str

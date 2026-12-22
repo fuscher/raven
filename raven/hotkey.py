@@ -19,11 +19,11 @@ RADAR_SHORTCUTS = {
     "radar_edit_hotkey": "Ctrl+Alt+F11",
 }
 HUNT_SHORTCUTS = {
-    "overlay_hotkey": OVERLAY_HOTKEY_LABEL,
-    "overlay_edit_hotkey": "Ctrl+Alt+Shift+F10",
-    "quick_mark_hotkey": "Ctrl+Alt+F6",
-    "quick_mark_remove_hotkey": "Ctrl+Alt+F5",
-    "quick_mark_clear_hotkey": "Ctrl+Alt+F4",
+    "overlay_hotkey": "Tab",
+    "overlay_edit_hotkey": "Ctrl+Shift+F10",
+    "quick_mark_hotkey": "Mouse X2",
+    "quick_mark_remove_hotkey": "Mouse X1",
+    "quick_mark_clear_hotkey": "J",
 }
 TARKOV_SHORTCUTS = {"overlay_hotkey": OVERLAY_HOTKEY_LABEL, **RADAR_SHORTCUTS}
 

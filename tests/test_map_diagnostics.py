@@ -334,7 +334,7 @@ class DiagnosticsTests(unittest.TestCase):
         self.panel.toggle()
         self.c.clock = lambda: 0
         self.edge()
-        with patch("raven.map_recognition.perf_counter", side_effect=[10., 10.000125, 10.000875]):
+        with patch("raven.map_recognition.perf_counter", side_effect=[10., 10.000125, 10.000250, 10.000750, 10.000875]):
             self.tick()
         trace = self.c.trace
         self.assertGreaterEqual(trace.dispatch, trace.key_down)
@@ -345,6 +345,9 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertEqual(float(row["抓屏毫秒"]), .125)
         self.assertEqual(float(row["处理毫秒"]), .75)
         self.assertEqual(float(row["合计毫秒"]), .875)
+        self.assertEqual(float(row["预处理毫秒"]), .125)
+        self.assertEqual(float(row["中心匹配毫秒"]), .5)
+        self.assertEqual(row["偏移追加匹配毫秒"], "")
 
     def test_retry_errors_empty_black(self):
         self.panel.toggle()
@@ -490,5 +493,8 @@ class DiagnosticsTests(unittest.TestCase):
                              ("stillwater", True))
         self.assertEqual(sample.path, "偏移")
         self.assertTrue(sample.confirm)
+        self.assertEqual(Sample(100, start=req.dispatch + .0995).deviation(req), -.5)
+        self.assertGreaterEqual(sample.offset_end, sample.center_end)
+        self.assertGreaterEqual(sample.center_end, sample.prepared)
         req.samples = [Sample(50, start=0, grabbed=i/1000, end=i/1000) for i in range(1, 101)]
         self.assertIn(["局部抓屏", 100, 50.0, 95.0, 99.0, 100.0], list(batch.summary()))

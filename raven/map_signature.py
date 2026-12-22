@@ -1,5 +1,6 @@
 """Small, contrast-normalized signatures. No screen or file access."""
 from math import hypot
+from operator import mul
 from statistics import median
 
 from PySide6.QtCore import Qt
@@ -12,7 +13,9 @@ VERSION = 2
 def signature(image, min_std=2):
     if min(image.width(), image.height()) < 24:
         return [None] * 9
-    gray = image.convertToFormat(QImage.Format_Grayscale8).scaled(
+    if image.format() != QImage.Format_Grayscale8:
+        image = image.convertToFormat(QImage.Format_Grayscale8)
+    gray = image.scaled(
         24, 24, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
     pixels = bytes(gray.constBits())
     stride = gray.bytesPerLine()
@@ -48,7 +51,7 @@ def valid_blocks(blocks):
 
 
 def score(sample, template):
-    dots = [sum(x*y for x, y in zip(a, b)) for a, b in zip(sample, template) if a and b]
+    dots = [sum(map(mul, a, b)) for a, b in zip(sample, template) if a and b]
     return median(dots) if len(dots) >= 5 else -1.0
 
 

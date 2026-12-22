@@ -64,6 +64,7 @@ from .library import (
 )
 from .map_overlay import MapOverlay, default_overlay_geometry
 from .map_places import COMPOUND_TRANSLATIONS, STILLWATER
+from .quick_mark_ui import LIMIT, MISSING, OUTSIDE
 from .quick_marks import QuickMark, QuickMarks
 from .status_mark import system_animations_enabled
 from .theme import PALETTES, glyph
@@ -915,6 +916,7 @@ class MapPage(QWidget):
 
         self.preferences.markers_changed.connect(self.refresh_markers)
         self.preferences.option_changed.connect(self.apply_map_option)
+        self.preferences.quick_mark_size_preview.connect(self.preview_mark_size)
         self.view.marker_requested.connect(self.activate_marker)
         self.view.marker_toggled.connect(self.toggle_marker)
         self.view.area_selected.connect(self.select_area)
@@ -1047,13 +1049,16 @@ class MapPage(QWidget):
             status = "已缓存 Wiki 地图" if self.map_cached(map_id) else "未缓存 Wiki 地图"
             self.map_tabs.setTabToolTip(index, f"{MAPS[map_id][0]} · {status}")
 
+    def preview_mark_size(self, percent):
+        if self.overlay:
+            self.overlay.set_quick_mark_size(percent)
+
     def apply_map_option(self, key: str) -> None:
         if key == "theme":
             palette = PALETTES[self.preferences.options[key]]
             self.view.colors = palette
             if self.overlay:
-                self.overlay.controls.set_theme(palette)
-                self.overlay.update()
+                self.overlay.set_theme(palette)
             self.view.viewport().update()
             self.sync_controls()
             self.map_tabs.set_colors(palette)
@@ -1068,6 +1073,9 @@ class MapPage(QWidget):
             return
         if key == "map_layers":
             self.apply_layers()
+            return
+        if key == "quick_mark_size":
+            self.preview_mark_size(self.preferences.options[key])
             return
         if key == "marker_opacity":
             self.sync_opacity_slider()
@@ -1206,7 +1214,7 @@ class MapPage(QWidget):
                 name = title.replace("\n", " · ") or f"{group_name} {index + 1}"
                 label = title if group == "Compounds" else ""
                 key = ("wiki", f"{group}:{index}")
-                z = 4 if source else (3 if group == "Compounds" else 2)
+                z = 4 if group in primary else (3 if group == "Compounds" else 2)
                 item = MarkerItem(color, shape, size, label=label, z=z)
                 item.setPos(x, y)
                 item.setOpacity(self.marker_opacity())
@@ -1815,7 +1823,8 @@ class MapPage(QWidget):
     def get_overlay(self) -> MapOverlay:
         if self.overlay is None:
             self.overlay = MapOverlay.acquire(self)
-            self.overlay.controls.set_theme(self.view.colors)
+            self.overlay.set_theme(self.view.colors)
+            self.overlay.set_quick_mark_size(self.preferences.options["quick_mark_size"])
             self.overlay.set_shortcut_label(self.overlay_shortcut)
         return self.overlay
 
@@ -1830,30 +1839,30 @@ class MapPage(QWidget):
             return None
         point = overlay.scene_point_for_mark(global_pos)
         if point is None:
-            overlay.show_feedback("光标不在地图内")
+            overlay.feedback.show(OUTSIDE)
             return None
         mark = self.quick_marks.add(self.map_id, point.x(), point.y())
         if mark is None:
-            overlay.show_feedback("临时标记数量已达上限")
+            overlay.feedback.show(LIMIT)
             return None
-        self.refresh_overlay()
-        overlay.show_feedback(f"已添加标点 {mark.number}", QPointF(mark.x, mark.y))
+        overlay.set_quick_marks(self.quick_marks.marks(self.map_id), self.map_id)
+        overlay.feedback.add(mark)
         return mark
 
-    def remove_quick_mark_at_global(self, global_pos, threshold: float = 14.0) -> QuickMark | None:
+    def remove_quick_mark_at_global(self, global_pos, threshold: float | None = None) -> QuickMark | None:
         overlay = self.overlay
         if overlay is None or not overlay.isVisible() or not overlay.has_layer():
             return None
         if overlay.scene_point_for_mark(global_pos) is None:
-            overlay.show_feedback("光标不在地图内")
+            overlay.feedback.show(OUTSIDE)
             return None
         nearest = overlay.quick_mark_at(global_pos, threshold)
         if nearest is None:
-            overlay.show_feedback("光标附近没有快捷标记")
+            overlay.feedback.show(MISSING)
             return None
         removed = self.quick_marks.remove(nearest.id)
-        self.refresh_overlay()
-        overlay.show_feedback(f"已移除标点 {nearest.number}")
+        overlay.set_quick_marks(self.quick_marks.marks(self.map_id), self.map_id)
+        overlay.feedback.remove(nearest)
         return removed
 
     def clear_quick_marks(self) -> int:
@@ -1861,8 +1870,8 @@ class MapPage(QWidget):
         if overlay is None or not overlay.isVisible() or not overlay.has_layer():
             return 0
         count = self.quick_marks.clear(self.map_id)
-        self.refresh_overlay()
-        overlay.show_feedback(f"已清除 {count} 个临时标记")
+        overlay.set_quick_marks(self.quick_marks.marks(self.map_id), self.map_id)
+        overlay.feedback.cleared(count)
         return count
 
     def toggle_map_overlay(self, from_hotkey: bool = False) -> bool:
@@ -1924,7 +1933,7 @@ class MapPage(QWidget):
             f'<table width="100%" cellspacing="0" cellpadding="0"><tr><td>● {state}</td>'
             f'<td align="right"><a href="details" style="color:{accent}">来源与许可 ›</a></td></tr></table>')
         self.source_link.setText(self.wiki_map_link())
-        self.source_reference.setVisible(bool(self.maps.reference_markers))
+        self.source_reference.setVisible(bool(self.maps.primary_groups and reference_map_url(self.map_id)))
         self.source_reference.setText(
             f'<a style="color:{accent}" href="{reference_map_url(self.map_id)}">Before The Hunt ↗</a>')
         if loaded:
@@ -1935,11 +1944,11 @@ class MapPage(QWidget):
             details = [revision, "底图版权归 Crytek 所有。"]
             if self.maps.markers:
                 details.append("Wiki 点位来自 Hunt: Showdown Wiki（CC BY-SA 4.0）。")
-            if self.maps.reference_markers:
-                details.append(f"参考点位来自 Before The Hunt（数据版本 {self.maps.reference_version}）。")
-            self.cache_details.setText("\n".join(details))
         else:
-            self.cache_details.setText("底图来自 Hunt: Showdown Wiki，版权归 Crytek 所有。")
+            details = ["底图来自 Hunt: Showdown Wiki，版权归 Crytek 所有。"]
+        if self.maps.primary_groups:
+            details.append(f"点位来自 Before The Hunt（{self.maps.reference_version}）。")
+        self.cache_details.setText("\n".join(details))
 
         feedback = ""
         if pending:

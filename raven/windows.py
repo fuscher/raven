@@ -415,7 +415,7 @@ class ReferenceWindow(QWidget):
         self.artwork.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse |
                                              Qt.TextInteractionFlag.LinksAccessibleByKeyboard)
         self.artwork.setOpenExternalLinks(True)
-        self.artwork.setToolTip("在浏览器打开 Wiki 图片页及其版权说明")
+        self.artwork.setToolTip("查看 Wiki 图片来源")
         languages = QButtonGroup(self)
         chinese = QPushButton("中文")
         self.english = QPushButton("English")
@@ -1158,7 +1158,7 @@ class ReferenceWindow(QWidget):
             noun = "图像" if card.section == "弹药" else self.group_text(group)[1]
             self.artwork.setText(f'<a style="color:{colors.accent}" '
                                  f'href="https://huntshowdown.wiki.gg/wiki/{image_path}">Wiki {noun} ↗</a>')
-            self.artwork.setToolTip("在浏览器打开 Wiki 图片页及其版权说明")
+            self.artwork.setToolTip("查看 Wiki 图片来源")
         anchor = f"#{quote(card.wiki_anchor)}" if card.wiki_anchor else ""
         item = self.cache.cached_item(card) if self.cache else None
         english_url = page + anchor
@@ -1261,7 +1261,7 @@ class ReferenceWindow(QWidget):
         progress = self.batch_state.get("weapons")
         text = "缓存预览图"
         short = "全部原图"
-        tip = "缓存全部武器原图，升级旧缩略图并跳过已有原图"
+        tip = "缓存全部武器原图，跳过已有原图"
         if progress:
             done, total = progress
             short = f"{done}/{total}"
@@ -1356,7 +1356,7 @@ class ReferenceWindow(QWidget):
         if group:
             self.preview.setText(f"获取失败\n点击重试全部{label}{noun}" if error
                                  else f"点击获取全部{label}{noun}")
-            self.preview.setToolTip(error or f"从 Wiki 获取全部{label}{noun}并缓存到本地")
+            self.preview.setToolTip(error or f"从 Wiki 缓存全部{label}{noun}")
         else:
             self.preview.setText("获取失败\n点击重试" if error else "点击获取牌面")
             self.preview.setToolTip(error or "从 Wiki 获取牌面并缓存到本地")

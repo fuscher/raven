@@ -7,6 +7,7 @@ from PySide6.QtCore import QStandardPaths, QTimer, Qt, QUrl
 from PySide6.QtGui import QCursor, QDesktopServices, QIcon
 from PySide6.QtWidgets import QApplication
 
+from .wiki_requests import WikiRequests
 from . import ASSETS_DIR, __version__
 from .dialogs import MessageDialog
 from .foreground import ForegroundGuard
@@ -19,7 +20,7 @@ from .library import Preferences, load_cards
 from .startup_intro import StartupIntro
 from .theme import PALETTES, stylesheet
 from .update_checker import AUTO_CHECK_DELAY_MS, UpdateChecker, should_suppress_update
-from .updater import cleanup_helper, confirm_update, launch_update
+from .updater import confirm_update, launch_update
 from .windows import ReferenceWindow
 from .wiki import WikiCache
 from .wiki_map import WikiMapCache
@@ -42,7 +43,7 @@ def _load_radar_calibration(map_id: str):
     return calibration
 
 
-def main(*, hunt_only: bool = False, update_marker: str | None = None) -> int:
+def main(*, hunt_only: bool = True, update_marker: str | None = None) -> int:
     logging.basicConfig(level=logging.INFO)
     app = QApplication(sys.argv)
     if not start_instance(app):
@@ -55,9 +56,10 @@ def main(*, hunt_only: bool = False, update_marker: str | None = None) -> int:
     app.setStyleSheet(stylesheet(preferences.options["theme"]))
     cards = load_cards()
     cache_root = preferences.cache_root
-    cache = WikiCache(cache_root, cards)
-    images = ImageCache(cache_root / "images")
-    maps = WikiMapCache(cache_root / "maps")
+    requests = WikiRequests()
+    cache = WikiCache(cache_root, cards, requests=requests)
+    images = ImageCache(cache_root / "images", requests=requests)
+    maps = WikiMapCache(cache_root / "maps", requests=requests)
     main_window = ReferenceWindow(cards, preferences, cache=cache, images=images, maps=maps, hunt_only=hunt_only)
     shell = main_window.tarkov_shell
     update_checker = UpdateChecker(main_window)
@@ -93,18 +95,22 @@ def main(*, hunt_only: bool = False, update_marker: str | None = None) -> int:
         if not manual_update_check:
             return
         details = "\n".join(f"• {note}" for note in info.notes) or "有新的 RAVEN 版本可用。"
+        portable = (bool(info.download_url and info.sha256)
+                    and getattr(sys, "frozen", False)
+                    and Path(getattr(sys, "_MEIPASS", "")).resolve() == Path(sys.executable).resolve().parent / "_internal")
+        action = "立即更新" if portable else "前往下载"
         dialog = MessageDialog(
             main_window, "发现更新",
             f"发现 RAVEN 新版本 {info.version}。\n\n{details}",
             icon="info",
-            buttons=(("忽略此版本", "destructive"), ("稍后提醒", "reject"), ("立即更新", "accept")),
+            buttons=(("忽略此版本", "destructive"), ("稍后提醒", "reject"), (action, "accept")),
             default="accept",
         )
         dialog.exec()
         choice = dialog.clicked_role
         dialog.deleteLater()
         if choice == "accept":
-            started = bool(info.download_url and info.sha256) and launch_update(
+            started = portable and launch_update(
                 url=info.download_url,
                 sha256=info.sha256,
                 install_dir=Path(sys.executable).resolve().parent,
@@ -504,8 +510,7 @@ def main(*, hunt_only: bool = False, update_marker: str | None = None) -> int:
     intro.play()
     if update_marker:
         def confirm_started_update() -> None:
-            helper = confirm_update(Path(update_marker))
-            QTimer.singleShot(5000, lambda: cleanup_helper(helper))
+            confirm_update(Path(update_marker))
         QTimer.singleShot(1500, confirm_started_update)
     QTimer.singleShot(AUTO_CHECK_DELAY_MS, request_background_update_check)
     if preferences.options["auto_cache"]:
@@ -521,4 +526,4 @@ def main(*, hunt_only: bool = False, update_marker: str | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(hunt_only=True))

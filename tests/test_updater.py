@@ -1,14 +1,19 @@
 import hashlib
 import json
+import os
+import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from raven.updater import (UPDATE_MARKER_NAME, UpdateError, confirm_update,
-                           download_and_verify, extract_package, replace_installation,
-                           finalize_update, rollback_pending_update, run_worker, validate_executable)
+from raven.portable import make_inventory, read_inventory
+from raven.updater import (
+    UpdateError, _process_exists, confirm_update, download_and_verify, extract_package,
+    finalize_update, launch_update, recover_pending_update, replace_installation,
+    run_worker, validate_executable,
+)
 
 
 class UpdaterTests(unittest.TestCase):
@@ -52,105 +57,133 @@ class UpdaterTests(unittest.TestCase):
                 replace_installation(root / "missing", install, root / "backup")
             self.assertEqual((install / "old.txt").read_text(encoding="utf-8"), "old")
 
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.install = self.root / "RAVEN"
+        self.stage = self.root / "incoming"
+        self.backup = self.root / ".RAVEN.backup-test"
+        for folder, version in ((self.install, "old"), (self.stage, "new")):
+            internal = folder / "_internal"
+            (internal / "PySide6").mkdir(parents=True)
+            (folder / "RAVEN.exe").write_bytes(b"MZ" + version.encode())
+            (internal / "PySide6/Qt6Core.dll").write_text(version)
+            (internal / (version + ".txt")).write_text(version)
+            make_inventory(folder, version)
+        self.notes = self.install / "my-notes.txt"
+        self.notes.write_text("user")
+        self.custom = self.install / "_internal/PySide6/my-custom.bin"
+        self.custom.write_bytes(b"custom")
+
+    def assert_personal_files(self):
+        self.assertEqual(self.notes.read_text(), "user")
+        self.assertEqual(self.custom.read_bytes(), b"custom")
+
+    def run_job(self, process):
+        release = self.root / "release.zip"
+        with zipfile.ZipFile(release, "w") as archive:
+            for file in self.stage.rglob("*"):
+                if file.is_file():
+                    archive.write(file, "RAVEN/" + file.relative_to(self.stage).as_posix())
+        job = self.root / "job.json"
+        job.write_text(json.dumps({
+            "url": release.as_uri(), "sha256": hashlib.sha256(release.read_bytes()).hexdigest(),
+            "install_dir": str(self.install), "parent_pid": 0, "executable": "RAVEN.exe",
+        }), encoding="utf8")
+        with patch("raven.updater.subprocess.Popen", side_effect=process), patch("raven.updater.STARTUP_STABILITY_SECONDS", .01):
+            return run_worker(job)
+
     def test_worker_swaps_verified_package(self):
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            install = root / "RAVEN"
-            install.mkdir()
-            (install / "old.txt").write_text("old", encoding="utf-8")
-            package = self.make_zip(root, {"RAVEN/new.txt": "new", "RAVEN/RAVEN.exe": "MZstub"})
-            source = root / "release.zip"
-            package.rename(source)
-            digest = hashlib.sha256(source.read_bytes()).hexdigest()
-            job = root / "job.json"
-            helper = root / "helper"
-            helper.mkdir()
-            job.write_text(json.dumps({
-                "url": source.as_uri(),
-                "sha256": digest,
-                "install_dir": str(install),
-                "parent_pid": 0,
-                "helper_root": str(helper),
-                "executable": "RAVEN.exe",
-            }), encoding="utf-8")
-            class FakeProcess:
-                def __init__(self, args, **kwargs):
-                    confirm_update(Path(args[2]))
+        class Started:
+            def __init__(self, args, **kwargs):
+                confirm_update(Path(args[2]))
 
-                def poll(self):
-                    return None
+            def poll(self):
+                return None
 
-            with patch("raven.updater.subprocess.Popen", FakeProcess), \
-                    patch("raven.updater.STARTUP_STABILITY_SECONDS", 0):
-                self.assertEqual(run_worker(job), 0)
-            self.assertEqual((install / "new.txt").read_text(encoding="utf-8"), "new")
-            self.assertFalse((install / "old.txt").exists())
-            self.assertEqual(len(list(root.glob(".RAVEN.backup-*"))), 0)
+        self.assertEqual(self.run_job(Started), 0)
+        self.assert_personal_files()
+        self.assertEqual(read_inventory(self.install), read_inventory(self.stage))
+        self.assertFalse((self.install / "_internal/old.txt").exists())
+        self.assertFalse(list(self.root.glob(".RAVEN.backup-*")))
 
     def test_confirm_keeps_backup_until_finalize(self):
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            install = root / "RAVEN"
-            backup = root / ".RAVEN.backup-test"
-            helper = root / "helper"
-            install.mkdir()
-            backup.mkdir()
-            helper.mkdir()
-            marker = install / UPDATE_MARKER_NAME
-            marker.write_text(json.dumps({
-                "install_dir": str(install),
-                "backup_dir": str(backup),
-                "helper_root": str(helper),
-                "executable": "RAVEN.exe",
-            }), encoding="utf-8")
-            confirm_update(marker)
-            self.assertTrue(marker.exists())
-            self.assertTrue(backup.exists())
-            finalize_update(marker)
-            self.assertFalse(marker.exists())
-            self.assertFalse(backup.exists())
+        marker = replace_installation(self.stage, self.install, self.backup)
+        confirm_update(marker)
+        self.assertTrue(self.backup.exists())
+        finalize_update(marker)
+        self.assertFalse(marker.exists())
+        self.assertFalse(self.backup.exists())
+        self.assert_personal_files()
 
     def test_pending_update_rolls_back_and_removes_marker(self):
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            install = root / "RAVEN"
-            backup = root / ".RAVEN.backup-test"
-            install.mkdir()
-            backup.mkdir()
-            (install / "new.txt").write_text("new", encoding="utf-8")
-            (backup / "old.txt").write_text("old", encoding="utf-8")
-            marker = install / UPDATE_MARKER_NAME
-            marker.write_text(json.dumps({
-                "install_dir": str(install),
-                "backup_dir": str(backup),
-                "helper_root": str(root / "helper"),
-                "executable": "RAVEN.exe",
-            }), encoding="utf-8")
-            self.assertTrue(rollback_pending_update(marker))
-            self.assertEqual((install / "old.txt").read_text(encoding="utf-8"), "old")
-            self.assertFalse(marker.exists())
+        marker = replace_installation(self.stage, self.install, self.backup)
+        self.assertTrue(recover_pending_update(self.install))
+        self.assertFalse(marker.exists())
+        self.assertEqual((self.install / "RAVEN.exe").read_bytes(), b"MZold")
+        self.assertFalse((self.install / "_internal/new.txt").exists())
+        self.assert_personal_files()
 
     def test_worker_rolls_back_when_new_process_cannot_start(self):
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            install = root / "RAVEN"
-            install.mkdir()
-            (install / "old.txt").write_text("old", encoding="utf-8")
-            package = self.make_zip(root, {"RAVEN/new.txt": "new", "RAVEN/RAVEN.exe": "stub"})
-            source = root / "release.zip"
-            package.rename(source)
-            helper = root / "helper"
-            helper.mkdir()
-            job = root / "job.json"
-            job.write_text(json.dumps({
-                "url": source.as_uri(),
-                "sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-                "install_dir": str(install),
-                "parent_pid": 0,
-                "helper_root": str(helper),
-                "executable": "RAVEN.exe",
-            }), encoding="utf-8")
-            with patch("raven.updater.subprocess.Popen", side_effect=OSError("cannot start")):
-                self.assertEqual(run_worker(job), 1)
-            self.assertEqual((install / "old.txt").read_text(encoding="utf-8"), "old")
-            self.assertFalse((install / "new.txt").exists())
+        old = read_inventory(self.install)
+        self.assertEqual(self.run_job(OSError("cannot start")), 1)
+        self.assertEqual(read_inventory(self.install), old)
+        self.assert_personal_files()
+
+    def test_worker_rolls_back_on_crash_after_confirm(self):
+        class Crashed:
+            def __init__(self, args, **kwargs):
+                confirm_update(Path(args[2]))
+
+            def poll(self):
+                return 1
+
+        old = read_inventory(self.install)
+        self.assertEqual(self.run_job(Crashed), 1)
+        self.assertEqual(read_inventory(self.install), old)
+        self.assert_personal_files()
+
+    def test_new_filename_collision_refuses_update(self):
+        conflict = self.install / "_internal/new.txt"
+        conflict.write_bytes(b"mine")
+        with self.assertRaises(UpdateError):
+            replace_installation(self.stage, self.install, self.backup)
+        self.assertEqual(conflict.read_bytes(), b"mine")
+        self.assertFalse(self.backup.exists())
+        self.assert_personal_files()
+
+    def test_modified_library_is_preserved(self):
+        dll = self.install / "_internal/PySide6/Qt6Core.dll"
+        dll.write_bytes(b"my Qt")
+        with self.assertRaises(UpdateError):
+            replace_installation(self.stage, self.install, self.backup)
+        self.assertEqual(dll.read_bytes(), b"my Qt")
+
+    def test_unmanaged_and_single_file_use_manual_download(self):
+        exe = self.install / "RAVEN.exe"
+        with patch.object(sys, "frozen", True, create=True), patch.object(sys, "executable", str(exe)), \
+                patch("raven.updater.subprocess.Popen") as spawn:
+            for bundle in (self.root / "_MEI123", self.install / "_internal"):
+                with patch.object(sys, "_MEIPASS", str(bundle), create=True):
+                    self.assertFalse(launch_update(url="unused", sha256="0"*64,
+                                                   install_dir=self.install, parent_pid=0))
+                (self.install / "_internal/raven-files.json").unlink(missing_ok=True)
+            spawn.assert_not_called()
+
+    def test_interrupted_file_move_rolls_back(self):
+        real = Path.rename
+        old = read_inventory(self.install)
+
+        def fail(source, dest):
+            if source == self.stage / "RAVEN.exe":
+                raise OSError("locked")
+            return real(source, dest)
+
+        with patch.object(Path, "rename", fail), self.assertRaises(UpdateError):
+            replace_installation(self.stage, self.install, self.backup)
+        self.assertEqual(read_inventory(self.install), old)
+        self.assert_personal_files()
+
+    def test_wait_does_not_terminate_parent(self):
+        self.assertTrue(_process_exists(os.getpid()))

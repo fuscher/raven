@@ -6,4 +6,9 @@ dist/
 
 # AGENT
 .ai-memory/
-docs/
+/docs/*
+!/docs/guide.md
+!/docs/release.md
+!/docs/screenshots/
+/docs/screenshots/*
+!/docs/screenshots/*.png

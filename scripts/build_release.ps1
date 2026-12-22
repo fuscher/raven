@@ -10,13 +10,29 @@ if ($init -notmatch '__version__\s*=\s*"([^"]+)"') {
 $version = $Matches[1]
 $python = Join-Path $root ".venv/Scripts/python.exe"
 
+& $python scripts/prepare_licenses.py
+if ($LASTEXITCODE -ne 0) { throw 'License preparation failed' }
+
 & $python -m unittest discover -s tests
 if ($LASTEXITCODE -ne 0) { throw "测试失败，中止构建" }
 
-& $python -m PyInstaller --noconfirm --clean packaging/raven.spec
+& $python -m PyInstaller --noconfirm --clean --distpath dist/Hunt --workpath build/Hunt packaging/raven.spec -- --hunt-only
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller 构建失败" }
 
-$zip = "dist/RAVEN-$version-win64.zip"
-if (Test-Path $zip) { Remove-Item $zip }
-Compress-Archive -Path "dist/RAVEN" -DestinationPath $zip -CompressionLevel Optimal
-Write-Host "构建完成: $zip"
+Copy-Item -LiteralPath "packaging/启动帮助.txt" -Destination "dist/Hunt/RAVEN/"
+$unexpected = Get-ChildItem -LiteralPath "dist/Hunt/RAVEN" -File -Recurse |
+    Where-Object { $_.Extension -eq ".dll" -and $_.VersionInfo.CompanyName -like "Microsoft*" }
+if ($unexpected) { throw "发现未核对的 Microsoft DLL：$($unexpected.FullName -join ', ')" }
+
+& $python scripts/hunt_release.py --inventory dist/Hunt/RAVEN
+if ($LASTEXITCODE -ne 0) { throw "Inventory failed" }
+$zip = "dist/RAVEN-$version-win64-Hunt.zip"
+Compress-Archive -Path "dist/Hunt/RAVEN" -DestinationPath $zip -CompressionLevel Optimal -Force
+& $python scripts/prepare_licenses.py --verify $zip
+if ($LASTEXITCODE -ne 0) { throw 'Release verification failed' }
+& $python scripts/hunt_release.py --manifest $zip
+if ($LASTEXITCODE -ne 0) { throw "Release manifest failed" }
+Get-FileHash -LiteralPath $zip, "dist/RAVEN-Qt-6.12.1-sources.zip" -Algorithm SHA256 |
+    ForEach-Object { "$($_.Hash)  $(Split-Path -Leaf $_.Path)" } |
+    Set-Content -LiteralPath "dist/Hunt-SHA256SUMS.txt" -Encoding ascii
+Write-Host "构建完成: $zip + dist/RAVEN-Qt-6.12.1-sources.zip"

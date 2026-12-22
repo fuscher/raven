@@ -3,12 +3,13 @@ from uuid import uuid4
 from weakref import ref
 
 from PySide6.QtCore import QVariantAnimation, QPoint, QPointF, QRect, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import QApplication, QGraphicsScene, QWidget
 from shiboken6 import isValid
 
 from .instance import OVERLAY_TITLE
 from .overlay_editor import EditorGrip, OverlayToolbar
+from .quick_mark_ui import MarkFeedback, Notice
 from .status_mark import system_animations_enabled
 
 
@@ -125,11 +126,8 @@ class MapOverlay(QWidget):
         self.editing = True
         self.drag_offset: QPoint | None = None
         self.pan_start: QPointF | None = None
-        self.feedback_text = ""
-        self.feedback_point: QPointF | None = None
-        self.feedback_timer = QTimer(self)
-        self.feedback_timer.setSingleShot(True)
-        self.feedback_timer.timeout.connect(self.clear_feedback)
+        self.feedback = MarkFeedback(self)
+        self.feedback_timer = self.feedback.timer
         self.controls = OverlayToolbar(self)
         self.grip = EditorGrip(self)
         self.size_opacity = 0.0
@@ -156,6 +154,8 @@ class MapOverlay(QWidget):
                 or owner.overlay is not self
                 or owner.map_id != map_id):
             return False
+        if self.layer_map_id != map_id:
+            self.feedback.clear()
         old_scene = self.marker_scene
         scene.setParent(self)
         self.marker_scene = scene
@@ -180,18 +180,20 @@ class MapOverlay(QWidget):
         self.update()
         return True
 
+    @property
+    def feedback_text(self):
+        return self.feedback.notice.text if self.feedback.notice else ""
+
     def show_feedback(self, text: str, point: QPointF | None = None, duration: int = 1400) -> None:
-        self.feedback_text = str(text)
-        self.feedback_point = QPointF(point) if point is not None else None
-        self.feedback_timer.start(max(1, int(duration)))
-        self.update()
+        self.feedback.show(Notice(text, text, duration), point)
 
     def clear_feedback(self) -> None:
-        self.feedback_timer.stop()
-        if not self.feedback_text and self.feedback_point is None:
-            return
-        self.feedback_text = ""
-        self.feedback_point = None
+        self.feedback.clear()
+        self.update()
+
+    def set_theme(self, palette):
+        self.controls.set_theme(palette)
+        self.feedback.palette = palette
         self.update()
 
     def start_alignment(self, geometry: QRect) -> None:
@@ -240,12 +242,16 @@ class MapOverlay(QWidget):
         return screen_point(point, self.geometry(), self.map_bounds,
                             self.zoom_factor, self.offset)
 
-    def quick_mark_at(self, global_pos, threshold: float = 14.0):
+    def set_quick_mark_size(self, percent):
+        self.feedback.size_scale = percent / 100
+        self.update()
+
+    def quick_mark_at(self, global_pos, threshold: float | None = None):
         try:
             cursor = QPointF(global_pos)
         except (TypeError, ValueError):
             return None
-        limit = float(threshold) ** 2
+        metrics = QFontMetrics(self.feedback.font()) if threshold is None else None
         nearest = None
         nearest_key = None
         for index, mark in enumerate(self.quick_marks):
@@ -254,8 +260,11 @@ class MapOverlay(QWidget):
             screen = self.screen_point(QPointF(mark.x, mark.y))
             if screen is None:
                 continue
-            distance = (screen.x() - cursor.x()) ** 2 + (screen.y() - cursor.y()) ** 2
-            if distance <= limit:
+            dx, dy = screen.x() - cursor.x(), screen.y() - cursor.y()
+            distance = dx * dx + dy * dy
+            hit = (self.feedback.hit(metrics, str(mark.number), dx, dy)
+                   if threshold is None else distance <= float(threshold) ** 2)
+            if hit:
                 key = (distance, -index)
                 if nearest_key is None or key < nearest_key:
                     nearest, nearest_key = mark, key
@@ -391,7 +400,7 @@ class MapOverlay(QWidget):
             if self.editing:
                 self._paint_editor(painter)
 
-            self._paint_feedback(painter)
+            self.feedback.paint_notice(painter)
 
         if self.trace is not None and self.trace.painted is None and not self.editing:
             if self.marker_count:
@@ -400,54 +409,11 @@ class MapOverlay(QWidget):
                 self.trace.record_paint(self)
 
     def _paint_quick_marks(self, painter: QPainter) -> None:
-        if self.quick_mark_map_id != self.layer_map_id:
-            return
-        painter.save()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        font = QFont()
-        font.setPixelSize(11)
-        font.setBold(True)
-        painter.setFont(font)
-        for mark in self.quick_marks:
-            screen = self.screen_point(QPointF(mark.x, mark.y))
-            if screen is None:
-                continue
-            local = screen - QPointF(self.geometry().topLeft())
-            radius = 9.0
-            painter.setPen(QPen(QColor("#1c2420"), 1.5))
-            painter.setBrush(QColor("#d47b43"))
-            painter.drawEllipse(local, radius, radius)
-            painter.setPen(QColor("#fff8eb"))
-            painter.drawText(QRectF(local.x() - radius, local.y() - radius,
-                                    radius * 2, radius * 2),
-                             Qt.AlignmentFlag.AlignCenter, str(mark.number))
-        painter.restore()
-
-    def _paint_feedback(self, painter: QPainter) -> None:
-        if not self.feedback_text:
-            return
-        painter.save()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        if self.feedback_point is not None:
-            screen = self.screen_point(self.feedback_point)
-            if screen is not None:
-                local = screen - QPointF(self.geometry().topLeft())
-                painter.setPen(QPen(QColor("#f6d36b"), 2))
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.drawEllipse(local, 16, 16)
-        box = QRectF(12, 12, max(180, self.width() - 24), 28)
-        if self.editing:
-            box.setWidth(self.width() - 24)
-            if box.intersects(QRectF(self.controls.geometry())):
-                box.moveTop(self.controls.geometry().bottom() + 4)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(16, 20, 18, 220))
-        painter.drawRoundedRect(box, 5, 5)
-        painter.setPen(QColor("#f4efe3"))
-        painter.drawText(box, Qt.AlignmentFlag.AlignCenter, self.feedback_text)
-        painter.restore()
+        if self.quick_mark_map_id == self.layer_map_id:
+            self.feedback.paint_marks(painter, self.quick_marks)
 
     def hideEvent(self, event):
+        self.feedback.clear()
         self.size_timer.stop()
         self.size_fade.stop()
         self.size_opacity = 0.0

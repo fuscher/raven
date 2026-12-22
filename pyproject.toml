@@ -1,10 +1,11 @@
 [project]
 name = "raven"
-version = "0.1.0b1"
+version = "0.1.0b2"
 description = "RAVEN 渡鸦 — Hunt: Showdown 1896 非官方桌面速查助手"
 readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+license-files = ["LICENSE", "ATTRIBUTION.md", "THIRD_PARTY_NOTICES.md", "licenses/*.txt"]
 authors = [{ name = "fuscher" }]
 dependencies = [
     "PySide6-Essentials==6.12.1",
@@ -21,7 +22,7 @@ build = ["pyinstaller==6.22.3"]
 raven = "raven.__main__:main"
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
@@ -29,4 +30,4 @@ packages = ["raven"]
 include-package-data = true
 
 [tool.setuptools.package-data]
-raven = ["assets/*", "data/*"]
+raven = ["assets/*", "data/*.json"]

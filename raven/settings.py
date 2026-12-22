@@ -3,10 +3,10 @@ from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryFile
 
-from PySide6.QtCore import QEasingCurve, QEvent, QTimer, QRectF, Qt, QSize, Signal, QSignalBlocker, QVariantAnimation
+from PySide6.QtCore import QEasingCurve, QEvent, QPointF, QTimer, QRectF, Qt, QSize, Signal, QSignalBlocker, QVariantAnimation
 from PySide6.QtGui import QColor, QKeySequence, QPainter, QPen
 from PySide6.QtWidgets import (
-    QButtonGroup, QSizePolicy,
+    QButtonGroup, QGridLayout, QSizePolicy, QSlider,
     QComboBox, QFileDialog, QFrame, QHBoxLayout, QKeySequenceEdit, QLabel, QLineEdit, QListWidget,
     QPushButton, QScrollArea, QStackedWidget, QStyle, QStyleOptionFrame, QStyledItemDelegate, QVBoxLayout, QWidget,
 )
@@ -15,9 +15,11 @@ from . import __version__
 from .cache_files import cache_entry_exists, cache_paths, copy_cache_files
 from .cache_panel import CachePanel, SettingsCheckBox
 from .catalog_view import EntryBanner, font
-from .dialogs import MessageDialog
+from .dialogs import MessageDialog, RavenDialog
 from .hotkey import HUNT_SHORTCUTS, auto_map_active, shortcut_codes, shortcut_conflicts
 from .library import MAP_LABEL_LANGUAGES, THEMES
+from .quick_mark_ui import BadgeStyle
+from .quick_marks import MARK_SIZE_DEFAULT, MARK_SIZES, MARK_SIZE_STEP
 from .status_mark import system_animations_enabled
 from .theme import PALETTES, glyph, wordmark
 from .titlebar import SegmentedTabBar
@@ -222,6 +224,22 @@ class InlineNotice(QLabel):
         self.setVisible(bool(text))
 
 
+class MarkSizePreview(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.badge = BadgeStyle(self)
+        self.setFixedHeight(46)
+        self.setMinimumWidth(168)
+        self.setAccessibleName("临时标记预览，编号 1、12、128")
+
+    def paintEvent(self, event):
+        with QPainter(self) as painter:
+            painter.setRenderHint(QPainter.Antialiasing)
+            painter.setFont(self.badge.font())
+            for offset, number in zip((-54, 0, 54), ("1", "12", "128")):
+                self.badge.draw(painter, QPointF(self.width() // 2 + offset, self.height() // 2), number)
+
+
 class SettingsPage(QWidget):
     overlay_shortcut_requested = Signal(str)
     overlay_edit_shortcut_requested = Signal(str)
@@ -307,6 +325,7 @@ class SettingsPage(QWidget):
         language_row.addStretch()
         language_row.addWidget(self.map_label_language)
         general.addLayout(language_row)
+        self.build_mark_size(general)
 
         self.section(general, "关于")
         about_layout = QHBoxLayout()
@@ -324,19 +343,34 @@ class SettingsPage(QWidget):
         general.addLayout(about_layout)
         self.update_status = InlineNotice()
         general.addWidget(self.update_status)
+        footer = QHBoxLayout()
+        legal_label = QLabel("Qt / PySide6 / Shiboken6 · LGPLv3")
+        legal_label.setObjectName("fieldHint")
+        legal_label.setWordWrap(True)
+        footer.addWidget(legal_label)
+        self.licenses_button = QPushButton("开源许可")
+        self.licenses_button.setObjectName("quietButton")
+        self.licenses_button.setAccessibleName("资料署名与开源许可")
+        self.licenses_button.clicked.connect(self.show_licenses)
+        footer.addWidget(self.licenses_button)
+        footer.addStretch()
         self.uninstall_button = QPushButton("卸载渡鸦…")
         self.uninstall_button.setObjectName("quietDanger")
         self.uninstall_button.setToolTip("选择要清理的离线缓存、个人设置和程序文件，确认后退出渡鸦。")
-        general.addWidget(self.uninstall_button, 0, Qt.AlignmentFlag.AlignRight)
+        footer.addWidget(self.uninstall_button)
+        general.addLayout(footer)
         general.addStretch()
 
         keys = self.page("快捷键")
         self.shortcut_editors = {}
+        self.shortcut_notes = {}
         self.shortcut_feedback = {}
         self.reset_buttons = {}
         self.success_timers = {}
         self.section(keys, "地图悬浮层")
-        self.add_shortcut_editor(keys, "overlay_hotkey", "显示 / 隐藏")
+        self.add_shortcut_editor(keys, "overlay_hotkey", "显示 / 隐藏",
+                                 hint="显示或隐藏地图悬浮层，建议与游戏内地图快捷键一致",
+                                 note="建议与游戏内地图快捷键一致")
         self.add_shortcut_editor(keys, "overlay_edit_hotkey", "编辑悬浮层")
         self.section(keys, "临时标记")
         self.add_shortcut_editor(keys, "quick_mark_hotkey", "添加标记", "在鼠标位置添加临时标记")
@@ -344,7 +378,7 @@ class SettingsPage(QWidget):
         self.add_shortcut_editor(keys, "quick_mark_clear_hotkey", "清除当前地图标记", "清除当前地图的全部临时标记")
         self.section(keys, "地图识别")
         auto_row = QHBoxLayout()
-        self.auto_map = SettingsCheckBox("自动识别游戏地图")
+        self.auto_map = SettingsCheckBox("后台自动识别游戏地图")
         self.auto_map.setToolTip("显示快捷键需与游戏地图键相同，支持 Tab、字母或数字。")
         auto_row.addWidget(self.auto_map)
         auto_row.addWidget(self.badge("实验性"))
@@ -395,9 +429,10 @@ class SettingsPage(QWidget):
         diagnostics_row.addStretch()
         details.addLayout(diagnostics_row)
         self.diagnostic_info = InlineNotice()
-        self.diagnostic_info.setText("未记录")
         self.diagnostic_info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         details.addWidget(self.diagnostic_info)
+        # InlineNotice.setText shows the label, so it must already have a parent.
+        self.diagnostic_info.setText("未记录")
         keys.addWidget(self.diagnostic_body)
         self.diagnostic_body.hide()
         self.diagnostic_header.setToolTip("记录识别性能并导出报告，不保存游戏画面。")
@@ -491,11 +526,110 @@ class SettingsPage(QWidget):
         self.nav.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.nav.setFixedHeight(self.nav.count() * self.nav_style.ROW_HEIGHT + 2 * self.nav.frameWidth())
 
+    def build_mark_size(self, general):
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(0)
+        label = QLabel("临时标记大小")
+        label.setObjectName("groupLabel")
+        grid.addWidget(label, 0, 0)
+        self.mark_size = QSlider(Qt.Horizontal)
+        self.mark_size.setAccessibleName(label.text())
+        label.setBuddy(self.mark_size)
+        # One slider position per allowed value, including during mouse drags.
+        self.mark_size.setRange(0, len(MARK_SIZES) - 1)
+        self.mark_size.setPageStep(2)
+        grid.addWidget(self.mark_size, 0, 1)
+        grid.setColumnStretch(1, 1)
+        self.mark_percent = QLabel()
+        self.mark_percent.setMinimumWidth(42)
+        self.mark_percent.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        grid.addWidget(self.mark_percent, 0, 2)
+        self.mark_reset = QPushButton()
+        self.mark_reset.setObjectName("settingReset")
+        self.mark_reset.setAccessibleName("恢复临时标记默认大小")
+        self.mark_reset.setToolTip(f"恢复默认 · {MARK_SIZE_DEFAULT}%")
+        self.mark_reset.setFixedSize(30, 30)
+        grid.addWidget(self.mark_reset, 0, 3)
+        self.mark_preview = MarkSizePreview()
+        grid.addWidget(self.mark_preview, 1, 1)
+        general.addLayout(grid)
+        self.mark_size.valueChanged.connect(self.mark_size_changed)
+        self.mark_size.sliderReleased.connect(self.save_mark_size)
+        self.mark_reset.clicked.connect(lambda: self.mark_size.setValue(MARK_SIZES.index(MARK_SIZE_DEFAULT)))
+        self.preferences.option_changed.connect(self.sync_mark_size)
+        self.sync_mark_size("quick_mark_size")
+
+    def sync_mark_size(self, key):
+        if key == "quick_mark_size":
+            with QSignalBlocker(self.mark_size):
+                self.mark_size.setValue(MARK_SIZES.index(self.preferences.options[key]))
+            self.preview_mark_size()
+
+    def preview_mark_size(self):
+        percent = MARK_SIZES[self.mark_size.value()]
+        self.mark_percent.setText(f"{percent}%")
+        self.mark_size.setAccessibleDescription(f"{percent}% · 每档 {MARK_SIZE_STEP}%")
+        self.mark_preview.badge.size_scale = percent / 100
+        self.mark_preview.update()
+        self.mark_reset.setEnabled(percent != MARK_SIZE_DEFAULT)
+
+    def mark_size_changed(self):
+        self.preview_mark_size()
+        if self.mark_size.isSliderDown():
+            self.preferences.quick_mark_size_preview.emit(MARK_SIZES[self.mark_size.value()])
+        else:
+            self.save_mark_size()
+
+    def save_mark_size(self):
+        percent = MARK_SIZES[self.mark_size.value()]
+        key = "quick_mark_size"
+        if percent != self.preferences.options[key] and not self.preferences.set_option(key, percent):
+            self.sync_mark_size(key)
+            self.preferences.quick_mark_size_preview.emit(self.preferences.options[key])
+
     def save_map_label_language(self) -> None:
         key = "map_label_language"
         if not self.preferences.set_option(key, self.map_label_language.currentData()):
             with QSignalBlocker(self.map_label_language):
                 self.map_label_language.setCurrentIndex(self.map_label_language.findData(self.preferences.options[key]))
+
+    def show_licenses(self):
+        from PySide6.QtWidgets import QPlainTextEdit
+
+        root = Path(__file__).resolve().parent.parent
+        if not (root / "ATTRIBUTION.md").is_file():
+            # Wheel installs keep PEP 639 license documents under .dist-info.
+            from importlib.metadata import PackageNotFoundError, distribution
+            try:
+                files = distribution("raven").files or ()
+                root = next((Path(f.locate()).parent for f in files
+                             if str(f).endswith(".dist-info/licenses/ATTRIBUTION.md")), root)
+            except PackageNotFoundError:
+                pass
+        files = [root / name for name in ("ATTRIBUTION.md", "THIRD_PARTY_NOTICES.md", "LICENSE")]
+        files.extend(sorted((root / "licenses").glob("*.txt")))
+        dialog = RavenDialog(self, "版权与开源许可")
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.resize(680, 500)
+        choices = QComboBox()
+        choices.addItems(["游戏素材与资料署名", "第三方组件与源码获取", "RAVEN 源码 · Apache-2.0"])
+        choices.addItems([item.stem for item in files[3:]])
+        body = QPlainTextEdit()
+        body.setReadOnly(True)
+        body.setAccessibleName("许可正文")
+
+        def display(index):
+            try:
+                body.setPlainText(files[index].read_text(encoding="utf-8-sig"))
+            except (OSError, UnicodeError):
+                body.setPlainText(f"无法读取 {files[index].name}，请检查发行包是否完整。")
+
+        choices.currentIndexChanged.connect(display)
+        display(0)
+        dialog.body.addWidget(choices)
+        dialog.body.addWidget(body, 1)
+        dialog.open()
 
     def page(self, title, watermark=False):
         self.nav.addItem(title)
@@ -560,7 +694,7 @@ class SettingsPage(QWidget):
 
         box.toggled.connect(save)
 
-    def add_shortcut_editor(self, layout, key: str, title: str, hint="") -> None:
+    def add_shortcut_editor(self, layout, key: str, title: str, hint="", note="") -> None:
         row = QHBoxLayout()
         row.setSpacing(8)
         caption = QLabel(title)
@@ -589,6 +723,12 @@ class SettingsPage(QWidget):
         row.addWidget(reset)
         editor.shortcut_captured.connect(lambda: self.apply(key))
         layout.addLayout(row)
+        if note:
+            note_label = QLabel(note)
+            note_label.setObjectName("subtitle")
+            note_label.setWordWrap(True)
+            layout.addWidget(note_label)
+            self.shortcut_notes[key] = note_label
         feedback = InlineNotice("shortcutError")
         self.shortcut_feedback[key] = feedback
         layout.addWidget(feedback)
@@ -611,6 +751,9 @@ class SettingsPage(QWidget):
         editor.style().polish(editor)
 
     def sync_icons(self):
+        self.mark_reset.setIcon(glyph("reset", self.palette.muted))
+        self.mark_preview.badge.palette = self.palette
+        self.mark_preview.update()
         for key in self.reset_buttons:
             self.update_reset_icon(key)
         icon = "chevron-down" if self.diagnostic_header.isChecked() else "chevron"

@@ -12,6 +12,7 @@ from PySide6.QtCore import QFileDevice, QIODevice, QObject, QRectF, QSaveFile, Q
 from PySide6.QtGui import QPixmap
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
+from .wiki_requests import WikiRequests
 from . import DATA_DIR
 from .library import write_json
 from .map_signature import VERSION, REGION, build_template, valid_blocks
@@ -22,7 +23,6 @@ USER_AGENT = b"RAVEN/0.1 (+https://github.com/fuscher/raven)"
 MAP_PAGE = "Map:Stillwater_Bayou"
 MAP_FILE = "File:Map Stillwater Bayou Blank.png"
 MAP_SOURCE = "https://huntshowdown.wiki.gg/wiki/Map:Stillwater_Bayou"
-REFERENCE_MAP_URL = "https://beforethehunt.com/en/map/stillwater-bayou"
 
 
 class MapDefinition(NamedTuple):
@@ -187,9 +187,9 @@ def load_reference_points(map_id: str = CACHE_NAME) -> tuple[str, dict[str, list
     path = DATA_DIR / f"{map_id}_points.json"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        if data["map_id"] != map_id or data["source"] != reference_map_url(map_id):
+        if data["map_id"] != map_id:
             raise ValueError("Unexpected reference map")
-        version = data["source_version"]
+        version = data.get("source_version", "")
         if not isinstance(version, str):
             raise ValueError("Invalid reference version")
         _, markers = parse_markers({"query": {"revisionId": 0, "markers": data["markers"]}})
@@ -255,7 +255,7 @@ class WikiMapCache(QObject):
     failed = Signal(str)
     progress = Signal(str)
 
-    def __init__(self, folder: Path, map_id: str = CACHE_NAME):
+    def __init__(self, folder: Path, map_id: str = CACHE_NAME, *, requests=None):
         super().__init__()
         self.folder = folder
         self.map_id = map_id
@@ -264,6 +264,7 @@ class WikiMapCache(QObject):
         self.source_url = f"https://{HOST}/wiki/{self.page}"
         self.background_file = f"File:Map {definition.wiki_image} Blank.png"
         self.other_maps: dict[str, WikiMapCache] = {}
+        self.requests = requests if requests is not None else WikiRequests()
         self.network = QNetworkAccessManager(self)
         self.pending = False
         self.error = ""
@@ -282,7 +283,7 @@ class WikiMapCache(QObject):
         if map_id == self.map_id:
             return self
         if map_id not in self.other_maps:
-            child = WikiMapCache(self.folder, map_id)
+            child = WikiMapCache(self.folder, map_id, requests=self.requests)
             child.setParent(self)
             self.other_maps[map_id] = child
         return self.other_maps[map_id]
@@ -312,8 +313,7 @@ class WikiMapCache(QObject):
     def reference_markers(self) -> dict[str, list[list]]:
         if not self.loaded:
             return {}
-        # Before The Hunt is the primary source for shared gameplay layers on
-        # every map; Wiki DataMaps only fills in layers it does not provide.
+        # Prefer maintained local layers. Wiki fills only the remaining groups.
         reference = {group: entries for group, entries in load_reference_points(self.map_id)[1].items()
                      if entries}
         wiki = {group: entries for group, entries in self.markers.items()
@@ -435,9 +435,7 @@ class WikiMapCache(QObject):
         request = QNetworkRequest(QUrl(url))
         request.setRawHeader(b"User-Agent", USER_AGENT)
         request.setTransferTimeout(timeout)
-        reply = self.network.get(request)
-        generation = self.generation
-        reply.finished.connect(lambda: self._dispatch(reply, handler, generation))
+        self.requests.get(self, request, lambda reply, generation: self._dispatch(reply, handler, generation))
 
     def _dispatch(self, reply, handler, generation: int) -> None:
         if generation != self.generation:

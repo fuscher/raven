@@ -10,6 +10,7 @@ from PySide6.QtCore import QBuffer, QFileDevice, QIODevice, QObject, QSaveFile, 
 from PySide6.QtGui import QImage, QImageReader, QPixmap
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
+from .wiki_requests import WikiRequests
 from .library import Card
 
 API = "https://huntshowdown.wiki.gg/api.php"
@@ -111,7 +112,7 @@ class ImageCache(QObject):
     batch_progress = Signal(str, int, int)
     batch_finished = Signal(str, int, int)
 
-    def __init__(self, folder: Path):
+    def __init__(self, folder: Path, *, requests=None):
         super().__init__()
         self.folder = folder
         self.pending: set[str] = set()
@@ -121,6 +122,7 @@ class ImageCache(QObject):
         self.legacy_sources: dict[str, str] = {}
         self.batches: dict[str, dict] = {}
         self.generation = 0
+        self.requests = requests if requests is not None else WikiRequests()
         self.network = QNetworkAccessManager(self)
         self.changed.connect(self._batch_succeeded)
         self.failed.connect(self._batch_failed)
@@ -261,17 +263,13 @@ class ImageCache(QObject):
         request = QNetworkRequest(QUrl(image_info_url(card.wiki_image, width)))
         request.setRawHeader(b"User-Agent", USER_AGENT)
         request.setTransferTimeout(15000)
-        reply = self.network.get(request)
-        generation = self.generation
-        reply.finished.connect(lambda: self._info_finished(reply, card, generation))
+        self.requests.get(self, request, lambda reply, generation: self._info_finished(reply, card, generation))
 
     def _request_image(self, card: Card, url: str) -> None:
         request = QNetworkRequest(QUrl(url))
         request.setRawHeader(b"User-Agent", USER_AGENT)
         request.setTransferTimeout(20000)
-        reply = self.network.get(request)
-        generation = self.generation
-        reply.finished.connect(lambda: self._image_finished(reply, card, generation))
+        self.requests.get(self, request, lambda reply, generation: self._image_finished(reply, card, generation))
 
     def _stale(self, reply, generation: int | None) -> bool:
         if generation is None or generation == self.generation:

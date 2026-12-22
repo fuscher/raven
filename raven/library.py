@@ -10,6 +10,7 @@ from PySide6.QtCore import QByteArray, QFileDevice, QIODevice, QObject, QSaveFil
 
 from . import DATA_DIR
 from .hotkey import HUNT_SHORTCUTS, TARKOV_SHORTCUTS, shortcut_codes
+from .quick_marks import MARK_SIZE_DEFAULT, MARK_SIZES
 
 logger = logging.getLogger(__name__)
 DEFAULT_MAP_ID = "stillwater"
@@ -351,6 +352,7 @@ class Preferences(QObject):
     module_option_changed = Signal(str, str)
     favorites_changed = Signal()
     markers_changed = Signal()
+    quick_mark_size_preview = Signal(int)
     save_failed = Signal(str)
 
     def __init__(self, path: Path):
@@ -360,7 +362,7 @@ class Preferences(QObject):
                             auto_cache=True, map_id=DEFAULT_MAP_ID,
                             overlay_auto_map=True, overlay_key_mode="toggle",
                             cache_dir="", map_layers=["Compounds"], map_label_language="zh",
-                            marker_opacity=1.0,
+                            marker_opacity=1.0, quick_mark_size=MARK_SIZE_DEFAULT,
                             update_last_check_at=0.0, update_etag="", update_manifest_cache="",
                             update_skipped_version="",
                             **HUNT_SHORTCUTS)
@@ -399,6 +401,8 @@ class Preferences(QObject):
                     if key == "map_layers":
                         value = list(dict.fromkeys(group for group in value
                                                    if isinstance(group, str) and 0 < len(group) <= 80))
+                    if key == "quick_mark_size" and value not in MARK_SIZES:
+                        continue
                     if key == "marker_opacity":
                         value = min(MARKER_OPACITY_MAX, max(MARKER_OPACITY_MIN, round(value, 2)))
                     if key == "map_id" and value == LEGACY_MAP_ID:
@@ -488,6 +492,8 @@ class Preferences(QObject):
         return True
 
     def set_option(self, key, value) -> bool:
+        if key == "quick_mark_size" and (type(value) is not int or value not in MARK_SIZES):
+            return False
         previous = self.options[key]
         self.options[key] = value
         if not self.save():

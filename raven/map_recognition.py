@@ -36,7 +36,7 @@ def inspect_frame(image, evidence):
         return
     if image.width() != 139 or image.height() != 123:
         image = image.scaled(139, 123)
-    gray = image.convertToFormat(QImage.Format_Grayscale8)
+    gray = image if image.format() == QImage.Format_Grayscale8 else image.convertToFormat(QImage.Format_Grayscale8)
     # Collapse along the rules in Qt, avoiding a Python pixel loop over the image.
     left = gray.copy(0, 6, 42, 62).scaled(42, 1, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
     bottom = gray.copy(65, 81, 65, 42).scaled(1, 42, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
@@ -83,6 +83,10 @@ def recognize(screen, templates, retry=False, *, sample_record=None, interface=N
         if sample_record is not None:
             sample_record.reason = "空图或采样尺寸异常"
         return None, False
+    # All windows share one grayscale capture. Qt's crop still owns its pixels,
+    # including padded scanlines at fractional display scales.
+    if image.format() != QImage.Format_Grayscale8:
+        image = image.convertToFormat(QImage.Format_Grayscale8)
     origin = 0
     if interface is not None:
         inspect_frame(image, interface)
@@ -94,26 +98,31 @@ def recognize(screen, templates, retry=False, *, sample_record=None, interface=N
     dy = round(pad * h/identity_area.height())
     width, height = w-2*dx, h-2*dy
 
+    scores = {}
     counts = {} if sample_record is not None else None
 
     def evaluate(x, y):
         sample = signature(image.copy(origin+x, y, width, height))
-        values = {key: score(sample, template) for key, template in templates.items()}
-        if counts is not None:
-            for key, value in values.items():
-                if key not in counts or value > counts[key][0]:
-                    blocks = sum(a is not None and b is not None for a, b in zip(sample, templates[key]))
-                    counts[key] = value, blocks
-        return values
+        for key, template in templates.items():
+            value = score(sample, template)
+            if key not in scores or value > scores[key]:
+                scores[key] = value
+                if counts is not None:
+                    counts[key] = sum(a is not None and b is not None for a, b in zip(sample, template))
 
-    scores = evaluate(dx, dy)
+    if sample_record is not None:
+        sample_record.prepared = perf_counter()
+    evaluate(dx, dy)
+    if sample_record is not None:
+        sample_record.center_end = perf_counter()
     offset = retry and 0.4 <= max(scores.values()) < 0.6
     if offset:
         for x in (0, dx, 2*dx):
             for y in (0, dy, 2*dy):
                 if (x, y) != (dx, dy):
-                    for key, value in evaluate(x, y).items():
-                        scores[key] = max(scores[key], value)
+                    evaluate(x, y)
+        if sample_record is not None:
+            sample_record.offset_end = perf_counter()
     if interface is not None:
         interface.weak_identity = -1 < max(scores.values()) < 0.4
     key = choose_map(scores)
@@ -126,7 +135,7 @@ def recognize(screen, templates, retry=False, *, sample_record=None, interface=N
         sample_record.candidate = top
         sample_record.best = round(scores[top], 6)
         sample_record.second = round(scores[ranked[1]], 6) if len(ranked) > 1 else None
-        sample_record.blocks = counts[top][1]
+        sample_record.blocks = counts[top]
         sample_record.confirm = bool(key and confirm)
         if not key:
             if sample_record.blocks < 5:

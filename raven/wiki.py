@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 from PySide6.QtCore import QObject, QTimer, QUrl, Signal
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
+from .wiki_requests import WikiRequests
 from .library import Card, write_json
 
 API = "https://huntshowdown.wiki.gg/api.php"
@@ -94,7 +95,7 @@ def validate(data: dict, cards: list[Card]):
 class WikiCache(QObject):
     changed = Signal()
 
-    def __init__(self, folder: Path, cards: list[Card]):
+    def __init__(self, folder: Path, cards: list[Card], *, requests=None):
         super().__init__()
         self.folder = folder
         self.groups = {}
@@ -104,6 +105,7 @@ class WikiCache(QObject):
         self.failed = set()
         self.queue = []
         self.pending_items = {}
+        self.requests = requests if requests is not None else WikiRequests()
         self.network = QNetworkAccessManager(self)
         self.generation = 0
         self._load()
@@ -165,9 +167,7 @@ class WikiCache(QObject):
         request = QNetworkRequest(QUrl(f"{API}?{query}"))
         request.setRawHeader(b"User-Agent", b"RAVEN/0.1 (+https://github.com/fuscher/raven)")
         request.setTransferTimeout(15000)
-        reply = self.network.get(request)
-        generation = self.generation
-        reply.finished.connect(lambda: self._finish(reply, generation))
+        self.requests.get(self, request, self._finish)
 
     def _batch(self):
         batch = []
@@ -192,7 +192,7 @@ class WikiCache(QObject):
             validate(data, batch)
             self.pending_items.update(data["items"])
             if len(self.pending_items) < len(self.groups[section]):
-                QTimer.singleShot(600, self._next)
+                QTimer.singleShot(600, lambda: self._next() if self.queue and generation == self.generation else None)
                 return
             data["items"] = self.pending_items
             write_json(self.path(section), data)
@@ -209,4 +209,4 @@ class WikiCache(QObject):
         self.pending_items = {}
         self.changed.emit()
         if self.queue:
-            QTimer.singleShot(600, self._next)
+            QTimer.singleShot(600, lambda: self._next() if self.queue and generation == self.generation else None)

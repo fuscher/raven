@@ -710,7 +710,10 @@ class LibraryTests(unittest.TestCase):
         overlay_requested = []
         page.overlay_shortcut_requested.connect(overlay_requested.append)
         overlay_editor = page.shortcut_editors["overlay_hotkey"]
-        self.assertEqual(overlay_editor.keySequence().toString(), "Ctrl+Alt+F10")
+        self.assertEqual(overlay_editor.keySequence().toString(), "Tab")
+        hint = page.shortcut_notes["overlay_hotkey"]
+        self.assertEqual(hint.text(), "建议与游戏内地图快捷键一致")
+        self.assertEqual(hint.objectName(), "subtitle")
         overlay_editor.setKeySequence(QKeySequence(prefs.options["overlay_edit_hotkey"]))
         page.apply("overlay_hotkey")
         self.assertIn("重复", page.shortcut_feedback["overlay_hotkey"].text())
@@ -719,7 +722,7 @@ class LibraryTests(unittest.TestCase):
         page.apply("overlay_hotkey")
         self.assertEqual(overlay_requested, ["Ctrl+Shift+L"])
         page.reset("overlay_hotkey")
-        self.assertEqual(overlay_requested[-1], "Ctrl+Alt+F10")
+        self.assertEqual(overlay_requested[-1], "Tab")
         overlay_editor.setKeySequence(QKeySequence("Ctrl+Alt+F9"))
         page.apply("overlay_hotkey")
         self.assertEqual(overlay_requested[-1], "Ctrl+Alt+F9")
@@ -733,8 +736,8 @@ class LibraryTests(unittest.TestCase):
         edit_requested = []
         page.overlay_edit_shortcut_requested.connect(edit_requested.append)
         edit_editor = page.shortcut_editors["overlay_edit_hotkey"]
-        self.assertEqual(edit_editor.keySequence().toString(), "Ctrl+Alt+Shift+F10")
-        edit_editor.setKeySequence(QKeySequence(OVERLAY_HOTKEY_LABEL))
+        self.assertEqual(edit_editor.keySequence().toString(), "Ctrl+Shift+F10")
+        edit_editor.setKeySequence(QKeySequence("J"))
         page.apply("overlay_edit_hotkey")
         self.assertIn("重复", page.shortcut_feedback["overlay_edit_hotkey"].text())
         self.assertEqual(edit_requested, [])
@@ -742,15 +745,16 @@ class LibraryTests(unittest.TestCase):
         page.apply("overlay_edit_hotkey")
         self.assertEqual(edit_requested, ["Ctrl+Shift+M"])
         page.reset("overlay_edit_hotkey")
-        self.assertEqual(edit_requested[-1], "Ctrl+Alt+Shift+F10")
+        self.assertEqual(edit_requested[-1], "Ctrl+Shift+F10")
         map_requested = []
         page.map_shortcut_requested.connect(lambda key, label: map_requested.append((key, label)))
         mark_editor = page.shortcut_editors["quick_mark_hotkey"]
-        mark_editor.setKeySequence(QKeySequence(OVERLAY_HOTKEY_LABEL))
+        self.assertEqual(mark_editor.shortcut_label(), "Mouse X2")
+        mark_editor.setKeySequence(QKeySequence("J"))
         page.apply("quick_mark_hotkey")
         self.assertIn("重复", page.shortcut_feedback["quick_mark_hotkey"].text())
         self.assertEqual(map_requested, [])
-        self.assertEqual(mark_editor.shortcut_label(), "Ctrl+Alt+F6")
+        self.assertEqual(mark_editor.shortcut_label(), "Mouse X2")
         mark_editor.setKeySequence(QKeySequence("Ctrl+Shift+L"))
         page.apply("quick_mark_hotkey")
         self.assertEqual(map_requested, [("quick_mark_hotkey", "Ctrl+Shift+L")])
@@ -758,9 +762,14 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(mark_editor.shortcut_label(), "Mouse X1")
         self.assertEqual(mark_editor.findChild(QLineEdit).text(), "Mouse X1")
         page.apply("quick_mark_hotkey")
+        self.assertIn("重复", page.shortcut_feedback["quick_mark_hotkey"].text())
+        self.assertEqual(mark_editor.shortcut_label(), "Mouse X2")
+        self.assertTrue(prefs.set_option("quick_mark_remove_hotkey", "Ctrl+Shift+R"))
+        mark_editor.set_shortcut_label("Mouse X1")
+        page.apply("quick_mark_hotkey")
         self.assertEqual(map_requested[-1], ("quick_mark_hotkey", "Mouse X1"))
         page.reset("quick_mark_hotkey")
-        self.assertEqual(map_requested[-1], ("quick_mark_hotkey", "Ctrl+Alt+F6"))
+        self.assertEqual(map_requested[-1], ("quick_mark_hotkey", "Mouse X2"))
         QTest.mouseClick(mark_editor.findChild(QLineEdit), Qt.MouseButton.XButton1)
         self.assertEqual(mark_editor.shortcut_label(), "Mouse X1")
         QTest.qWait(80)
@@ -1587,6 +1596,8 @@ Additional information.
         monster = next(c for c in self.cards if c.id == "grunt")
         with patch.object(images.network, "get", return_value=Mock()) as get:
             images.request(monster)
+            if images.requests.queue:
+                images.requests._next()  # simulate the next permitted dispatch under the network mock
             self.assertIn("iiurlwidth=960", get.call_args.args[0].url().query())
         images._image_finished(reply, monster)
         self.assertEqual(images.pixmap(monster).size(), QSize(960, 540))

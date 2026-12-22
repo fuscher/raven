@@ -1,14 +1,20 @@
 # -*- mode: python ; coding: utf-8 -*-
 import argparse
+import sys
 from pathlib import Path
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--hunt-only", action="store_true")
+edition = parser.add_mutually_exclusive_group()
+edition.add_argument("--hunt-only", action="store_true")
+edition.add_argument("--dual-game", action="store_true", help="legacy development build")
 parser.add_argument("--single-file", action="store_true")
 options = parser.parse_args()
-HUNT_ONLY = options.hunt_only
+HUNT_ONLY = not options.dual_game
 
 ROOT = Path(SPECPATH).parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from windows_runtime import microsoft_runtime
+sys.path.pop(0)
 
 EXCLUDES = [
     "tkinter",
@@ -66,7 +72,9 @@ a = Analysis(
     pathex=[str(ROOT)],
     binaries=[],
     datas=[
-        (str(ROOT / "raven" / "data"), "raven/data"),
+        (str(ROOT / "raven" / "data" / "*.json"), "raven/data"),
+        (str(ROOT / "licenses" / "*.txt"), "licenses"),
+        *((str(ROOT / name), ".") for name in ("LICENSE", "ATTRIBUTION.md", "THIRD_PARTY_NOTICES.md")),
         (str(ROOT / "raven" / "assets"), "raven/assets"),
         *game_data,
     ],
@@ -83,6 +91,7 @@ pyz = PYZ(a.pure)
 
 # 应用未使用 PDF/QML/Quick/虚拟键盘等 Qt 组件，剔除以减小体积
 DROP_FILES = {
+    "PySide6/opengl32sw.dll",  # optional software OpenGL renderer, unused by Widgets
     "PySide6/Qt6Pdf.dll",
     "PySide6/Qt6Qml.dll",
     "PySide6/Qt6QmlMeta.dll",
@@ -102,7 +111,8 @@ DROP_SUFFIXES = (
 
 def _keep(entry):
     dest = entry[0].replace("\\", "/")
-    return (dest != "raven/assets/raven-a-refined.ico"
+    return (not (HUNT_ONLY and microsoft_runtime(dest))
+            and dest != "raven/assets/raven-a-refined.ico"
             and dest not in DROP_FILES
             and not dest.startswith(DROP_PREFIXES)
             and not dest.endswith(DROP_SUFFIXES))

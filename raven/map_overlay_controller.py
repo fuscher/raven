@@ -1,7 +1,7 @@
 """One cancellable, bounded recognition request per game map opening."""
 import logging
 from enum import StrEnum
-from time import monotonic, perf_counter
+from time import perf_counter
 
 from PySide6.QtCore import QObject, QTimer, Qt, Signal
 from PySide6.QtGui import QCursor
@@ -29,7 +29,7 @@ class MapOverlayController(QObject):
     status = Signal(str)
     slots_ms = (50, 100, 180)
 
-    def __init__(self, page, *, foreground=None, clock=monotonic, screen=cursor_screen,
+    def __init__(self, page, *, foreground=None, clock=perf_counter, screen=cursor_screen,
                  matcher=recognize):
         super().__init__(page)
         self.page = page
@@ -234,10 +234,9 @@ class MapOverlayController(QObject):
             if self.options["overlay_key_mode"] == "toggle":
                 self._close("MAP_CLOSE")
             return
-        # Keep scheduling on the original clock. Windows Python 3.12's monotonic()
-        # may have 15.6 ms resolution, so all diagnostics use perf_counter().
-        dispatch = perf_counter() if self.diagnostics is not None else None
+        # Schedule and measure against the same high-resolution clock on Windows.
         self.started = self.clock()
+        dispatch = perf_counter() if self.diagnostics is not None else None
         self.hwnd = self.foreground.window()
         self.display = self.screen()
         if not self.hwnd or not self.display:

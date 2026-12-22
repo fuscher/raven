@@ -1,0 +1,20 @@
+﻿RAVEN 渡鸦 · Windows 10 / 11 x64
+
+请将 ZIP 完整解压到新文件夹，保留 _internal 文件夹，双击 RAVEN.exe。
+如果能正常启动，无需安装任何组件。
+
+如果提示缺少 VCRUNTIME140、MSVCP140 或其带后缀的 DLL，
+或提示这些 DLL 中找不到入口点，请安装或更新微软 Visual C++ v14 x64 运行库。
+
+微软官方下载
+https://aka.ms/vc14/vc_redist.x64.exe
+
+微软说明页
+https://learn.microsoft.com/zh-cn/cpp/windows/latest-supported-vc-redist
+
+确认安装程序发布者为 Microsoft Corporation 后，按提示安装或修复。
+若系统提示重启，请重启后再运行 RAVEN。仅有 x86 运行库不能满足 x64 程序的要求。
+离线电脑可在其他联网电脑上从上述微软地址下载安装程序后转移到本机安装。
+
+如提示缺少 ucrtbase.dll 或 api-ms-win-crt 组件，请先通过 Windows 更新修复系统组件。
+请勿从第三方 DLL 下载站单独下载文件，也无需安装 Python 或 Visual Studio。

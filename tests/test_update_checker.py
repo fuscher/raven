@@ -70,7 +70,7 @@ class UpdateCheckerTests(unittest.TestCase):
         data = json.loads(
             '{"schema":1,"version":"0.1.0b2",'
             '"release_page":"https://github.com/fuscher/raven/releases/tag/v0.1.0b2",'
-            '"download":{"url":"https://github.com/fuscher/raven/releases/download/v0.1.0b2/RAVEN.zip",'
+            '"hunt_portable":{"url":"https://github.com/fuscher/raven/releases/download/v0.1.0b2/RAVEN.zip",'
             '"size":12,"sha256":"' + 'a' * 64 + '"},"notes":["修复"]}'
         )
         info = UpdateInfo.from_manifest(data)
@@ -80,6 +80,15 @@ class UpdateCheckerTests(unittest.TestCase):
         data["release_page"] = "http://example.com/release"
         with self.assertRaises(ValueError):
             UpdateInfo.from_manifest(data)
+
+    def test_legacy_download_is_never_used_by_new_client(self):
+        info = UpdateInfo.from_manifest({
+            "schema": 1, "version": "0.1.0b3",
+            "release_page": "https://github.com/fuscher/raven/releases/tag/v0.1.0b3-hunt",
+            "download": {"url": "https://github.com/fuscher/raven/legacy.zip", "sha256": "a" * 64},
+        })
+        self.assertFalse(info.download_url)
+        self.assertFalse(info.sha256)
 
     def test_background_check_is_limited_to_24_hours(self):
         checker = UpdateChecker(last_check_at=1000, clock=lambda: 1000 + CHECK_INTERVAL_SECONDS - 1)

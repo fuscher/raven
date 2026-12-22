@@ -10,7 +10,7 @@ from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import QApplication
 
 from raven.map_overlay import map_frame_geometry
-from raven.map_recognition import recognize, sample_rect
+from raven.map_recognition import InterfaceEvidence, inspect_frame, recognize, sample_rect
 from raven.map_signature import build_template, choose_map, score, signature, valid_blocks
 from raven.wiki_map import WikiMapCache
 
@@ -72,6 +72,43 @@ class RecognitionTests(unittest.TestCase):
         with patch("raven.map_recognition.score", side_effect=[.5, 0, .8, 0] + [0]*14):
             self.assertEqual(recognize(screen, {"a": [], "b": []}, True), ("a", True))
         screen.grabWindow.assert_called_once()
+
+    def test_color_capture_reuses_gray_frame_and_preserves_all_scores(self):
+        # Match the old per-crop conversion and dot-product order exactly.
+        screen = Mock()
+        screen.geometry.return_value = QRect(0, 0, 1920, 1080)
+        pixels = random.Random(17).randbytes(139 * 123 * 4)
+        image = QImage(pixels, 139, 123, 139 * 4, QImage.Format_RGB32).copy()
+        screen.grabWindow.return_value = QPixmap.fromImage(image)
+        template = signature(image.copy(66, 2, 71, 71))
+        regions = [(66, 2)] + [(64+x, y) for x in (0, 2, 4) for y in (0, 2, 4) if (x, y) != (2, 2)]
+        expected = [signature(image.copy(x, y, 71, 71)) for x, y in regions]
+        seen = []
+
+        def collect(crop):
+            self.assertEqual(crop.format(), QImage.Format_Grayscale8)
+            seen.append(signature(crop))
+            return seen[-1]
+
+        with patch("raven.map_recognition.signature", side_effect=collect), \
+                patch("raven.map_recognition.score", side_effect=[.5] + [.7] * 8):
+            self.assertEqual(recognize(screen, {"a": template}, True, interface=InterfaceEvidence()), ("a", True))
+        screen.grabWindow.assert_called_once()
+        self.assertEqual(seen, expected)
+        from statistics import median
+        for sample in seen:
+            dots = [sum(x*y for x, y in zip(a, b)) for a, b in zip(sample, template) if a and b]
+            self.assertEqual(score(sample, template), median(dots))
+
+    def test_edge_evidence_unchanged_when_gray_precedes_dpi_normalization(self):
+        for width, height in ((93, 82), (139, 123), (174, 154), (278, 246)):
+            with self.subTest(size=(width, height)):
+                pixels = random.Random(width).randbytes(width * height * 4)
+                image = QImage(pixels, width, height, width * 4, QImage.Format_RGB32).copy()
+                before, after = InterfaceEvidence(), InterfaceEvidence()
+                inspect_frame(image, before)
+                inspect_frame(image.convertToFormat(QImage.Format_Grayscale8), after)
+                self.assertEqual(before, after)
 
     def test_cache_repair_and_invalidation(self):
         with TemporaryDirectory() as folder:
