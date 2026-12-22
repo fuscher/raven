@@ -356,7 +356,7 @@ class Preferences(QObject):
     def __init__(self, path: Path):
         super().__init__()
         self.path = path
-        self.options = dict(theme="copper", topmost=True, show_on_start=False,
+        self.options = dict(theme="copper",
                             auto_cache=True, map_id=DEFAULT_MAP_ID,
                             overlay_auto_map=True, overlay_key_mode="toggle",
                             cache_dir="", map_layers=["Compounds"], map_label_language="zh",
@@ -418,7 +418,8 @@ class Preferences(QObject):
         windows = data.get("windows")
         if isinstance(windows, dict):
             self.windows.update(
-                (name, value) for name, value in windows.items() if isinstance(value, str)
+                (name, value) for name, value in windows.items()
+                if name != "floating" and isinstance(value, str)
             )
         categories = data.get("marker_categories")
         if isinstance(categories, list):

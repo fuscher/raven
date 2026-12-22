@@ -54,7 +54,7 @@ class ControllerTests(unittest.TestCase):
             (root / f"{key}.json").write_text(json.dumps(
                 dict(schema=1, map_id=key, revision=1, markers={})))
         self.maps = WikiMapCache(root)
-        self.page = MapPage(self.prefs, False, self.maps)
+        self.page = MapPage(self.prefs, self.maps)
         self.addCleanup(self.page.deleteLater)
         self.addCleanup(self.close_overlay)
         self.foreground = Foreground()
@@ -79,15 +79,14 @@ class ControllerTests(unittest.TestCase):
         self.c.tick(self.c.request_id)
 
     def test_switch_uncached_and_preserve_alignment(self):
-        mini = MapPage(self.prefs, True, self.maps)
-        self.addCleanup(mini.deleteLater)
         self.assertFalse(self.page.wiki)
         self.c.press()
         self.tick(50)
         overlay = self.page.overlay
         self.assertTrue(overlay.isVisible())
         self.assertFalse(overlay.editing)
-        self.assertEqual(mini.map_id, "lawson")
+        self.assertEqual(self.page.current_map_id(), "lawson")
+        self.assertEqual(self.prefs.options["map_id"], "lawson")
         overlay.move(55, 44)
         overlay.zoom_factor = 1.5
         overlay.offset = QPointF(8, 9)
@@ -114,7 +113,7 @@ class ControllerTests(unittest.TestCase):
         self.c.press()
         self.tick(50)
         overlay = self.page.overlay
-        other = MapPage(self.prefs, False, self.maps)
+        other = MapPage(self.prefs, self.maps)
         self.addCleanup(other.deleteLater)
         self.assertIs(other.get_overlay(), overlay)
         self.assertFalse(overlay.isVisible())
@@ -269,8 +268,6 @@ class ControllerTests(unittest.TestCase):
 
     def test_failed_lock_never_publishes_new_selection(self):
         self.assertTrue(self.prefs.save())
-        mini = MapPage(self.prefs, True, self.maps)
-        self.addCleanup(mini.deleteLater)
         overlay = self.page.get_overlay()
         batch = DiagnosticBatch(Mock(edge_time=None))
         self.c.diagnostics = batch
@@ -281,7 +278,6 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(self.c.state, "miss")
         self.assertFalse(overlay.isVisible())
         self.assertEqual(self.page.current_map_id(), "mammon")
-        self.assertEqual(mini.map_id, "mammon")
         self.assertEqual(Preferences(self.prefs.path).options["map_id"], "mammon")
         trace = batch.requests[0]
         self.assertTrue(trace.restored)
@@ -291,7 +287,7 @@ class ControllerTests(unittest.TestCase):
         self.c.press()
         self.tick(50)
         self.assertTrue(overlay.isVisible())
-        self.assertEqual(mini.map_id, "lawson")
+        self.assertEqual(self.page.current_map_id(), "lawson")
         self.assertEqual(Preferences(self.prefs.path).options["map_id"], "lawson")
         self.assertEqual(batch.requests[-1].selection_result, "切图成功")
 
@@ -352,10 +348,10 @@ class ControllerTests(unittest.TestCase):
         settings.auto_map.click()
         self.assertTrue(auto_map_active(prefs.options))
         self.assertTrue(settings.overlay_mode.isEnabled())
-        self.assertEqual(settings.overlay_mode.currentData(), "toggle")
-        settings.overlay_mode.setCurrentIndex(settings.overlay_mode.findData("hold"))
+        self.assertEqual(settings.overlay_mode.tabData(settings.overlay_mode.currentIndex()), "toggle")
+        settings.overlay_mode.setCurrentIndex(1)
         self.assertEqual(Preferences(prefs.path).options["overlay_key_mode"], "hold")
-        settings.overlay_mode.setCurrentIndex(settings.overlay_mode.findData("toggle"))
+        settings.overlay_mode.setCurrentIndex(0)
         restored = Preferences(prefs.path)
         self.assertTrue(restored.options["overlay_auto_map"])
         self.assertEqual(restored.options["overlay_key_mode"], "toggle")

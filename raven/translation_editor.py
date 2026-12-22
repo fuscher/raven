@@ -4,16 +4,17 @@ from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
-from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout,
-    QHeaderView, QLabel, QLineEdit, QListWidget, QPlainTextEdit, QPushButton,
-    QTableWidget, QTableWidgetItem, QTextBrowser, QVBoxLayout, QWidget,
+    QComboBox, QGridLayout, QHeaderView, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
+    QStyle, QStyledItemDelegate, QTableView, QTableWidget, QTableWidgetItem, QTextBrowser, QVBoxLayout, QWidget,
 )
 
 from .dialogs import MessageDialog, RavenDialog
-from .library import Preferences, write_json
+from .library import CATEGORY_TREE, Preferences, write_json
+from .theme import active_palette
 
 BACKUP_FORMAT = "raven-zh-translations"
 BACKUP_VERSION = 1
@@ -38,6 +39,157 @@ def read_translation_backup(path: Path) -> dict[str, dict]:
     return translations
 
 
+class TranslationModel(QAbstractTableModel):
+    HEADERS = ("中文名称", "英文名称", "分类", "状态")
+
+    def __init__(self, cards, preferences, parent):
+        super().__init__(parent)
+        self.cards = cards
+        self.preferences = preferences
+        self.rows = {card.id: row for row, card in enumerate(cards)}
+        self.modified = set(preferences.translations)
+        preferences.translation_changed.connect(self.translation_changed)
+
+    def rowCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(self.cards)
+
+    def columnCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(self.HEADERS)
+
+    def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
+        if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
+            return self.HEADERS[section]
+        return None
+
+    def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+        if not index.isValid():
+            return None
+        card = self.cards[index.row()]
+        modified = card.id in self.modified
+        if role == Qt.ItemDataRole.UserRole:
+            return modified
+        state = "已修改" if modified else "默认"
+        if role == Qt.ItemDataRole.DisplayRole:
+            return (card.name, card.english_name, card.section, state)[index.column()]
+        if role == Qt.ItemDataRole.ToolTipRole:
+            return f"{card.name} · {card.english_name}\n{card.section} · {state}"
+        return None
+
+    def translation_changed(self, card_id):
+        # Imports commit the whole batch before notifying each card individually.
+        if (card_id in self.modified) == (card_id in self.preferences.translations):
+            return
+        modified = set(self.preferences.translations)
+        changed = [self.rows[key] for key in modified ^ self.modified if key in self.rows]
+        self.modified = modified
+        if changed:
+            self.dataChanged.emit(self.index(min(changed), 0), self.index(max(changed), 3))
+
+
+class TranslationFilter(QSortFilterProxyModel):
+    def __init__(self, source, parent):
+        super().__init__(parent)
+        self.query = ""
+        self.sections = None
+        self.modified = None
+        self.setSourceModel(source)
+        self.setSortCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self.setSortLocaleAware(True)
+
+    def set_filters(self, query, sections, modified):
+        self.beginFilterChange()
+        self.query = query.strip()
+        self.sections = sections
+        self.modified = modified
+        self.endFilterChange(QSortFilterProxyModel.Direction.Rows)
+
+    def filterAcceptsRow(self, row, parent):
+        source = self.sourceModel()
+        card = source.cards[row]
+        if self.sections and card.section not in self.sections and not any(
+                key in self.sections for key in card.filter_sections):
+            return False
+        if self.modified is not None and (card.id in source.modified) != self.modified:
+            return False
+        return not self.query or card.matches(self.query)
+
+    def card_at(self, index):
+        source = self.mapToSource(index)
+        return self.sourceModel().cards[source.row()] if source.isValid() else None
+
+
+class TranslationDelegate(QStyledItemDelegate):
+    def paint(self, painter, option, index):
+        colors = active_palette()
+        selected = bool(option.state & QStyle.StateFlag.State_Selected)
+        hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
+        rect = option.rect
+        painter.save()
+        painter.setClipRect(rect)
+        if selected or hovered:
+            painter.fillRect(rect, QColor(colors.selected if selected else colors.hover))
+        painter.fillRect(rect.left(), rect.bottom(), rect.width(), 1, QColor(colors.line))
+        if selected and index.column() == 0:
+            painter.fillRect(rect.left(), rect.top(), 2, rect.height(), QColor(colors.accent))
+        area = rect.adjusted(12, 0, -8, 0)
+        text = index.data()
+        color = colors.text if index.column() == 0 else colors.muted
+        if index.column() == 3:
+            modified = index.data(Qt.ItemDataRole.UserRole)
+            color = colors.accent if modified else colors.muted
+            compact = rect.width() < 80
+            if modified or compact:
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                painter.setPen(QColor(color))
+                painter.setBrush(QColor(color) if modified else Qt.BrushStyle.NoBrush)
+                x = rect.center().x() if compact else area.left() + 4
+                painter.drawEllipse(x - 3, rect.center().y() - 3, 7, 7)
+                area.adjust(14, 0, 0, 0)
+            if compact:
+                text = ""
+        painter.setPen(QColor(colors.accent if selected and index.column() == 0 else color))
+        painter.setFont(option.font)
+        painter.drawText(area, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                         option.fontMetrics.elidedText(text, Qt.TextElideMode.ElideRight, area.width()))
+        painter.restore()
+
+
+class TranslationTable(QTableView):
+    def __init__(self, model):
+        super().__init__()
+        self.setObjectName("translations")
+        self.setAccessibleName("可编辑条目")
+        self.setModel(model)
+        self.setItemDelegate(TranslationDelegate(self))
+        self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.setMouseTracking(True)
+        self.setWordWrap(False)
+        self.setShowGrid(False)
+        self.setMinimumHeight(140)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.verticalHeader().hide()
+        self.verticalHeader().setDefaultSectionSize(38)
+        header = self.horizontalHeader()
+        header.setFixedHeight(36)
+        header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        header.setMinimumSectionSize(40)
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        header.setHighlightSections(False)
+        header.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+        self.setSortingEnabled(True)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        width = self.viewport().width()
+        self.setColumnHidden(2, width < 560)
+        self.setColumnWidth(2, 110)
+        self.setColumnWidth(3, 68 if width < 450 else 92)
+        self.setColumnWidth(0, max(105, int(width * (0.28 if width >= 560 else 0.37))))
+
+
 class TranslationPanel(QWidget):
     def __init__(self, cards, preferences):
         super().__init__()
@@ -49,20 +201,42 @@ class TranslationPanel(QWidget):
         self.search.setAccessibleName("搜索要编辑的条目")
         self.search.setPlaceholderText("搜索中文名、英文名或别名")
         self.search.setClearButtonEnabled(True)
-        layout.addWidget(self.search)
-        self.entries = QListWidget()
-        self.entries.setObjectName("entries")
-        self.entries.setAccessibleName("可编辑条目")
-        self.entries.setMinimumHeight(140)
+        self.category = QComboBox()
+        self.category.setAccessibleName("按分类筛选")
+        self.category.addItem("全部分类")
+        for title, children in CATEGORY_TREE:
+            for name, sections in children or [(title, (title,))]:
+                self.category.addItem(name, sections)
+            if title == "武器":
+                for section in dict.fromkeys(card.section for card in cards if "武器" in card.filter_sections):
+                    if self.category.findText(section) < 0:
+                        self.category.addItem(section, (section,))
+        self.state = QComboBox()
+        self.state.setAccessibleName("按修改状态筛选")
+        self.state.addItem("全部状态")
+        self.state.addItem("默认资料", False)
+        self.state.addItem("已修改", True)
+        self.filters = QGridLayout()
+        self.filters.setContentsMargins(0, 0, 0, 0)
+        self.filters.setSpacing(8)
+        layout.addLayout(self.filters)
+        self.narrow = None
+        self.layout_filters()
+        self.source = TranslationModel(cards, preferences, self)
+        self.proxy = TranslationFilter(self.source, self)
+        self.entries = TranslationTable(self.proxy)
         layout.addWidget(self.entries, 1)
         actions = QHBoxLayout()
         self.status = QLabel()
         self.status.setObjectName("subtitle")
+        self.status.setWordWrap(True)
         actions.addWidget(self.status, 1)
-        import_button = QPushButton("导入备份")
+        import_button = QPushButton("导入")
+        import_button.setToolTip("导入中文资料备份")
         import_button.clicked.connect(self.import_backup)
         actions.addWidget(import_button)
-        self.export_button = QPushButton("导出备份")
+        self.export_button = QPushButton("导出")
+        self.export_button.setToolTip("导出中文资料备份")
         self.export_button.setEnabled(bool(self.preferences.translations))
         self.export_button.clicked.connect(self.export_backup)
         actions.addWidget(self.export_button)
@@ -71,27 +245,58 @@ class TranslationPanel(QWidget):
         actions.addWidget(self.edit)
         layout.addLayout(actions)
         self.search.textChanged.connect(self.refresh)
-        self.entries.currentRowChanged.connect(lambda row: self.edit.setEnabled(row >= 0))
-        self.entries.itemActivated.connect(self.open_editor)
+        self.category.currentIndexChanged.connect(self.refresh)
+        self.state.currentIndexChanged.connect(self.refresh)
+        self.entries.activated.connect(self.open_editor)
         self.edit.clicked.connect(self.open_editor)
-        self.preferences.translation_changed.connect(
-            lambda _: self.export_button.setEnabled(bool(self.preferences.translations))
-        )
+        self.source.dataChanged.connect(self.update_results)
+        for sequence, action in (("Ctrl+F", self.search.setFocus), ("Esc", self.search.clear)):
+            shortcut = QShortcut(QKeySequence(sequence), self)
+            shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            shortcut.activated.connect(action)
         self.refresh()
 
-    def refresh(self):
-        self.matches = [card for card in self.cards if card.matches(self.search.text())]
-        self.entries.clear()
-        self.entries.addItems([f"{card.name}  ·  {card.english_name}" for card in self.matches])
-        self.entries.setCurrentRow(0)
-        self.edit.setEnabled(bool(self.matches))
-        self.status.setText(f"{len(self.matches)} 个条目" if self.matches else "未找到条目")
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.layout_filters()
 
-    def open_editor(self):
-        row = self.entries.currentRow()
-        if row < 0:
+    def layout_filters(self):
+        narrow = self.width() < 560
+        if self.narrow == narrow:
             return
-        card = self.matches[row]
+        self.narrow = narrow
+        for control in (self.search, self.category, self.state):
+            self.filters.removeWidget(control)
+        if narrow:
+            self.filters.addWidget(self.search, 0, 0, 1, 2)
+            self.filters.addWidget(self.category, 1, 0)
+            self.filters.addWidget(self.state, 1, 1)
+        else:
+            self.filters.addWidget(self.search, 0, 0)
+            self.filters.addWidget(self.category, 0, 1)
+            self.filters.addWidget(self.state, 0, 2)
+        self.filters.setColumnStretch(0, 1)
+        self.filters.setColumnStretch(1, int(narrow))
+
+    def refresh(self):
+        self.proxy.set_filters(self.search.text(), self.category.currentData(), self.state.currentData())
+        self.update_results()
+
+    def update_results(self):
+        count = self.proxy.rowCount()
+        if count and not self.entries.currentIndex().isValid():
+            self.entries.setCurrentIndex(self.proxy.index(0, 0))
+        self.edit.setEnabled(bool(count))
+        self.export_button.setEnabled(bool(self.preferences.translations))
+        modified = sum(self.proxy.index(row, 0).data(Qt.ItemDataRole.UserRole) for row in range(count))
+        self.status.setText(f"共 {count} 条 · 已修改 {modified}" if count else "未找到条目")
+
+    def open_editor(self, index=None):
+        if not isinstance(index, QModelIndex):
+            index = self.entries.currentIndex()
+        card = self.proxy.card_at(index)
+        if card is None:
+            return
         dialog = TranslationDialog(card, self.preferences, self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.status.setText(f"已保存「{card.name}」")

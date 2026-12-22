@@ -32,8 +32,8 @@ errors = []
 def check():
     try:
         windows = [w for w in app.topLevelWidgets() if isinstance(w, entry.ReferenceWindow)]
-        assert len(windows) == 2
-        main = next(w for w in windows if not w.compact)
+        assert len(windows) == 1
+        main = windows[0]
         assert main.isVisible() and main.hunt_selected
         assert main.tarkov_shell is None
         assert not main.findChildren(QWidget, 'gameSwitch')
@@ -42,13 +42,10 @@ def check():
         assert main.hunt_selected and main.tabs.isVisible()
         main.tabs.setCurrentWidget(main.map_page)
         assert main.map_page.isVisible()
-        main.window_button.click()
-        assert any(w.compact and w.isVisible() for w in windows)
+        assert main.header.actions is None
+        assert {call.args[0] for call in register.call_args_list} == set(HUNT_SHORTCUTS.values())
+        assert len(register.call_args_list) == 5
         assert main.preferences.set_option('theme', 'atlas')
-        # Hunt currently exposes the primary window, map overlay, overlay editor,
-        # and three quick-mark shortcuts. Keep this tied to the shortcut table so
-        # the smoke test follows the supported Hunt edition surface.
-        assert len(register.call_args_list) == len(HUNT_SHORTCUTS)
         assert not any(n.startswith(('raven.tarkov', 'raven.radar', 'raven.watcher')) for n in sys.modules)
     except BaseException as exc:
         errors.append(exc)

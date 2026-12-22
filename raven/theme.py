@@ -109,11 +109,6 @@ QLabel#pageTitle { font-size: 17px; font-weight: bold; }
 QLabel#mapTitle, QLabel#indexTitle { font-weight: bold; }
 QLabel#indexTitle { font-size: 13px; }
 QLabel#groupLabel { color: $muted; font-size: 12px; font-weight: bold; }
-QKeySequenceEdit#shortcutEditor {
-    min-height: 34px; padding: 5px 10px; font-size: 13px;
-}
-QKeySequenceEdit#shortcutEditor:focus { border-width: 2px; }
-QPushButton#shortcutReset { padding: 5px 10px; font-size: 12px; }
 QLabel#sectionLabel { color: $text; font-size: 13px; font-weight: bold; }
 QLabel#subtitle, QLabel#shortcut, QLabel#details, QLabel#indexCount,
 QLabel#entrySources, QLabel#fieldHint, QLabel#pageDescription { color: $muted; }
@@ -170,9 +165,6 @@ QPushButton#mapAction:pressed:enabled, QPushButton#mapAction:disabled { backgrou
 QPushButton#dangerButton { background: transparent; border-color: $line; color: $danger; }
 QPushButton#dangerButton:hover { border-color: $danger; background: $sunken; }
 
-QPushButton#pagerButton { padding: 0; }
-QPushButton#pagerButton { font-size: 17px; border-color: transparent; background: transparent; }
-QPushButton#pagerButton:hover { background: $hover; border-color: $line; }
 QPushButton#themeChoice { padding: 0; background: $panel; border: 1px solid $line;
     border-radius: ${radius}px; color: $muted; font-size: 12px; }
 QPushButton#themeChoice:hover { border-color: $line_strong; background: $panel; }
@@ -184,8 +176,17 @@ QPushButton#articleLanguage { padding: 3px 9px; background: transparent; border-
 QPushButton#articleLanguage:hover { background: $hover; color: $text; }
 QPushButton#articleLanguage:checked { background: $accent_soft; color: $accent; font-weight: bold; }
 QPushButton#articleLanguage:focus { border-color: $accent; }
-QPushButton#saveEntry { padding: 4px 10px; }
-QToolButton#compactCategory { padding: 0; }
+QPushButton#saveEntry, QPushButton#sourceToggle, QPushButton#jumpButton, QToolButton#indexSort {
+    padding: 3px 5px; font-size: 12px; color: $muted; border: 1px solid transparent; background: transparent; }
+QPushButton#saveEntry:hover, QPushButton#sourceToggle:hover, QPushButton#jumpButton:hover,
+QToolButton#indexSort:hover { background: $hover; color: $accent; }
+QPushButton#saveEntry:focus, QPushButton#sourceToggle:focus, QPushButton#jumpButton:focus,
+QToolButton#indexSort:focus { border-color: $accent; }
+QToolButton#indexSort::menu-indicator { image: none; width: 0; }
+QPushButton#indexToggle { padding: 0; }
+QComboBox#curveAmmo { padding: 3px 7px; font-size: 12px; }
+QPushButton#articleLanguage { background: $field; padding: 4px 8px; font-size: 12px; }
+QPushButton#articleLanguage:checked { background: $accent_soft; color: $accent; }
 QWidget#navigationStage, QWidget#indexListing { background: transparent; }
 QPushButton#categorySwitch {
     background: $accent_soft; color: $accent; border: 1px solid $line_strong;
@@ -204,10 +205,6 @@ QMenu::item { padding: 7px 28px 7px 11px; border-radius: ${radius_sm}px; }
 QMenu::item:selected { background: $selected; color: $accent; }
 QMenu::item:disabled { color: $muted; }
 QMenu::separator { height: 1px; background: $line; margin: 4px 6px; }
-QMenu#categoryMenu { background: transparent; border: none; padding: 6px; min-width: 156px; }
-QMenu#categoryMenu::item { padding: 7px 30px 7px 30px; background: transparent; }
-QMenu#categoryMenu::item:selected { background: transparent; }
-QMenu#categoryMenu::separator { height: 1px; background: transparent; margin: 5px 8px; }
 
 /* ---------- tabs ---------- */
 QTabWidget::pane { border: 0; top: 0; }
@@ -220,6 +217,29 @@ QTabBar#headerTabs::tab { min-width: 60px; }
 QTabBar#mapTabs::tab { min-width: 86px; }
 QTabBar::tab:hover { color: $text; }
 QTabBar::tab:selected { color: $text; font-weight: bold; }
+
+/* ---------- settings ---------- */
+QLabel#settingVersion { font-size: 13px; }
+QWidget#settingsPage QLabel#pageTitle { font-size: 20px; }
+QWidget#settingsPage QLabel#sectionLabel { color: $accent; font-size: 14px; }
+QWidget#settingsPage QLabel#subtitle, QLabel#cacheState { color: $muted; font-size: 12px; }
+QLabel#shortcutError, QLabel#cacheFailure { color: $danger; font-size: 12px; }
+QWidget#settingsPage QKeySequenceEdit#shortcutEditor {
+    min-height: 0; background: $field; padding: 0; border: 1px solid $line_strong; }
+QWidget#settingsPage QKeySequenceEdit#shortcutEditor QLineEdit {
+    background: transparent; border: none; padding: 0; font-size: 13px; }
+QWidget#settingsPage QKeySequenceEdit#shortcutEditor:focus { border-color: $accent; }
+QWidget#settingsPage QKeySequenceEdit#shortcutEditor[saved="true"] { border-color: $success; }
+QPushButton#settingReset, QPushButton#quietDanger, QPushButton#diagnosticHeader {
+    background: transparent; border: 1px solid transparent; color: $muted; padding: 4px 6px; }
+QPushButton#settingReset:hover, QPushButton#diagnosticHeader:hover { background: $hover; color: $text; }
+QPushButton#quietDanger:hover { background: $hover; color: $danger; }
+QPushButton#diagnosticHeader { text-align: left; padding: 7px 0; }
+QPushButton#settingReset:focus, QPushButton#quietDanger:focus,
+QPushButton#diagnosticHeader:focus { border-color: $accent; }
+QTabBar#responseMode::tab { min-width: 46px; padding: 6px 8px; border: none; }
+QWidget#cacheRows QCheckBox { font-size: 13px; }
+QWidget#settingsPage QLineEdit#cacheLocation { font-size: 12px; padding: 6px; }
 
 /* ---------- inputs & lists ---------- */
 QComboBox { min-width: 86px; }
@@ -241,9 +261,11 @@ QListWidget, QListView#mapSuggestions, QTreeWidget#mapLegend, QTableView {
     background: $panel; border: 1px solid $line; border-radius: ${radius}px; outline: 0; }
 QListWidget#results { border: none; background: transparent; }
 QListWidget#index { background: transparent; border: none; padding: 4px; }
-QListWidget#entries { background: transparent; border: none; }
-QListWidget#entries::item { padding: 8px 11px; border-radius: ${radius_sm}px; }
-QListWidget#entries::item:hover:!selected { background: $hover; }
+QTableView#translations { font-size: 13px; border-radius: ${radius_sm}px; }
+QTableView#translations:focus { border-color: $accent; }
+QTableView#translations QHeaderView::section {
+    background: $panel_alt; padding: 0 8px 0 12px; font-weight: bold; }
+QTableView#translations QHeaderView::section:hover { background: $hover; color: $text; }
 QListWidget::item, QListView#mapSuggestions::item, QTreeWidget#mapLegend::item { padding: 5px 7px; }
 QListWidget::item:selected, QListView#mapSuggestions::item:selected, QTreeWidget#mapLegend::item:selected {
     background: $selected; color: $accent; }
@@ -260,18 +282,28 @@ QTableWidget#translationConflicts::indicator:checked { background: $accent; bord
 
 QFrame#index, QWidget#mapTools { background: $panel; border: 1px solid $line;
     border-radius: ${radius}px; }
-QFrame#markerBox { background: $sunken; border: 1px solid $line; border-radius: ${radius}px; }
-QTreeWidget#markerCategories { background: transparent; border: none; outline: 0; font-size: 13px; }
+QTabBar#mapToolTabs::tab { min-width: 64px; padding: 6px 8px; border: none; }
+QToolButton#mapFloat { background: $map_float; padding: 0; border: 1px solid $line_strong; }
+QToolButton#mapFloat:hover { background: $hover; }
+QToolButton#mapFloat:focus { border-color: $accent; }
+QTreeWidget#mapLegend::indicator:unchecked, QTreeWidget#markerCategories::indicator:unchecked {
+    background: $field; border: 1px solid $line_strong; border-radius: 3px; width: 13px; height: 13px; }
+QTreeWidget#mapLegend { background: transparent; border: none; outline: 0; font-size: 13px; }
+QTreeWidget#mapLegend::item { padding: 0 2px; height: 32px; }
+QTreeWidget#mapLegend::item:hover:!selected { background: $hover; }
+QTreeWidget#markerCategories { background: transparent; border: none; outline: 0; font-size: 13px;
+    padding-right: 4px; }
 QTreeWidget#markerCategories::item { padding: 0; }
+QTreeWidget#markerCategories::item:middle, QTreeWidget#mapLegend::item:last { padding-right: 7px; }
 QTreeWidget#markerCategories::item:hover:!selected { background: $hover; }
 QTreeWidget#markerCategories::item:selected { background: $selected; color: $accent; }
 QTreeWidget#markerCategories::item:selected:first { border-left: 2px solid $accent; }
 QLabel#markerEmpty, QLabel#markerCount { color: $muted; font-size: 12px; }
 QLabel#markerEmpty { padding: 6px 0; }
 QFrame#markerActions { border-top: 1px solid $line; }
-QFrame#markerBox QToolButton { background: transparent; border: 1px solid transparent; padding: 0; }
-QFrame#markerBox QToolButton:hover { background: $hover; }
-QFrame#markerBox QToolButton:focus { border-color: $accent; }
+QToolButton#markerTool, QToolButton#markerDelete { background: transparent; border: 1px solid transparent; padding: 0; }
+QToolButton#markerTool:hover, QToolButton#markerDelete:hover { background: $hover; }
+QToolButton#markerTool:focus, QToolButton#markerDelete:focus { border-color: $accent; }
 QToolButton#markerDelete:hover { border-color: $danger; }
 QPushButton#markerAction { background: $accent_soft; color: $accent; padding: 0 6px; }
 QPushButton#markerAction:hover, QPushButton#markerAction:focus,
@@ -406,6 +438,7 @@ def stylesheet(key: str) -> str:
     _ACTIVE_THEME = key
     palette = PALETTES[key]
     values = asdict(palette)
+    values["map_float"] = "#e6" + palette.panel[1:]
     radius = window_radius(palette)
     values["window_radius"] = radius
     values["window_radius_inner"] = max(0, radius - 1)
@@ -417,7 +450,11 @@ def active_palette() -> Palette:
 
 
 _PATHS = {
+    "lock": "M5 10H19V21H5ZM8 10V7a4 4 0 0 1 8 0V10M12 14V17",
+    "eye-off": "M3 3L21 21M9 5.5Q16 3 22 12L19 16M15 18.5Q8 21 2 12L5 8M10 10a3 3 0 0 0 4 4",
+    "grip": "M8 5h.6M15 5h.6M8 12h.6M15 12h.6M8 19h.6M15 19h.6",
     "download": "M12 3V15M7 10L12 15L17 10M4 15V20H20V15",
+    "sidebar": "M3 4h18v16H3ZM9 4v16M5.5 8h1M5.5 12h1",
     "book": "M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21",
     "map": "M3 6L9 3L15 6L21 3V18L15 21L9 18L3 21ZM9 3V18M15 6V21",
     "tarkov-map": "M3 6.5L9 4L15 6.5L21 4V17.5L15 20L9 17.5L3 20ZM9 4V17.5M15 6.5V20",
@@ -426,7 +463,6 @@ _PATHS = {
     "tarkov-settings": "M10.5 3H13.5L14.2 5.4L16.2 6L17.8 4.4L19.6 6.2L18 7.8L18.6 9.8L21 10.5V13.5L18.6 14.2L18 16.2L19.6 17.8L17.8 19.6L16.2 18L14.2 18.6L13.5 21H10.5L9.8 18.6L7.8 18L6.2 19.6L4.4 17.8L6 16.2L5.4 14.2L3 13.5V10.5L5.4 9.8L6 7.8L4.4 6.2L6.2 4.4L7.8 6L9.8 5.4ZM12 8.5A3.5 3.5 0 1 0 12 15.5A3.5 3.5 0 0 0 12 8.5Z",
     "search": "M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15L21 21",
     "star": "M12 2L15 8.5L22 9.5L17 14.4L18.2 21.5L12 18L5.8 21.5L7 14.4L2 9.5L9 8.5Z",
-    "window": "M3 4H21V20H3ZM10 10H21V20H10Z",
     "boss": "M8 21V18Q2 17 3 10Q4 3 12 3Q20 3 21 10Q22 17 16 18V21ZM7 10L10 12L7 13ZM17 10L14 12L17 13ZM12 18V21",
     "beast": "M3 4L9 7H15L21 4L19 14L12 21L5 14ZM8 11L10 13M16 11L14 13M10 16H14L12 18Z",
     "trait": "M2 12Q12-2 22 12Q12 26 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0",
@@ -440,10 +476,15 @@ _PATHS = {
     "chevron-down": "M6 9l6 6 6-6",
     "check": "M5 12.5l4.5 4.5L19 7.5",
     "close": "M6 6l12 12M18 6L6 18",
+    "reset": "M4 4v6h6M4 10a8 8 0 1 1 1 7",
     "plus": "M12 5v14M5 12h14",
     "more": "M5 12h.7M11.65 12h.7M18.3 12h.7",
     "edit": "M4 16L16 4l4 4L8 20H4ZM13 7l4 4",
     "trash": "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7",
+    "fit": "M3 9V4H8M16 4H21V9M21 15V20H16M8 20H3V15",
+    "collapseRight": "M3 4H21V20H3ZM15 4V20M7 9L10 12L7 15",
+    "expandRight": "M3 4H21V20H3ZM15 4V20M10 9L7 12L10 15",
+    "refresh": "M20 10A8 8 0 1 0 19 16M20 4V10H14",
     "minus": "M5 12h14",
     "sliders": "M4 7h10M18 7h2M4 17h4M12 17h8M16 4v6M9 14v6",
     "keyboard": "M3 6h18v12H3ZM7 10h2M11 10h2M15 10h2M7 14h10",

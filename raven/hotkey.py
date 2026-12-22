@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
     QAbstractSpinBox, QApplication, QComboBox, QKeySequenceEdit, QLineEdit, QPlainTextEdit, QTextEdit, QWidget,
 )
 
-HOTKEY_LABEL = "Ctrl+Alt+F9"
 OVERLAY_HOTKEY_LABEL = "Ctrl+Alt+F10"
 RADAR_SHORTCUTS = {
     "radar_toggle_hotkey": "Ctrl+Alt+F7",
@@ -20,7 +19,6 @@ RADAR_SHORTCUTS = {
     "radar_edit_hotkey": "Ctrl+Alt+F11",
 }
 HUNT_SHORTCUTS = {
-    "hotkey": HOTKEY_LABEL,
     "overlay_hotkey": OVERLAY_HOTKEY_LABEL,
     "overlay_edit_hotkey": "Ctrl+Alt+Shift+F10",
     "quick_mark_hotkey": "Ctrl+Alt+F6",
@@ -282,7 +280,7 @@ class HotkeyReceiver(QWidget):
                 return
         self.toggle()
 
-    def register(self, label=HOTKEY_LABEL, persist=None) -> bool:
+    def register(self, label: str, persist=None) -> bool:
         modifiers, key = shortcut_codes(label)
         if label == self.label and (self.handle is not None or self.hook is not None or self.mouse_hook is not None):
             return True

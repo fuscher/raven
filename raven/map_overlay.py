@@ -2,12 +2,14 @@ from time import perf_counter
 from uuid import uuid4
 from weakref import ref
 
-from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer
+from PySide6.QtCore import QVariantAnimation, QPoint, QPointF, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
-from PySide6.QtWidgets import QApplication, QGraphicsScene, QHBoxLayout, QLabel, QPushButton, QSizeGrip, QWidget
+from PySide6.QtWidgets import QApplication, QGraphicsScene, QWidget
 from shiboken6 import isValid
 
 from .instance import OVERLAY_TITLE
+from .overlay_editor import EditorGrip, OverlayToolbar
+from .status_mark import system_animations_enabled
 
 
 # 1920 × 1080 游戏截图中的地图内框，不含纸张边缘和标题。
@@ -128,24 +130,16 @@ class MapOverlay(QWidget):
         self.feedback_timer = QTimer(self)
         self.feedback_timer.setSingleShot(True)
         self.feedback_timer.timeout.connect(self.clear_feedback)
-        self.controls = QWidget(self)
-        row = QHBoxLayout(self.controls)
-        row.setContentsMargins(4, 4, 4, 4)
-        lock = QPushButton("锁定悬浮层")
-        lock.clicked.connect(self.lock)
-        hide_button = QPushButton("隐藏")
-        hide_button.clicked.connect(self.hide)
-        reset = QPushButton("复位")
-        reset.setToolTip("恢复默认位置和尺寸，并复位图注缩放")
-        reset.clicked.connect(self.reset_layout)
-        self.help = QLabel()
-        self.help.setObjectName("subtitle")
-        row.addWidget(lock)
-        row.addWidget(hide_button)
-        row.addWidget(reset)
-        row.addWidget(self.help)
-        self.help.setToolTip("左键拖动窗口，右键拖动图注，滚轮缩放图注，右下角调整覆盖范围。")
-        self.grip = QSizeGrip(self)
+        self.controls = OverlayToolbar(self)
+        self.grip = EditorGrip(self)
+        self.size_opacity = 0.0
+        self.size_timer = QTimer(self)
+        self.size_timer.setSingleShot(True)
+        self.size_timer.timeout.connect(self._fade_size)
+        self.size_fade = QVariantAnimation(self)
+        self.size_fade.setStartValue(1.0)
+        self.size_fade.setEndValue(0.0)
+        self.size_fade.valueChanged.connect(self._set_size_opacity)
         QApplication.instance().aboutToQuit.connect(self.close)
 
     def set_live_markers(self, items, bounds: QRectF, map_id: str) -> bool:
@@ -204,16 +198,16 @@ class MapOverlay(QWidget):
         self.reset_alignment()
         self.aligned = True
         self.setGeometry(geometry)
-        self.controls.adjustSize()
+        self.controls.position = None
         self.edit()
 
     def set_shortcut_label(self, label: str) -> None:
-        self.help.setText(label or "快捷键不可用")
-        self.controls.adjustSize()
+        self.controls.shortcut = label
 
     def reset_alignment(self) -> None:
         self.zoom_factor = 1.0
         self.offset = QPointF()
+        self.controls.sync_zoom()
         self.update()
 
     def reset_layout(self) -> None:
@@ -237,7 +231,8 @@ class MapOverlay(QWidget):
         """Convert a position unless it is on an editing control."""
         if self.editing:
             local = self.mapFromGlobal(QPoint(global_pos))
-            if self.controls.geometry().contains(local) or self.grip.geometry().contains(local):
+            if (self.controls.geometry().contains(local) or self.grip.geometry().contains(local)
+                    or self.controls.menu_contains(QPoint(global_pos))):
                 return None
         return self.scene_point(global_pos)
 
@@ -280,6 +275,9 @@ class MapOverlay(QWidget):
         self.setWindowFlags(flags)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, not editing)
         self.setGeometry(geometry)
+        if editing:
+            self.controls.sync_zoom()
+            self.controls.arrange()
         self.controls.setVisible(editing)
         self.grip.setVisible(editing)
         self.aligned = True
@@ -323,6 +321,55 @@ class MapOverlay(QWidget):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.grip.move(self.width() - self.grip.width(), self.height() - self.grip.height())
+        if self.editing:
+            self.controls.arrange()
+            if self.isVisible() and event.oldSize().isValid() and QApplication.mouseButtons() & Qt.LeftButton:
+                self.size_fade.stop()
+                self._set_size_opacity(1.0)
+                self.size_timer.start(250)
+
+    def _set_size_opacity(self, value):
+        self.size_opacity = value
+        self.update()
+
+    def _fade_size(self):
+        if QApplication.mouseButtons() & Qt.LeftButton:
+            self.size_timer.start(100)
+            return
+        self.size_fade.setDuration(300 if system_animations_enabled() else 0)
+        self.size_fade.start()
+
+    def _paint_editor(self, painter):
+        painter.save()
+        edge = QColor(self.controls.edge)
+        edge.setAlpha(95)
+        painter.setPen(QPen(edge, 1))
+        painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
+        painter.setPen(QPen(self.controls.edge, 2))
+        for corner, x, y in ((self.rect().topLeft(), 1, 1), (self.rect().topRight(), -1, 1),
+                             (self.rect().bottomLeft(), 1, -1), (self.rect().bottomRight(), -1, -1)):
+            start = corner + QPoint(x, y)
+            painter.drawLine(start, start + QPoint(16 * x, 0))
+            painter.drawLine(start, start + QPoint(0, 16 * y))
+        if self.size_opacity:
+            painter.setOpacity(self.size_opacity)
+            font = painter.font()
+            font.setPixelSize(12 if self.width() >= 130 else 10)
+            painter.setFont(font)
+            text = f"{self.width()} × {self.height()}"
+            width = min(self.width() - 4, painter.fontMetrics().horizontalAdvance(text) + 16)
+            box = QRect((self.width() - width) // 2, (self.height() - 22) // 2, width, 22)
+            if self.controls.geometry().intersects(box):
+                box.moveTop(self.controls.geometry().bottom() + 2)
+            if self.grip.geometry().intersects(box):
+                box.moveLeft(1)
+                box.setRight(self.grip.x() - 1)
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(12, 17, 23, 224))
+            painter.drawRoundedRect(box, 4, 4)
+            painter.setPen(QColor("#f4f6f8"))
+            painter.drawText(box, Qt.AlignCenter, text)
+        painter.restore()
 
     def paintEvent(self, event):
         with QPainter(self) as painter:
@@ -342,8 +389,7 @@ class MapOverlay(QWidget):
                 self.marker_scene.render(painter, target, self.map_bounds, Qt.AspectRatioMode.IgnoreAspectRatio)
             self._paint_quick_marks(painter)
             if self.editing:
-                painter.setPen(QPen(QColor("#eab991"), 2, Qt.PenStyle.DashLine))
-                painter.drawRect(self.rect().adjusted(1, 1, -1, -1))
+                self._paint_editor(painter)
 
             self._paint_feedback(painter)
 
@@ -390,6 +436,10 @@ class MapOverlay(QWidget):
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 painter.drawEllipse(local, 16, 16)
         box = QRectF(12, 12, max(180, self.width() - 24), 28)
+        if self.editing:
+            box.setWidth(self.width() - 24)
+            if box.intersects(QRectF(self.controls.geometry())):
+                box.moveTop(self.controls.geometry().bottom() + 4)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(16, 20, 18, 220))
         painter.drawRoundedRect(box, 5, 5)
@@ -398,6 +448,9 @@ class MapOverlay(QWidget):
         painter.restore()
 
     def hideEvent(self, event):
+        self.size_timer.stop()
+        self.size_fade.stop()
+        self.size_opacity = 0.0
         self.display_version = None
         if self.trace is not None:
             self.trace.hidden = perf_counter()
@@ -422,11 +475,21 @@ class MapOverlay(QWidget):
         self.drag_offset = None
         self.pan_start = None
 
+    def zoom_to(self, factor: float, anchor: QPointF | None = None) -> None:
+        if not self.editing:
+            return
+        factor = min(8.0, max(0.25, factor))
+        if anchor is None:
+            anchor = QPointF(self.width() / 2, self.height() / 2)
+        self.offset = anchor + (self.offset - anchor) * (factor / self.zoom_factor)
+        self.zoom_factor = factor
+        self.controls.sync_zoom()
+        self.update()
+
+    def zoom_by_step(self, steps: float, anchor: QPointF | None = None) -> None:
+        self.zoom_to(self.zoom_factor * 1.15 ** steps, anchor)
+
     def wheelEvent(self, event):
         if self.editing:
-            factor = min(8.0, max(0.25, self.zoom_factor * 1.15 ** (event.angleDelta().y() / 120)))
-            anchor = event.position()
-            self.offset = anchor + (self.offset - anchor) * (factor / self.zoom_factor)
-            self.zoom_factor = factor
-            self.update()
+            self.zoom_by_step(event.angleDelta().y() / 120, event.position())
         event.accept()

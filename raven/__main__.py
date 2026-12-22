@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QStandardPaths, QTimer, Qt, QUrl
-from PySide6.QtGui import QCursor, QDesktopServices, QKeySequence, QIcon
+from PySide6.QtGui import QCursor, QDesktopServices, QIcon
 from PySide6.QtWidgets import QApplication
 
 from . import ASSETS_DIR, __version__
@@ -59,7 +59,6 @@ def main(*, hunt_only: bool = False, update_marker: str | None = None) -> int:
     images = ImageCache(cache_root / "images")
     maps = WikiMapCache(cache_root / "maps")
     main_window = ReferenceWindow(cards, preferences, cache=cache, images=images, maps=maps, hunt_only=hunt_only)
-    floating = ReferenceWindow(cards, preferences, compact=True, hunt_only=hunt_only)
     shell = main_window.tarkov_shell
     update_checker = UpdateChecker(main_window)
 
@@ -253,25 +252,9 @@ def main(*, hunt_only: bool = False, update_marker: str | None = None) -> int:
                 return
             radar_overlay.edit()
 
-    # ------------------------------------------------------------ Hunt 小窗与悬浮层
-    def show_floating() -> None:
-        if not main_window.hunt_selected:
-            return
-        if floating.isMinimized():
-            floating.setWindowState(floating.windowState() & ~Qt.WindowState.WindowMinimized)
-        floating.show()
-        floating.raise_()
-
-    def toggle_floating() -> None:
-        if not main_window.hunt_selected:
-            return
-        if floating.isVisible() and not floating.isMinimized():
-            floating.hide()
-        else:
-            show_floating()
-
+    # ------------------------------------------------------------ Hunt 地图悬浮层
     auto_map = MapOverlayController(main_window.map_page)
-    auto_map.status.connect(main_window.settings.recognition_status.setText)
+    auto_map.status.connect(main_window.settings.show_recognition_status)
     main_window.settings.reset_overlay.clicked.connect(auto_map.cancel)
 
     def toggle_hunt_overlay() -> None:
@@ -343,7 +326,6 @@ def main(*, hunt_only: bool = False, update_marker: str | None = None) -> int:
         main_window.map_page.clear_quick_marks()
 
     hunt_hotkeys = {
-        "hotkey": HotkeyReceiver(toggle_floating, accept_hunt_shortcut),
         "overlay_hotkey": HotkeyReceiver(toggle_hunt_overlay, accept_hunt_shortcut),
         "overlay_edit_hotkey": HotkeyReceiver(edit_hunt_overlay, accept_hunt_shortcut),
         "quick_mark_hotkey": HotkeyReceiver(add_quick_mark, accept_hunt_shortcut),
@@ -385,9 +367,6 @@ def main(*, hunt_only: bool = False, update_marker: str | None = None) -> int:
                 if auto_map.enabled != auto_map.shortcut_ready():
                     auto_map.configure(True)
             diagnostics.sync()
-        elif hunt and key == "hotkey":
-            for window in (main_window, floating):
-                window.set_hotkey_available(bool(receiver.label))
         if ok:
             message = f"全局快捷键已生效  ·  {label}"
         else:
@@ -403,7 +382,10 @@ def main(*, hunt_only: bool = False, update_marker: str | None = None) -> int:
                 # especially for mouse labels that are not represented by a
                 # QKeySequence.
                 settings.shortcut_editors[key].set_shortcut_label(label)
-            settings.shortcut_feedback[key].setText(message)
+            if hunt:
+                settings.shortcut_result(key, "" if ok else message, changed=label != current)
+            else:
+                settings.shortcut_feedback[key].setText(message)
 
     def unregister_shortcuts() -> None:
         auto_map.stop()
@@ -490,12 +472,9 @@ def main(*, hunt_only: bool = False, update_marker: str | None = None) -> int:
                 radar_overlay.lock()
             radar_overlay.hide_radar()
         main_window.remember_position()
-        floating.remember_position()
         preferences.save()
 
     main_window.settings.uninstall_button.clicked.connect(request_cleanup)
-    main_window.window_button.clicked.connect(show_floating)
-    floating.window_button.clicked.connect(floating.hide)
     preferences.option_changed.connect(update_theme)
     if shell is not None:
         preferences.module_option_changed.connect(on_module_option_changed)
@@ -508,7 +487,6 @@ def main(*, hunt_only: bool = False, update_marker: str | None = None) -> int:
         radar_overlay.mode_changed.connect(lambda mode: mode_combo.setCurrentIndex(mode_combo.findData(mode)))
         shell.shortcut_requested.connect(lambda key, label: bind_shortcut(False, key, label))
         shell.set_radar_enabled(bool(preferences.module_option("tarkov", "radar_enabled")))
-    main_window.settings.shortcut_requested.connect(lambda label: bind_shortcut(True, "hotkey", label))
     main_window.settings.overlay_shortcut_requested.connect(
         lambda label: bind_shortcut(True, "overlay_hotkey", label)
     )
@@ -530,8 +508,6 @@ def main(*, hunt_only: bool = False, update_marker: str | None = None) -> int:
             QTimer.singleShot(5000, lambda: cleanup_helper(helper))
         QTimer.singleShot(1500, confirm_started_update)
     QTimer.singleShot(AUTO_CHECK_DELAY_MS, request_background_update_check)
-    if preferences.options["show_on_start"]:
-        show_floating()
     if preferences.options["auto_cache"]:
         cache.start(section for section in cache.groups if section not in cache.saved)
     try:

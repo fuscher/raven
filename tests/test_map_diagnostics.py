@@ -48,7 +48,7 @@ class DiagnosticsTests(unittest.TestCase):
         cache.pixmap = QPixmap(512, 512)
         cache.pixmap.fill()
         cache.source_stamp = Mock(return_value=[1])
-        self.page = MapPage(prefs, False, cache)
+        self.page = MapPage(prefs, cache)
         self.settings = SettingsPage(prefs, None, [])
         self.addCleanup(self.settings.deleteLater)
         self.addCleanup(self.page.deleteLater)

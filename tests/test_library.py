@@ -27,7 +27,7 @@ from raven.calibration import CalibrationError, load_calibration, parse_calibrat
 from raven.dialogs import MessageDialog
 from raven.foreground import ForegroundGuard, current_process_name
 from raven.hotkey import (
-    HOTKEY_LABEL, OVERLAY_HOTKEY_LABEL, TARKOV_SHORTCUTS, HotkeyReceiver,
+    OVERLAY_HOTKEY_LABEL, TARKOV_SHORTCUTS, HotkeyReceiver,
     KeyboardHookEvent, hooked_key, shortcut_codes,
 )
 from raven.images import ImageCache, image_info_url, image_stem, image_url, png_bytes
@@ -239,6 +239,76 @@ class LibraryTests(unittest.TestCase):
              "近战　轻击 90 · 重击 200（轻击体力 7 · 重击体力 10）"],
         )
 
+    def test_library_sort_inline_favorite_and_index_toggle(self):
+        prefs = Preferences(self.folder / "library-actions.json")
+        window = ReferenceWindow(self.cards, prefs, hunt_only=True)
+        self.addCleanup(window.close)
+        window.resize(660, 480)
+        window.show()
+        window.section.set_category("全部武器")
+        self.app.processEvents()
+        original = window.active_card
+        for key in ("price", "Damage", "Velocity", "name", "english_name", "default"):
+            window.sort_choices[key].trigger()
+            self.assertEqual(window.active_card, original)
+            if key == "price":
+                prices = [card.price for card in window.matches if card.price is not None]
+                self.assertEqual(prices, sorted(prices))
+            elif key in ("Damage", "Velocity"):
+                values = [window.weapon_stat_rows(card).get(key) for card in window.matches]
+                numbers = [float(value.split()[0]) for value in values if value]
+                self.assertEqual(numbers, sorted(numbers, reverse=True))
+            elif key == "english_name":
+                names = [card.english_name.casefold() for card in window.matches]
+                self.assertEqual(names, sorted(names))
+        window.entries.scrollToTop()
+        other = window.matches[1]
+        rect = window.entries.visualItemRect(window.entries.item(1))
+        QTest.mouseClick(window.entries.viewport(), Qt.LeftButton, pos=QPoint(rect.right() - 14, rect.center().y()))
+        self.assertIn(other.id, prefs.favorites)
+        self.assertEqual(window.active_card, original)
+        before = window.reader.width()
+        window.index_toggle.click()
+        self.app.processEvents()
+        self.assertTrue(window.index_panel.isHidden())
+        self.assertGreater(window.reader.width(), before)
+        window.focus_search()
+        self.assertTrue(window.index_panel.isVisible())
+        window.section.set_category("弹药")
+        window.search.setText("全金属被甲弹")
+        self.assertIn("1865 卡宾枪", window.reader.toPlainText())
+        self.assertFalse(window.sort_choices["Damage"].isVisible())
+
+    def test_weapon_chart_uses_offline_samples_and_scrolls_with_table(self):
+        prefs = Preferences(self.folder / "library-chart.json")
+        window = ReferenceWindow(self.cards, prefs, hunt_only=True)
+        self.addCleanup(window.close)
+        window.show()
+        window.search.setText("1865 卡宾枪")
+        chart = window.reader.chart
+        for theme, size in (("copper", (1120, 740)), ("atlas", (660, 480)), ("signal", (900, 620))):
+            prefs.set_option("theme", theme)
+            window.setStyleSheet(stylesheet(theme))
+            window.resize(*size)
+            self.app.processEvents()
+            window.jump_buttons[2][1].trigger()
+            self.app.processEvents()
+            self.assertTrue(chart.isVisible())
+            self.assertEqual(chart.distances, [0, 10, 25, 50, 75, 100])
+            chart.ammo.setCurrentIndex(1)
+            self.assertEqual(chart.ammo.currentText(), "全金属被甲弹")
+            self.assertEqual(chart.ammo.currentData()[3], 135)
+            QTest.mouseMove(chart, QPoint(round(chart.sample_x(3)), round(chart.plot().center().y())))
+            self.assertEqual(chart.sample, 3)
+            self.assertFalse(chart.grab().isNull())
+            self.assertEqual(window.reader.horizontalScrollBar().maximum(), 0)
+            window.jump_to("overview")
+            self.assertTrue(chart.isHidden())
+        window.search.setText("棒球棒")
+        self.assertIsNone(window.reader.chart_cursor)
+        self.assertFalse(window.jump_buttons[2][1].isVisible())
+        self.assertIn("重击体力", window.reader.toPlainText())
+
     def test_weapon_stats_render_as_tables(self):
         prefs = Preferences(self.folder / "weapon-table-preferences.json")
         window = ReferenceWindow(self.cards, prefs, cache=self.cache)
@@ -310,7 +380,7 @@ class LibraryTests(unittest.TestCase):
             self.assertEqual(card.multipliers, {})
             self.assertEqual((card.health, card.xp), (30, 10))
 
-    def test_category_menu(self):
+    def test_library_categories(self):
         self.assertEqual([label for label, _ in CATEGORY_TREE],
                          ["武器", "弹药", "装备", "目标", "特质", "基础机制"])
         offered = {label for label, children in CATEGORY_TREE if not children}
@@ -324,26 +394,6 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(window.section.text(), "全部分类")
         self.assertIsNone(window.section.selected_sections)
         self.assertEqual(len(window.matches), len(self.cards))
-
-        def find_action(menu, label):
-            for action in menu.actions():
-                if action.menu():
-                    found = find_action(action.menu(), label)
-                    if found:
-                        return found
-                elif action.data() and action.data()[0] == label:
-                    return action
-            return None
-
-        compact = ReferenceWindow(self.cards, window.preferences, compact=True)
-        self.addCleanup(compact.close)
-        ammo = find_action(compact.section.menu(), "弹药")
-        ammo.trigger()
-        self.assertEqual(compact.section.selected_label, "弹药")
-        self.assertTrue(any(action.text().startswith("✓ ") for action in compact.section.menu().actions()))
-        ammo.trigger()
-        self.assertEqual(compact.section.text(), "全部分类")
-        self.assertFalse(any(action.text().startswith("✓ ") for action in compact.section.menu().actions()))
 
         counts = {
             "全部武器": 152, "紧凑弹药": 34, "中型弹": 37, "长型弹药": 18,
@@ -453,6 +503,9 @@ class LibraryTests(unittest.TestCase):
         destination.save_translation(second, "本机编辑", "", 200)
         source_panel = TranslationPanel(self.cards, source)
         target_panel = TranslationPanel(self.cards, destination)
+        source_panel.search.setText(first.english_name)
+        target_panel.state.setCurrentText("已修改")
+        self.assertEqual(target_panel.proxy.rowCount(), 2)
         with patch.object(QFileDialog, "getSaveFileName", return_value=(str(backup), "")):
             source_panel.export_button.click()
         self.assertEqual(read_translation_backup(backup), source.translations)
@@ -484,6 +537,7 @@ class LibraryTests(unittest.TestCase):
             self.assertEqual(destination.translated_card(first).summary, "旧译文")
             with patch.object(ImportConfirmation, "exec", confirm_import):
                 target_panel.import_backup()
+            self.assertEqual(target_panel.proxy.rowCount(), 3)
             self.assertEqual(destination.translated_card(first), source.translated_card(first))
             self.assertEqual(destination.translated_card(second).summary, "本机编辑")
             self.assertEqual(destination.translated_card(third), source.translated_card(third))
@@ -494,14 +548,60 @@ class LibraryTests(unittest.TestCase):
             self.assertEqual(error.call_args.args[0], "导入失败")
             self.assertEqual(destination.translated_card(first).wiki_revision, 12345)
 
-    def test_translation_editor_updates_both_windows_and_reloads(self):
+    def test_translation_table_sort_filter_and_edit(self):
+        prefs = Preferences(self.folder / "table.json")
+        panel = TranslationPanel(self.cards, prefs)
+        self.addCleanup(panel.close)
+        panel.resize(760, 560)
+        panel.show()
+        self.app.processEvents()
+        table = panel.entries
+        proxy = panel.proxy
+        panel.category.setCurrentText("步枪")
+        self.assertGreater(proxy.rowCount(), 0)
+        self.assertTrue(all(proxy.index(i, 2).data() == "步枪" for i in range(proxy.rowCount())))
+        panel.category.setCurrentText("首领")
+        panel.state.setCurrentText("默认资料")
+        self.assertEqual(proxy.rowCount(), 5)
+        header = table.horizontalHeader()
+        for column in range(4):
+            point = QPoint(header.sectionViewportPosition(column) + 15, 12)
+            QTest.mouseClick(header.viewport(), Qt.LeftButton, pos=point)
+            self.assertEqual(proxy.sortColumn(), column)
+            order = proxy.sortOrder()
+            QTest.mouseClick(header.viewport(), Qt.LeftButton, pos=point)
+            self.assertNotEqual(proxy.sortOrder(), order)
+        table.sortByColumn(1, Qt.SortOrder.DescendingOrder)
+        names = [proxy.index(i, 1).data() for i in range(5)]
+        self.assertEqual(names, sorted(names, reverse=True))
+        target = next(card for card in self.cards if card.english_name == names[1])
+        pos = table.visualRect(proxy.index(1, 1)).center()
+        with patch("raven.translation_editor.TranslationDialog") as dialog:
+            QTest.mouseClick(table.viewport(), Qt.LeftButton, pos=pos)
+            QTest.mouseDClick(table.viewport(), Qt.LeftButton, pos=pos)
+            dialog.assert_called_once_with(target, prefs, panel)
+            dialog.reset_mock()
+            QTest.keyClick(table, Qt.Key_Return)
+            dialog.assert_called_once_with(target, prefs, panel)
+        self.assertTrue(prefs.save_translation(target, "自定义译文", "", 1))
+        self.assertEqual(proxy.rowCount(), 4)
+        panel.state.setCurrentText("已修改")
+        self.assertEqual(proxy.rowCount(), 1)
+        self.assertEqual(proxy.card_at(table.currentIndex()), target)
+        panel.search.setText("无匹配条目")
+        self.assertFalse(panel.edit.isEnabled())
+        self.assertTrue(panel.export_button.isEnabled())
+        panel.search.clear()
+        self.assertTrue(panel.edit.isEnabled())
+        self.assertEqual(proxy.index(0, 3).data(), "已修改")
+
+    def test_translation_editor_updates_reader_and_reloads(self):
         prefs = Preferences(self.folder / "preferences.json")
         main = ReferenceWindow(self.cards, prefs, cache=self.cache)
-        mini = ReferenceWindow(self.cards, prefs, compact=True)
         panel = main.settings.translations
         panel.search.setText("Butcher")
-        self.assertEqual(len(panel.matches), 1)
-        card = panel.matches[0]
+        self.assertEqual(panel.proxy.rowCount(), 1)
+        card = panel.proxy.card_at(panel.entries.currentIndex())
         dialog = TranslationDialog(card, prefs)
         dialog.summary.setPlainText("手动翻译测试")
         dialog.notes.setPlainText("补充说明测试")
@@ -512,7 +612,6 @@ class LibraryTests(unittest.TestCase):
         dialog.revision.setText("12345")
         dialog.save()
         self.assertIn("手动翻译测试", main.reader.toPlainText())
-        self.assertIn("手动翻译测试", mini.reader.toPlainText())
         self.assertIn("补充说明测试", main.reader.toPlainText())
         self.assertIn("Targets/Butcher?oldid=12345", main.sources.text())
         self.assertEqual(Preferences(prefs.path).translated_card(card).wiki_revision, 12345)
@@ -520,7 +619,6 @@ class LibraryTests(unittest.TestCase):
         self.cache.changed.emit()
         self.assertIn("手动翻译测试", main.reader.toPlainText())
         main.close()
-        mini.close()
 
     def test_single_key_listening(self):
         """裸键走键盘钩子：滤掉注入和长按重复，输入框聚焦时不切图层。"""
@@ -567,7 +665,7 @@ class LibraryTests(unittest.TestCase):
         edit.close()
 
     def test_shortcuts(self):
-        self.assertEqual(shortcut_codes(HOTKEY_LABEL), (3, 0x78))
+        self.assertEqual(shortcut_codes("Ctrl+Alt+F9"), (3, 0x78))
         self.assertEqual(shortcut_codes("Ctrl+Shift+K"), (6, ord("K")))
         self.assertEqual(shortcut_codes("F8"), (0, 0x77))
         self.assertEqual(shortcut_codes("M"), (0, ord("M")))
@@ -586,12 +684,16 @@ class LibraryTests(unittest.TestCase):
 
     def test_settings(self):
         path = self.folder / "preferences.json"
-        path.write_text('{"favorites":["butcher"],"options":{"hotkey":"bad","topmost":0}}')
+        path.write_text(json.dumps({
+            "favorites": ["butcher"],
+            "windows": {"floating": "old", "main": "saved"},
+            "options": {"hotkey": "Ctrl+Alt+F9", "topmost": True, "show_on_start": True},
+        }))
         prefs = Preferences(path)
-        self.assertEqual(prefs.options["hotkey"], HOTKEY_LABEL)
-        self.assertTrue(prefs.options["topmost"])
+        obsolete = {"hotkey", "topmost", "show_on_start"}
+        self.assertTrue(obsolete.isdisjoint(prefs.options))
+        self.assertEqual(prefs.windows, {"main": "saved"})
         main = ReferenceWindow(self.cards, prefs, cache=self.cache)
-        mini = ReferenceWindow(self.cards, prefs, compact=True)
         page = main.settings
         settings_index = main.tabs.indexOf(page)
         self.assertEqual(settings_index, 2)
@@ -604,30 +706,12 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(main.tabs.currentIndex(), 0)
         self.assertFalse(any(button.text() == "应用" for button in page.findChildren(QPushButton)))
         self.assertLessEqual(page.shortcut_editors["quick_mark_hotkey"].maximumWidth(), 430)
-        page.boxes["topmost"].click()
-        self.assertFalse(mini.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
         page.boxes["auto_cache"].click()
-        requested = []
-        page.shortcut_requested.connect(requested.append)
-        page.editor.setKeySequence(QKeySequence("Ctrl+Shift+K"))
-        page.apply()
-        page.editor.setKeySequence(QKeySequence("Shift+R"))
-        page.apply()
-        page.reset()
-        self.assertEqual(requested, ["Ctrl+Shift+K", HOTKEY_LABEL])
-        # Tab 原本会被拿去切换焦点，录入框需要把它当成快捷键录下来。
-        page.editor.setFocus()
-        focused = page.editor.hasFocus()
-        QTest.keyClick(page.editor, Qt.Key.Key_Tab)
-        self.assertEqual(page.editor.keySequence().toString(), "Tab")
-        self.assertEqual(page.editor.hasFocus(), focused)
-        page.apply()
-        self.assertEqual(requested[-1], "Tab")
         overlay_requested = []
         page.overlay_shortcut_requested.connect(overlay_requested.append)
         overlay_editor = page.shortcut_editors["overlay_hotkey"]
         self.assertEqual(overlay_editor.keySequence().toString(), "Ctrl+Alt+F10")
-        overlay_editor.setKeySequence(QKeySequence(HOTKEY_LABEL))
+        overlay_editor.setKeySequence(QKeySequence(prefs.options["overlay_edit_hotkey"]))
         page.apply("overlay_hotkey")
         self.assertIn("重复", page.shortcut_feedback["overlay_hotkey"].text())
         self.assertEqual(overlay_requested, [])
@@ -636,11 +720,21 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(overlay_requested, ["Ctrl+Shift+L"])
         page.reset("overlay_hotkey")
         self.assertEqual(overlay_requested[-1], "Ctrl+Alt+F10")
+        overlay_editor.setKeySequence(QKeySequence("Ctrl+Alt+F9"))
+        page.apply("overlay_hotkey")
+        self.assertEqual(overlay_requested[-1], "Ctrl+Alt+F9")
+        overlay_editor.setFocus()
+        focused = overlay_editor.hasFocus()
+        QTest.keyClick(overlay_editor, Qt.Key.Key_Tab)
+        self.assertEqual(overlay_editor.hasFocus(), focused)
+        page.apply("overlay_hotkey")
+        self.assertEqual(overlay_requested[-1], "Tab")
+        page.reset("overlay_hotkey")
         edit_requested = []
         page.overlay_edit_shortcut_requested.connect(edit_requested.append)
         edit_editor = page.shortcut_editors["overlay_edit_hotkey"]
         self.assertEqual(edit_editor.keySequence().toString(), "Ctrl+Alt+Shift+F10")
-        edit_editor.setKeySequence(QKeySequence(HOTKEY_LABEL))
+        edit_editor.setKeySequence(QKeySequence(OVERLAY_HOTKEY_LABEL))
         page.apply("overlay_edit_hotkey")
         self.assertIn("重复", page.shortcut_feedback["overlay_edit_hotkey"].text())
         self.assertEqual(edit_requested, [])
@@ -652,7 +746,7 @@ class LibraryTests(unittest.TestCase):
         map_requested = []
         page.map_shortcut_requested.connect(lambda key, label: map_requested.append((key, label)))
         mark_editor = page.shortcut_editors["quick_mark_hotkey"]
-        mark_editor.setKeySequence(QKeySequence(HOTKEY_LABEL))
+        mark_editor.setKeySequence(QKeySequence(OVERLAY_HOTKEY_LABEL))
         page.apply("quick_mark_hotkey")
         self.assertIn("重复", page.shortcut_feedback["quick_mark_hotkey"].text())
         self.assertEqual(map_requested, [])
@@ -675,14 +769,14 @@ class LibraryTests(unittest.TestCase):
         self.app.processEvents()
         self.assertEqual(mark_editor.findChild(QLineEdit).text(), "Mouse X1")
         self.assertTrue(prefs.set_option("overlay_hotkey", overlay_requested[0]))
-        prefs.set_option("hotkey", requested[0])
         restored = Preferences(path)
         self.assertFalse(restored.options["auto_cache"])
-        self.assertEqual(restored.options["hotkey"], "Ctrl+Shift+K")
+        saved = json.loads(path.read_text(encoding="utf8"))
+        self.assertTrue(obsolete.isdisjoint(saved["options"]))
+        self.assertNotIn("floating", saved["windows"])
         self.assertEqual(restored.options["overlay_hotkey"], "Ctrl+Shift+L")
         self.assertEqual(restored.favorites, {"butcher"})
         main.close()
-        mini.close()
 
     def test_cache_directory_preference(self):
         prefs = Preferences(self.folder / "cache-prefs" / "preferences.json")
@@ -1037,13 +1131,11 @@ Additional information.
             lambda key: self.app.setStyleSheet(stylesheet(prefs.options[key])) if key == "theme" else None
         )
         main = ReferenceWindow(self.cards, prefs, cache=self.cache)
-        mini = ReferenceWindow(self.cards, prefs, compact=True)
-        for window in (main, mini):
-            self.addCleanup(window.close)
-            window.resize(window.minimumSize())
-            window.show()
-            window.search.setText("Boss")
-            window.navigate(1)
+        self.addCleanup(main.close)
+        main.resize(main.minimumSize())
+        main.show()
+        main.search.setText("Boss")
+        main.navigate(1)
         self.app.processEvents()
         card = main.active_card
         main.favorite_button.click()
@@ -1053,14 +1145,13 @@ Additional information.
             self.app.processEvents()
             self.assertEqual(Preferences(path).options["theme"], key)
             heights[key] = main.entries.sizeHintForRow(0)
-            for window in (main, mini):
-                self.assertEqual(window.theme, key)
-                self.assertEqual(window.search.text(), "Boss")
-                self.assertEqual(window.active_card, card)
-                self.assertTrue(window.favorite_button.isChecked())
-                self.assertIn(card.name, window.banner.accessibleName())
-                self.assertGreater(window.reader.height(), 50)
-                self.assertFalse(window.grab().isNull())
+            self.assertEqual(main.theme, key)
+            self.assertEqual(main.search.text(), "Boss")
+            self.assertEqual(main.active_card, card)
+            self.assertTrue(main.favorite_button.isChecked())
+            self.assertIn(card.name, main.banner.accessibleName())
+            self.assertGreater(main.reader.height(), 50)
+            self.assertFalse(main.grab().isNull())
         self.assertLess(heights["signal"], heights["atlas"])
 
     def test_search_navigation_and_reset(self):
@@ -1087,7 +1178,12 @@ Additional information.
         self.assertEqual(top, window.reader.mapTo(window, QPoint(0, 0)).y())
         self.assertLessEqual(window.preview.height(), window.reader.height())
         self.assertLess(top + window.preview.height(),
-                        window.sources.mapTo(window, QPoint(0, 0)).y())
+                        window.source_toggle.mapTo(window, QPoint(0, 0)).y())
+        self.assertTrue(window.sources.isHidden())
+        window.source_toggle.click()
+        self.assertTrue(window.sources.isVisible())
+        self.assertIn("CC BY-SA 4.0", window.sources.text())
+        window.source_toggle.click()
         window.favorites_only.click()
         window.search.setText("无结果")
         self.assertTrue(window.reset_filters.isVisible())
@@ -1097,52 +1193,40 @@ Additional information.
         self.assertTrue(window.preview_column.isHidden())
         self.assertTrue(window.cache_art.isVisible())
 
-    def test_windows(self):
+    def test_main_window_library_filters(self):
         prefs = Preferences(self.folder / "preferences.json")
         main = ReferenceWindow(self.cards, prefs, cache=self.cache)
-        compact = ReferenceWindow(self.cards, prefs, compact=True)
-        for window in (main, compact):
-            window.resize(window.minimumSize())
-            window.show()
+        main.resize(main.minimumSize())
+        main.show()
         self.app.processEvents()
-        compact.page_buttons[0].click()
-        self.assertEqual(compact.active_card, self.cards[-1])
-        self.assertIsNone(compact.map_page)
-        self.assertFalse(compact.findChildren(MapPage))
-        self.assertEqual(compact.tabs.count(), 1)
-        self.assertTrue(compact.header.tabs.isHidden())
         self.assertIsInstance(main.map_page, MapPage)
-        self.assertFalse(compact.pager.isHidden())
         main.section.set_category("首领")
         self.assertEqual(len(main.matches), 5)
         main.search.setText("SCRAPBEAK")
         main.favorite_button.click()
-        compact.favorites_only.click()
-        self.assertEqual(compact.active_card.id, "scrapbeak")
-        compact.favorite_button.click()
-        self.assertFalse(main.favorite_button.isChecked())
-        self.assertTrue(compact.empty.isVisible())
-        self.assertFalse(compact.page_buttons[1].isEnabled())
+        main.favorites_only.click()
+        self.assertEqual(main.active_card.id, "scrapbeak")
+        main.favorite_button.click()
+        self.assertTrue(main.empty.isVisible())
         main.search.setText("无匹配")
         self.assertIsNone(main.active_card)
-        for window in (main, compact):
-            window.favorites_only.setChecked(False)
-            window.section.set_category("消耗品")
-            window.search.setText("弹药箱")
-            self.assertEqual(window.active_card.id, "consumable-ammo-box")
-            window.section.set_category("工具")
-            self.assertIsNone(window.active_card)
-            window.search.setText("急救包")
-            self.assertEqual(window.active_card.id, "tool-first-aid-kit")
-            window.section.set_category("特殊长型弹药")
-            window.search.setText("Mosin-Nagant")
-            self.assertTrue(window.matches)
-            window.section.set_category("全部武器")
-            window.search.setText("棒球棍")
-            self.assertEqual(window.active_card.id, "weapon-baseball-bat")
-            window.section.set_category("弹药")
-            window.search.setText("达姆弹")
-            self.assertEqual(window.active_card.wiki_key, "Ammo#Dumdum_Ammo")
+        main.favorites_only.setChecked(False)
+        main.section.set_category("消耗品")
+        main.search.setText("弹药箱")
+        self.assertEqual(main.active_card.id, "consumable-ammo-box")
+        main.section.set_category("工具")
+        self.assertIsNone(main.active_card)
+        main.search.setText("急救包")
+        self.assertEqual(main.active_card.id, "tool-first-aid-kit")
+        main.section.set_category("特殊长型弹药")
+        main.search.setText("Mosin-Nagant")
+        self.assertTrue(main.matches)
+        main.section.set_category("全部武器")
+        main.search.setText("棒球棍")
+        self.assertEqual(main.active_card.id, "weapon-baseball-bat")
+        main.section.set_category("弹药")
+        main.search.setText("达姆弹")
+        self.assertEqual(main.active_card.wiki_key, "Ammo#Dumdum_Ammo")
         self.assertIn("Ammo?oldid=15590#Dumdum_Ammo", main.sources.text())
         self.assertTrue(main.artwork.isHidden())
         main.section.set_category("塔罗牌")
@@ -1151,8 +1235,7 @@ Additional information.
         self.assertIn("File:Tarot_Card_The_Fool.png", main.artwork.text())
         main.search.setText("地图集")
         self.assertIn("File:Consumable_Tarot_Card_The_Atlas.png", main.artwork.text())
-        for window in (main, compact):
-            window.close()
+        main.close()
 
     def test_tarot_image_cache(self):
         card = next(card for card in self.cards if card.id == "tarot-fool")
@@ -1881,7 +1964,7 @@ Additional information.
         }), encoding="utf-8")
         self.assertTrue(cache.load())
         prefs = Preferences(self.folder / "direct-overlay-preferences.json")
-        page = MapPage(prefs, False, maps=cache)
+        page = MapPage(prefs, maps=cache)
         self.addCleanup(page.close)
         with patch.object(MapOverlay, "start_alignment") as start:
             self.assertTrue(page.toggle_map_overlay())
@@ -1915,7 +1998,7 @@ Additional information.
         }), encoding="utf-8")
         self.assertTrue(cache.load())
         prefs = Preferences(self.folder / "reset-overlay-preferences.json")
-        page = MapPage(prefs, False, maps=cache)
+        page = MapPage(prefs, maps=cache)
         self.addCleanup(page.close)
         self.assertTrue(page.toggle_map_overlay())
         overlay = page.get_overlay()
@@ -1968,7 +2051,7 @@ Additional information.
         prefs = Preferences(self.folder / "multi-map-preferences.json")
         folder = prefs.cache_root / "maps"
         maps = WikiMapCache(folder)
-        page = MapPage(prefs, False, maps=maps)
+        page = MapPage(prefs, maps=maps)
         self.addCleanup(page.close)
         cases = {
             "lawson": ("Lawson Delta", 4962, 22, 7),
@@ -2090,7 +2173,7 @@ Additional information.
         self.assertTrue(cache.load())
 
         prefs = Preferences(self.folder / "map-preferences.json")
-        page = MapPage(prefs, False, maps=cache)
+        page = MapPage(prefs, maps=cache)
 
         def legend_row(group):
             return page.legend_rows[group]
@@ -2106,28 +2189,28 @@ Additional information.
         self.assertIs(page.view.map_background, cache.pixmap)
         self.assertEqual(page.legend.topLevelItemCount(), 14)
         self.assertFalse(hasattr(page, "event_legend"))
-        self.assertEqual(legend_row("Compounds").text(0), "据点  16")
-        self.assertEqual(legend_row("Boss_Lairs").text(0), "首领巢穴  25")
-        self.assertEqual(legend_row("Spawn_Points").text(0), "出生点  26")
-        self.assertEqual(legend_row("Extraction_Points").text(0), "撤离点  15")
-        self.assertEqual(legend_row("Towers").text(0), "塔楼  17")
-        self.assertEqual(legend_row("Beetle_Spawns").text(0), "甲虫巢穴  7")
-        self.assertEqual(legend_row("Arsenals").text(0), "军械库  1")
-        self.assertEqual(legend_row("Easter_Eggs").text(0), "彩蛋  1")
+        self.assertEqual((legend_row("Compounds").text(0), legend_row("Compounds").text(1)), ("据点", "16"))
+        self.assertEqual((legend_row("Boss_Lairs").text(0), legend_row("Boss_Lairs").text(1)), ("首领巢穴", "25"))
+        self.assertEqual((legend_row("Spawn_Points").text(0), legend_row("Spawn_Points").text(1)), ("出生点", "26"))
+        self.assertEqual((legend_row("Extraction_Points").text(0), legend_row("Extraction_Points").text(1)), ("撤离点", "15"))
+        self.assertEqual((legend_row("Towers").text(0), legend_row("Towers").text(1)), ("塔楼", "17"))
+        self.assertEqual((legend_row("Beetle_Spawns").text(0), legend_row("Beetle_Spawns").text(1)), ("甲虫巢穴", "7"))
+        self.assertEqual((legend_row("Arsenals").text(0), legend_row("Arsenals").text(1)), ("军械库", "1"))
+        self.assertEqual((legend_row("Easter_Eggs").text(0), legend_row("Easter_Eggs").text(1)), ("彩蛋", "1"))
         for ignored in ("Watch_Tower", "Hunting_Tower", "CC_Spawns",
                         "Event_Spawns", "DT_Spawns", "RtH_Spawns"):
             self.assertNotIn(ignored, page.legend_rows)
             self.assertFalse(any(key[1].startswith(ignored + ":") for key in page.markers))
-        self.assertEqual(legend_row("Christmas_Crates").text(0), "圣诞货箱  5")
+        self.assertEqual((legend_row("Christmas_Crates").text(0), legend_row("Christmas_Crates").text(1)), ("圣诞货箱", "5"))
         self.assertEqual(legend_row("Christmas_Crates").checkState(0), Qt.CheckState.Unchecked)
         self.assertEqual(legend_row("Compounds").checkState(0), Qt.CheckState.Checked)
         self.assertEqual(legend_row("Spawn_Points").checkState(0), Qt.CheckState.Unchecked)
         self.assertFalse(page.markers[("wiki", "Spawn_Points:0")][0].isVisible())
-        self.assertEqual(legend_row("Workbenches").text(0), "工作台  32")
-        self.assertEqual(legend_row("Supply_Points").text(0), "补给点  22")
-        self.assertEqual(legend_row("Cash_Registers").text(0), "收银机  85")
-        self.assertEqual(legend_row("Rotjaw_Spawns").text(0), "腐鳄  20")
-        self.assertEqual(legend_row("Hellborn_Spawns").text(0), "地狱火  5")
+        self.assertEqual((legend_row("Workbenches").text(0), legend_row("Workbenches").text(1)), ("工作台", "32"))
+        self.assertEqual((legend_row("Supply_Points").text(0), legend_row("Supply_Points").text(1)), ("补给点", "22"))
+        self.assertEqual((legend_row("Cash_Registers").text(0), legend_row("Cash_Registers").text(1)), ("收银机", "85"))
+        self.assertEqual((legend_row("Rotjaw_Spawns").text(0), legend_row("Rotjaw_Spawns").text(1)), ("腐鳄", "20"))
+        self.assertEqual((legend_row("Hellborn_Spawns").text(0), legend_row("Hellborn_Spawns").text(1)), ("地狱火", "5"))
         rotjaw_key = ("wiki", "Rotjaw_Spawns:0")
         hellborn_key = ("wiki", "Hellborn_Spawns:0")
         rotjaw = page.markers[rotjaw_key][0]
@@ -2184,17 +2267,17 @@ Additional information.
         self.assertEqual(page.cache_button.text(), "更新地图")
         self.assertIn("已缓存", page.cache_status.text())
         self.assertIn("来源与许可", page.cache_status.text())
-        self.assertTrue(page.cache_details.isHidden())
+        self.assertTrue(page.source_dialog.isHidden())
         self.assertTrue(page.cache_feedback.isHidden())
         page.cache_status.linkActivated.emit("details")
-        self.assertFalse(page.cache_details.isHidden())
+        self.assertFalse(page.source_dialog.isHidden())
         self.assertIn("Wiki 修订 16537 · 2026-12-12", page.cache_details.text())
         self.assertIn("CC BY-SA", page.cache_details.text())
         self.assertIn("Crytek", page.cache_details.text())
         self.assertIn("Before The Hunt", page.cache_details.text())
         self.assertIn("2.10.1.14", page.cache_details.text())
         page.cache_status.linkActivated.emit("details")
-        self.assertTrue(page.cache_details.isHidden())
+        self.assertTrue(page.source_dialog.isHidden())
 
         with patch.object(cache, "_get"):
             page.cache_button.click()
@@ -2258,22 +2341,10 @@ Additional information.
         self.assertEqual(page.selected_marker(), marker)
         self.assertTrue(page.rename.isEnabled())
 
-        compact = MapPage(prefs, True, maps=cache)
-        self.assertTrue(compact.wiki)
-        self.assertEqual(compact.view.bounds, WIKI_BOUNDS)
-        self.assertIsNone(compact.cache_button)
-        self.assertIsNone(compact.legend)
-        self.assertIn(("wiki", "Compounds:0"), compact.markers)
-        self.assertNotIn(("wiki", "Spawn_Points:0"), compact.markers)
-        self.assertIn(marker_key, compact.markers)
-        self.assertEqual(compact.results.count(), 1)
-        compact.activate_marker(marker_key)
-        self.assertIsNotNone(compact.results.currentItem())
-
         legend_row("Cash_Registers").setCheckState(0, Qt.CheckState.Checked)
         legend_row("Compounds").setCheckState(0, Qt.CheckState.Unchecked)
 
-        reopened = MapPage(Preferences(prefs.path), False, maps=cache)
+        reopened = MapPage(Preferences(prefs.path), maps=cache)
         self.addCleanup(reopened.close)
         self.assertFalse(reopened.markers[("wiki", "Compounds:0")][0].isVisible())
         self.assertTrue(reopened.markers[("wiki", "Spawn_Points:0")][0].isVisible())
@@ -2292,19 +2363,19 @@ Additional information.
         self.assertTrue(page.select_map("lawson"))
         self.assertFalse(page.cache_button.isHidden())
         self.assertEqual(page.cache_button.text(), "缓存地图")
-        self.assertTrue(page.cache_status.isHidden())
-        self.assertTrue(page.cache_details.isHidden())
+        self.assertIn("未缓存", page.cache_status.text())
+        self.assertTrue(page.source_dialog.isHidden())
         self.assertTrue(page.cache_feedback.isHidden())
         self.assertTrue(page.select_map("stillwater"))
         self.assertFalse(page.cache_button.isHidden())
         self.assertFalse(page.cache_status.isHidden())
-        self.assertTrue(page.cache_details.isHidden())
+        self.assertTrue(page.source_dialog.isHidden())
         cache.set_folder(self.folder / "empty-map-cache")
         self.assertEqual(page.cache_button.text(), "缓存地图")
-        self.assertTrue(page.cache_status.isHidden())
+        self.assertIn("未缓存", page.cache_status.text())
         self.assertTrue(page.cache_feedback.isHidden())
 
-        plain = MapPage(Preferences(self.folder / "plain-preferences.json"), False)
+        plain = MapPage(Preferences(self.folder / "plain-preferences.json"))
         self.assertFalse(plain.wiki)
         self.assertEqual(plain.view.bounds, MAP_BOUNDS)
         self.assertEqual(len(plain.markers), 16)
@@ -2338,7 +2409,7 @@ Additional information.
                 "markers": {},
             }), encoding="utf-8")
         maps = WikiMapCache(folder)
-        page = MapPage(prefs, False, maps=maps)
+        page = MapPage(prefs, maps=maps)
         self.addCleanup(page.close)
         self.assertEqual(prefs.options["map_layers"], ["Compounds"])
 
@@ -2347,7 +2418,7 @@ Additional information.
                 self.assertTrue(page.select_map(map_id))
                 self.assertTrue(page.wiki)
                 row = page.legend_rows["Christmas_Crates"]
-                self.assertEqual(row.text(0), "圣诞货箱  5")
+                self.assertEqual((row.text(0), row.text(1)), ("圣诞货箱", "5"))
                 self.assertEqual(row.checkState(0), Qt.CheckState.Unchecked)
                 keys = [("wiki", f"Christmas_Crates:{index}") for index in range(5)]
                 self.assertEqual([page.markers[key][0].pos().toTuple() for key in keys],
@@ -2390,7 +2461,7 @@ Additional information.
                 "markers": marker_fixture,
             }, ensure_ascii=False), encoding="utf-8")
         maps = WikiMapCache(folder)
-        page = MapPage(prefs, False, maps=maps)
+        page = MapPage(prefs, maps=maps)
         self.addCleanup(page.close)
         expected_towers = {"stillwater": 17, "lawson": 21, "desalle": 18, "mammon": 10}
         expected_spawns = {"stillwater": 26, "lawson": 26, "desalle": 35, "mammon": 42}
@@ -2406,14 +2477,14 @@ Additional information.
                 rows = page.legend_rows
                 self.assertTrue(page.wiki)
                 self.assertTrue(core <= set(rows))
-                self.assertEqual(rows["Compounds"].text(0), "据点  16")
-                self.assertEqual(rows["Boss_Lairs"].text(0), f"首领巢穴  {expected_boss[map_id]}")
-                self.assertEqual(rows["Spawn_Points"].text(0), f"出生点  {expected_spawns[map_id]}")
-                self.assertEqual(rows["Towers"].text(0), f"塔楼  {expected_towers[map_id]}")
-                self.assertEqual(rows["Christmas_Crates"].text(0), "圣诞货箱  5")
-                self.assertEqual(rows["Arsenals"].text(0), "军械库  1")
-                self.assertEqual(rows["Brute_Spawns"].text(0), "蛮兽刷新点  1")
-                self.assertEqual(rows["Easter_Eggs"].text(0), "彩蛋  1")
+                self.assertEqual((rows["Compounds"].text(0), rows["Compounds"].text(1)), ("据点", "16"))
+                self.assertEqual((rows["Boss_Lairs"].text(0), rows["Boss_Lairs"].text(1)), ("首领巢穴", f"{expected_boss[map_id]}"))
+                self.assertEqual((rows["Spawn_Points"].text(0), rows["Spawn_Points"].text(1)), ("出生点", f"{expected_spawns[map_id]}"))
+                self.assertEqual((rows["Towers"].text(0), rows["Towers"].text(1)), ("塔楼", f"{expected_towers[map_id]}"))
+                self.assertEqual((rows["Christmas_Crates"].text(0), rows["Christmas_Crates"].text(1)), ("圣诞货箱", "5"))
+                self.assertEqual((rows["Arsenals"].text(0), rows["Arsenals"].text(1)), ("军械库", "1"))
+                self.assertEqual((rows["Brute_Spawns"].text(0), rows["Brute_Spawns"].text(1)), ("蛮兽刷新点", "1"))
+                self.assertEqual((rows["Easter_Eggs"].text(0), rows["Easter_Eggs"].text(1)), ("彩蛋", "1"))
                 self.assertFalse(hasattr(page, "event_legend"))
                 for ignored in ("Watch_Tower", "Hunting_Tower", "CC_Spawns",
                                 "Event_Spawns", "DT_Spawns", "RtH_Spawns"):
@@ -2428,7 +2499,7 @@ Additional information.
             "pins": [{"id": "old-pin", "name": "Old pin", "x": 100, "y": 200}],
         }), encoding="utf-8")
         prefs = Preferences(path)
-        page = MapPage(prefs, False)
+        page = MapPage(prefs)
         self.addCleanup(page.close)
         self.assertEqual(page.map_tabs.count(), 4)
         self.assertEqual(page.map_ids(), ("stillwater", "lawson", "desalle", "mammon"))
@@ -2442,7 +2513,7 @@ Additional information.
         self.assertEqual(len(reopened.marker_categories), 1)
         self.assertEqual(next(iter(reopened.marker_categories.values())).name, "个人标记")
 
-    def test_map_tabs_show_cache_state_and_keep_dropdown_only_in_compact_mode(self):
+    def test_map_tabs_show_cache_state_and_persist_selection(self):
         path = self.folder / "map-tabs-preferences.json"
         prefs = Preferences(path)
         folder = self.folder / "map-tabs-cache"
@@ -2456,11 +2527,10 @@ Additional information.
 
         write_cache("stillwater")
         maps = WikiMapCache(folder)
-        page = MapPage(prefs, False, maps=maps)
+        page = MapPage(prefs, maps=maps)
         self.addCleanup(page.close)
         tabs = page.map_tabs
         self.assertIsInstance(tabs, SegmentedTabBar)
-        self.assertIsNone(page.selector)
         self.assertEqual(tabs.accessibleName(), "选择地图")
         self.assertEqual(
             [tabs.tabText(index) for index in range(tabs.count())],
@@ -2510,17 +2580,10 @@ Additional information.
         prefs.set_option("theme", "atlas")
         self.assertEqual(tabs.indicator_color().name(), PALETTES["atlas"].accent)
 
-        compact = MapPage(prefs, True, maps=maps)
-        self.addCleanup(compact.close)
-        self.assertIsNone(compact.map_tabs)
-        self.assertIsNotNone(compact.selector)
-        self.assertEqual(compact.selector.count(), 4)
-        self.assertEqual(compact.current_map_id(), "stillwater")
-        compact.selector.setCurrentIndex(compact.selector.findData("lawson"))
-        self.assertEqual(compact.current_map_id(), "lawson")
+        self.assertTrue(page.select_map("lawson"))
         self.assertEqual(prefs.options["map_id"], "lawson")
 
-        reopened = MapPage(Preferences(path), False, maps=maps)
+        reopened = MapPage(Preferences(path), maps=maps)
         self.addCleanup(reopened.close)
         self.assertEqual(reopened.map_tabs.currentIndex(), 1)
         self.assertEqual(reopened.current_map_id(), "lawson")
@@ -2531,7 +2594,7 @@ Additional information.
         category = prefs.add_category("Lookup")
         for index in range(8):
             prefs.add_marker(category.id, f"Lookup Point {index}", 100 + index * 30, 200, "stillwater")
-        page = MapPage(prefs, False)
+        page = MapPage(prefs)
         self.addCleanup(page.close)
         page.resize(880, 620)
         page.show()
@@ -2732,25 +2795,93 @@ Additional information.
         self.assertEqual(prefs.markers["m4"].x, -5.5)
         self.assertNotIn("personal", prefs.options["map_layers"])
 
+    def test_map_tools_layout_selection_and_layer_scope(self):
+        folder = self.folder / "map-tools"
+        folder.mkdir()
+        (folder / "stillwater-map.png").write_bytes(make_png())
+        (folder / "stillwater.json").write_text(json.dumps({
+            "schema": 1, "map_id": "stillwater", "revision": 1, "markers": {},
+        }), encoding="utf-8")
+        prefs = Preferences(folder / "prefs.json")
+        for index in range(8):
+            category = prefs.add_category(f"路线{index}")
+        marker = prefs.add_marker(category.id, "集合点", 500, 500, "stillwater")
+        prefs.set_option("map_layers", [*prefs.options["map_layers"], "OtherMap"])
+        window = ReferenceWindow(load_cards(), prefs, maps=WikiMapCache(folder), hunt_only=True)
+        self.addCleanup(window.close)
+        page = window.map_page
+        window.tabs.setCurrentWidget(page)
+        window.show()
+        kept = set(prefs.options["map_layers"]) - set(page.legend_rows)
+        self.assertIn(custom_layer_key(category.id), kept)
+        self.assertIn("OtherMap", kept)
+        for action, expected in zip(page.layer_menu.actions(), [set(page.legend_rows), set(), {"Compounds"}]):
+            action.trigger()
+            self.assertEqual(set(prefs.options["map_layers"]), expected | kept)
+            self.assertEqual(page.legend_title.text(), f"已显示 {len(expected)} / {len(page.legend_rows)}")
+        for theme, size in (("copper", (660, 480)), ("atlas", (900, 620)), ("signal", (1120, 740))):
+            with self.subTest(theme=theme):
+                prefs.set_option("theme", theme)
+                window.setStyleSheet(stylesheet(theme))
+                window.resize(*size)
+                page.tool_tabs.setCurrentIndex(0)
+                self.app.processEvents()
+                self.assertEqual(window.size().toTuple(), size)
+                self.assertTrue(page.map_tabs.rect().contains(page.map_tabs.tabRect(3)))
+                self.assertEqual(bool(page.cache_button.text()), size[0] > 660)
+                self.assertTrue(page.hint.isHidden())
+                self.assertTrue(page.legend.isVisible())
+                self.assertEqual(page.view.geometry().bottomRight() -
+                                 page.view_buttons["info"].geometry().bottomRight(), QPoint(12, 12))
+                page.activate_marker(("marker", marker.id))
+                QTest.qWait(220)
+                tree = page.categories
+                self.assertTrue(tree.isVisible())
+                self.assertTrue(tree.viewport().rect().contains(tree.visualItemRect(tree.currentItem())))
+                for control in (page.search, page.add, page.remove, page.opacity, page.cache_status):
+                    self.assertTrue(control.isVisible())
+                    self.assertTrue(page.panel.rect().contains(control.mapTo(page.panel, control.rect().bottomRight())))
+                width = page.view.width()
+                zoom = page.view.transform().m11()
+                scroll = tree.verticalScrollBar().value()
+                with patch("raven.map_page.system_animations_enabled", return_value=False):
+                    page.tools_toggle.click()
+                    self.app.processEvents()
+                    self.assertGreater(page.view.width(), width)
+                    page.tools_toggle.click()
+                    self.app.processEvents()
+                self.assertEqual(page.view.width(), width)
+                self.assertEqual(page.view.transform().m11(), zoom)
+                self.assertEqual(page.selected_marker(), marker)
+                self.assertEqual(tree.verticalScrollBar().value(), scroll)
+                page.clear_marker_selection()
+
     def test_category_menu_button_fits_viewport_with_and_without_scrollbar(self):
         prefs = Preferences(self.folder / "marker-focus.json")
-        page = MapPage(prefs, False, maps=WikiMapCache(self.folder))
+        page = MapPage(prefs, maps=WikiMapCache(self.folder))
         self.addCleanup(page.close)
         page.setStyleSheet(stylesheet("copper"))
         page.resize(900, 620)
         page.show()
+        page.tool_tabs.setCurrentIndex(1)
         tree = page.categories
-        for count in range(1, 6):
+        for count in range(1, 21):
             prefs.add_category(f"图注{count}")
-            if count not in (1, 5):
+            if count not in (1, 5, 20):
                 continue
             with self.subTest(count=count):
                 self.app.processEvents()
                 button = tree.itemWidget(tree.topLevelItem(0), 2)
                 button.setFocus()
                 self.app.processEvents()
-                self.assertEqual(tree.verticalScrollBar().isVisible(), count > 4)
+                self.assertEqual(tree.verticalScrollBar().isVisible(), count == 20)
                 self.assertTrue(tree.viewport().rect().contains(button.geometry()))
+                self.assertEqual(button.size().toTuple(), (30, 34))
+                self.assertGreaterEqual(tree.width() - tree.viewport().width(), 4)
+                row = tree.topLevelItem(0)
+                row.setText(1, "128")
+                page.size_count_column(tree)
+                self.assertGreaterEqual(tree.columnWidth(1), tree.fontMetrics().horizontalAdvance("128") + 16)
 
     def test_custom_marker_page_ui_selection_opacity_and_gestures(self):
         prefs = Preferences(self.folder / "marker-ui-preferences.json")
@@ -2766,7 +2897,7 @@ Additional information.
             "schema": 1, "map_id": "stillwater", "revision": 1, "markers": {},
         }), encoding="utf-8")
         maps = WikiMapCache(folder)
-        page = MapPage(prefs, False, maps=maps)
+        page = MapPage(prefs, maps=maps)
         self.addCleanup(page.close)
         page.resize(900, 620)
         page.show()
@@ -2794,7 +2925,7 @@ Additional information.
         page.category_rows[category.id].setCheckState(0, Qt.CheckState.Checked)
         self.assertTrue(first_item.isVisible())
 
-        self.assertEqual(page.category_count.text(), "2")
+        self.assertEqual(page.category_count.text(), "2 个分类")
         more = page.categories.itemWidget(page.category_rows[other.id], 2)
         with patch.object(page.category_menu, "popup") as popup:
             more.click()
@@ -2829,7 +2960,17 @@ Additional information.
         page.select_area(QRectF(290, 290, 20, 20))
         self.assertEqual(page.selected_keys, {third_key})
         self.assertEqual(page.selected_key, third_key)
+        self.assertEqual(page.tool_tabs.currentIndex(), 1)
+        self.assertEqual(page.active_category_id, other.id)
+        self.assertEqual(page.selection_count.text(), "丙 · 伏击")
+        page.tool_tabs.setCurrentIndex(0)
+        page.refresh_results()
+        self.assertEqual(page.tool_tabs.currentIndex(), 0)
+        page.activate_marker(third_key)
+        self.assertEqual(page.tool_tabs.currentIndex(), 1)
         page.clear_marker_selection()
+        self.assertEqual(page.tool_tabs.currentIndex(), 1)
+        page.categories.setCurrentItem(page.category_rows[category.id])
         self.assertEqual(page.selected_keys, set())
         self.assertFalse(page.remove.isEnabled())
         page.action_animation.setCurrentTime(page.action_animation.duration())
@@ -3198,7 +3339,6 @@ Additional information.
         self.assertEqual([window.header.tabs.tabText(index)
                           for index in range(window.header.tabs.count())],
                          ["资料库", "地图", "设置"])
-        self.assertFalse(window.window_button.isHidden())
 
         shell.set_current_index(2)
         window.select_game(1)
@@ -3206,8 +3346,6 @@ Additional information.
         self.assertTrue(window.tabs.isHidden())
         self.assertTrue(window.header.tabs.isHidden())
         self.assertFalse(shell.isHidden())
-        self.assertTrue(window.window_button.isHidden())
-        self.assertIsNone(window.shortcut)
         self.assertTrue(window.library_hint.isHidden())
         self.assertTrue(window.footer_bar.isHidden())
         self.assertFalse(window.find.isEnabled())
@@ -3220,8 +3358,6 @@ Additional information.
         self.assertFalse(window.header.tabs.isHidden())
         self.assertTrue(shell.isHidden())
         self.assertFalse(window.footer_bar.isHidden())
-        self.assertFalse(window.window_button.isHidden())
-        self.assertIsNone(window.shortcut)
         self.assertFalse(window.library_hint.isHidden())
         self.assertTrue(window.find.isEnabled())
         self.assertEqual(window.body_layout.contentsMargins().left(), 20)
@@ -3237,31 +3373,12 @@ Additional information.
         self.addCleanup(window.close)
         window.show()
         self.app.processEvents()
-        self.assertIsNone(window.shortcut)
         self.assertIn("Ctrl K", window.library_hint.text())
         self.assertFalse(window.library_hint.isHidden())
         labels = [label.text() for label in window.footer_bar.findChildren(QLabel)]
         self.assertFalse(any("显示或隐藏速查窗" in text for text in labels))
         self.assertEqual([label.text() for label in window.footer_bar.findChildren(QLabel)],
                          [window.library_hint.text()])
-
-    def test_compact_shortcut_shows_bare_key_and_syncs(self):
-        prefs = Preferences(self.folder / "compact-shortcut.json")
-        mini = ReferenceWindow(self.cards, prefs, compact=True)
-        self.addCleanup(mini.close)
-        mini.show()
-        mini.set_hotkey_available(True)
-        self.assertFalse(mini.shortcut.isHidden())
-        self.assertEqual(mini.shortcut.text(), prefs.options["hotkey"])
-        self.assertIn("显示或隐藏速查窗", mini.shortcut.toolTip())
-        mini.set_hotkey_available(False)
-        self.assertTrue(mini.shortcut.isHidden())
-        self.assertEqual(mini.shortcut.text(), "")
-
-        self.assertTrue(prefs.set_option("hotkey", "Ctrl+Shift+K"))
-        mini.set_hotkey_available(True)
-        self.assertEqual(mini.shortcut.text(), "Ctrl+Shift+K")
-        self.assertFalse(mini.shortcut.isHidden())
 
     def test_cache_progress_shares_footer_without_shifting_content(self):
         prefs = Preferences(self.folder / "footer-cache.json")
@@ -3297,27 +3414,6 @@ Additional information.
                 self.assertTrue(count.isHidden())
                 self.assertEqual(index, window.index_panel.geometry())
                 self.assertEqual(card, window.card.geometry())
-
-    def test_hotkey_failure_uses_status_line_and_recovers(self):
-        prefs = Preferences(self.folder / "hotkey-status.json")
-        window = ReferenceWindow(self.cards, prefs)
-        self.addCleanup(window.close)
-        window.show()
-        window.set_hotkey_available(False)
-        self.assertFalse(window.status.isHidden())
-        self.assertEqual(window.status.status, "failed")
-        self.assertIn("注册失败", window.status.message())
-        self.assertIn(prefs.options["hotkey"], window.status.message())
-        self.assertIn(prefs.options["hotkey"], window.status.accessibleName())
-
-        window.status.show_done("其他状态")
-        window.set_hotkey_available(True)
-        self.assertEqual(window.status.status, "done")
-        self.assertEqual(window.status.message(), "其他状态")
-
-        window.set_hotkey_available(False)
-        window.set_hotkey_available(True)
-        self.assertTrue(window.status.isHidden())
 
     def test_status_line_tracks_cache_and_errors(self):
         images = ImageCache(self.folder / "status-images")
@@ -4428,7 +4524,7 @@ Additional information.
 
         self.assertEqual(
             set(page.shortcut_editors),
-            {"hotkey", "overlay_hotkey", "overlay_edit_hotkey", "quick_mark_hotkey",
+            {"overlay_hotkey", "overlay_edit_hotkey", "quick_mark_hotkey",
              "quick_mark_remove_hotkey", "quick_mark_clear_hotkey"},
         )
         self.assertEqual(set(shell.shortcut_editors), set(TARKOV_SHORTCUTS))
@@ -4443,7 +4539,7 @@ Additional information.
         self.assertIn("重复", shell.shortcut_feedback[key].text())
         self.assertEqual(requested, [])
 
-        self.assertTrue(prefs.set_option("hotkey", "M"))
+        self.assertTrue(prefs.set_option("overlay_hotkey", "M"))
         shell.shortcut_editors[key].setKeySequence(QKeySequence("M"))
         shell._apply_shortcut(key)
         self.assertEqual(requested, [(key, "M")])

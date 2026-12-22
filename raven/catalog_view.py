@@ -61,7 +61,7 @@ class EntryDelegate(QStyledItemDelegate):
         self.window = window
 
     def sizeHint(self, option, index):
-        return QSize(100, 42 if self.window.theme == "signal" else 58)
+        return QSize(100, 42 if self.window.theme == "signal" else 52)
 
     def paint(self, painter, option, index):
         card = self.window.matches[index.row()]
@@ -85,28 +85,19 @@ class EntryDelegate(QStyledItemDelegate):
             painter.drawRoundedRect(3, 8, 3, h - 16, 1, 1)
         primary = colors.text if not selected else colors.accent
         secondary = colors.muted
-        icon_color = colors.accent if selected else colors.muted
-        star_space = 26 if saved else 8
-        if saved:
-            glyph("star", colors.accent, True).paint(painter, w - 23, h // 2 - 7, 13, 13)
-        if theme == "signal":
-            glyph(section_icon(card.section), icon_color).paint(painter, 13, h // 2 - 7, 14, 14)
-            end = w - star_space
-            line(painter, QRect(35, 0, max(40, end - 35), h), card.name, font(14, selected), primary)
-            english_width = min(150, max(0, int(w * 0.36)))
-            if w > 300:
-                face = font(11)
-                label = QFontMetrics(face).elidedText(
-                    card.english_name, Qt.TextElideMode.ElideRight, english_width)
-                painter.setPen(QColor(secondary))
-                painter.setFont(face)
-                painter.drawText(QRect(w - star_space - english_width, 0, english_width, h),
-                                 Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, label)
-        else:
-            glyph(section_icon(card.section), icon_color).paint(painter, 14, h // 2 - 9, 18, 18)
-            end = w - star_space
-            line(painter, QRect(42, 5, max(30, end - 42), 24), card.name, font(15, selected), primary)
-            line(painter, QRect(42, 29, max(30, end - 42), 22), card.english_name, font(12), secondary)
+        left = 12
+        if self.window.section.selected_sections is None and w >= 218:
+            glyph(section_icon(card.section), colors.accent if selected else secondary).paint(
+                painter, 12, h // 2 - 8, 16, 16)
+            left = 36
+        if saved or hovered:
+            glyph("star", colors.accent if saved else secondary, saved).paint(painter, w - 22, h // 2 - 8, 16, 16)
+        width = w - left - (28 if saved or hovered else 6)
+        dense = theme == "signal"
+        line(painter, QRect(left, 1 if dense else 5, width, 21), card.name,
+             font(13 if dense else 14, selected), primary)
+        line(painter, QRect(left, 20 if dense else 26, width, 18), card.english_name,
+             font(11 if dense else 12), secondary)
         painter.restore()
 
 
@@ -268,12 +259,12 @@ class EntryBanner(QWidget):
         elif illustrated:
             space = max(60, self.item.x() - x - 16)
         title = self.card.name
-        title_size = 22 if small else 31
+        title_size = (20 if h < 76 else 24) if small else 31
         minimum = 15 if small and self.item.pixmap is not None else 17
         while title_size > minimum and QFontMetrics(font(title_size, True)).horizontalAdvance(title) > space:
             title_size -= 1
         if small:
-            label_y, title_y, english_y = 9, 20, h - 26
+            label_y, title_y, english_y = 7, (h - 34) // 2, h - 23
             section_face = font(11, True)
             english_face = font(11)
         else:
@@ -284,7 +275,10 @@ class EntryBanner(QWidget):
             english_face = font(13, False, "Georgia" if theme != "signal" else "Microsoft YaHei UI")
 
         glyph(section_icon(self.card.section), colors.accent).paint(painter, x, label_y + 1, 13, 13)
-        line(painter, QRect(x + 19, label_y - 2, space - 19, 19), self.card.section,
+        category = self.card.section
+        if self.card.ammo_type and self.card.ammo_type != category:
+            category += "  ·  " + self.card.ammo_type
+        line(painter, QRect(x + 19, label_y - 2, space - 19, 19), category,
              section_face, colors.accent)
         line(painter, QRect(x, title_y, space, title_size + 12), title,
              font(title_size, True), colors.text)

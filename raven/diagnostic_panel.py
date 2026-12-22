@@ -37,6 +37,8 @@ class DiagnosticPanel(QObject):
         self.settings.diagnostic_toggle.setText("停止并导出" if recording else "开始记录…")
         self.settings.diagnostic_export.setEnabled(self.batch is not None)
         self.settings.diagnostic_export.setText("重试导出…" if self.failed else "导出副本…")
+        state = "导出失败" if self.failed else "记录中" if recording else ""
+        self.settings.diagnostic_header.setText("性能诊断" + (f"  ·  {state}" if state else ""))
         if self.batch is None:
             self.settings.diagnostic_info.setText("未记录" if ready else "未记录 · 需开启自动识别并确认单键已生效")
 
@@ -78,6 +80,7 @@ class DiagnosticPanel(QObject):
             target = self.batch.export(folder)
         except OSError:
             logging.warning("Hunt diagnostic export failed")
+            self.settings.diagnostic_header.setChecked(True)
             if not recording:
                 self.failed = True
             state = "记录中" if recording else "已停止"

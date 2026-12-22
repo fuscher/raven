@@ -10,7 +10,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
 
-from raven.library import Preferences
+from raven.library import Preferences, load_cards
 from raven.settings import SettingsPage
 from raven.theme import PALETTES, stylesheet
 from raven.wiki import WikiCache
@@ -87,3 +87,65 @@ class SettingsNavigationTests(unittest.TestCase):
             self.app.processEvents()
             page.nav.setCurrentRow(0)
             self.assertTrue(page.uninstall_button.isVisible())
+
+    def test_responsive_pages_preserve_cache_selection(self):
+        cards = load_cards()
+        cache = WikiCache(self.prefs.path.parent, cards)
+        page = SettingsPage(self.prefs, cache, cards)
+        self.addCleanup(page.deleteLater)
+        self.addCleanup(page.close)
+        page.show()
+        page.cache_path.setText("D:/" + "very-long-folder/" * 15)
+        first = next(iter(page.panel.rows))
+        page.panel.rows[first][0].setChecked(False)
+        for theme in PALETTES:
+            self.prefs.set_option("theme", theme)
+            page.setStyleSheet(stylesheet(theme))
+            for width, height, columns in ((1078, 658, 2), (618, 398, 1)):
+                page.resize(width, height)
+                for index in range(4):
+                    with self.subTest(theme=theme, width=width, index=index):
+                        page.nav.setCurrentRow(index)
+                        QTest.qWait(25)
+                        scroll = page.stack.currentWidget()
+                        self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+                        if columns == 2:
+                            self.assertEqual(scroll.verticalScrollBar().maximum(), 0)
+                        if index == 2:
+                            self.assertEqual(page.panel.columns, columns)
+                            self.assertNotIn(first, page.panel.selected())
+                            self.assertEqual(page.panel.grid.count(), len(cache.groups))
+                        if index == 3:
+                            panel = page.translations
+                            table = panel.entries
+                            self.assertEqual(table.isColumnHidden(2), columns == 1)
+                            self.assertEqual(panel.narrow, columns == 1)
+                            self.assertEqual(table.horizontalScrollBar().maximum(), 0)
+                            self.assertLessEqual(table.horizontalHeader().length(), table.viewport().width())
+                            self.assertFalse(table.grab().isNull())
+        page.panel.select_all()
+        self.assertEqual(page.panel.selected(), list(cache.groups))
+        page.panel.select_all()
+        self.assertFalse(page.panel.download.isEnabled())
+
+    def test_shortcut_feedback_and_conditional_controls(self):
+        self.nav.setCurrentRow(1)
+        page = self.page
+        self.assertTrue(page.diagnostic_body.isHidden())
+        page.diagnostic_header.click()
+        self.assertTrue(page.diagnostic_body.isVisible())
+        self.assertTrue(page.mode_controls.isHidden())
+        page.auto_map.click()
+        self.assertTrue(page.recognition_status.isHidden())
+        self.prefs.set_option("overlay_hotkey", "Tab")
+        page.auto_map.click()
+        self.assertTrue(page.mode_controls.isVisible())
+        key = "quick_mark_hotkey"
+        page.shortcut_result(key, "注册失败")
+        self.assertTrue(page.shortcut_feedback[key].isVisible())
+        page.shortcut_result(key, changed=True)
+        self.assertTrue(page.shortcut_feedback[key].isHidden())
+        self.assertTrue(page.shortcut_editors[key].property("saved"))
+        page.shortcut_result(key, "重复")
+        self.assertFalse(page.shortcut_editors[key].property("saved"))
+        self.assertFalse(page.success_timers[key].isActive())
