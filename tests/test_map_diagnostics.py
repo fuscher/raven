@@ -44,7 +44,7 @@ class DiagnosticsTests(unittest.TestCase):
         prefs = Preferences(self.root / "prefs.json")
         prefs.options.update(overlay_auto_map=True, overlay_hotkey="Tab", overlay_key_mode="hold")
         cache = WikiMapCache(self.root)
-        cache.data = {"markers": {}, "revision": 1}
+        cache.data = {"markers": {"Compounds": [[45, 50]]}, "revision": 1}
         cache.pixmap = QPixmap(512, 512)
         cache.pixmap.fill()
         cache.source_stamp = Mock(return_value=[1])

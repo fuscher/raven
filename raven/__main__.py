@@ -1,10 +1,9 @@
 import logging
-import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QStandardPaths, QTimer, Qt, QUrl
-from PySide6.QtGui import QCursor, QDesktopServices, QIcon
+from PySide6.QtCore import QStandardPaths, QTimer, Qt
+from PySide6.QtGui import QCursor, QIcon
 from PySide6.QtWidgets import QApplication
 
 from .wiki_requests import WikiRequests
@@ -19,8 +18,8 @@ from .diagnostic_panel import DiagnosticPanel
 from .library import Preferences, load_cards
 from .startup_intro import StartupIntro
 from .theme import PALETTES, stylesheet
-from .update_checker import AUTO_CHECK_DELAY_MS, UpdateChecker, should_suppress_update
-from .updater import confirm_update, launch_update
+from .update_flow import UpdateController
+from .updater import confirm_update
 from .windows import ReferenceWindow
 from .wiki import WikiCache
 from .wiki_map import WikiMapCache
@@ -62,97 +61,7 @@ def main(*, hunt_only: bool = True, update_marker: str | None = None) -> int:
     maps = WikiMapCache(cache_root / "maps", requests=requests)
     main_window = ReferenceWindow(cards, preferences, cache=cache, images=images, maps=maps, hunt_only=hunt_only)
     shell = main_window.tarkov_shell
-    update_checker = UpdateChecker(main_window)
-
-    def persist_update_metadata(timestamp: float, etag: str, manifest: str) -> None:
-        preferences.options["update_last_check_at"] = timestamp
-        preferences.options["update_etag"] = etag
-        preferences.options["update_manifest_cache"] = manifest
-        preferences.save()
-
-    update_checker.last_check_at = preferences.options["update_last_check_at"]
-    update_checker.etag = preferences.options["update_etag"]
-    update_checker.manifest_cache = preferences.options["update_manifest_cache"]
-    update_checker.metadata_changed.connect(persist_update_metadata)
-
-    def check_updates(*, manual: bool = True) -> None:
-        started = update_checker.check(force=manual)
-        if started:
-            main_window.settings.set_update_checking(True)
-
-    def update_check_finished() -> None:
-        main_window.settings.set_update_checking(False)
-
-    manual_update_check = False
-
-    def show_update(info) -> None:
-        update_check_finished()
-        skipped = preferences.options.get("update_skipped_version", "")
-        if should_suppress_update(info.version, skipped, manual=manual_update_check):
-            main_window.settings.set_update_status(f"已忽略版本 {info.version}")
-            return
-        main_window.settings.set_update_status(f"发现新版本 {info.version}")
-        if not manual_update_check:
-            return
-        details = "\n".join(f"• {note}" for note in info.notes) or "有新的 RAVEN 版本可用。"
-        portable = (bool(info.download_url and info.sha256)
-                    and getattr(sys, "frozen", False)
-                    and Path(getattr(sys, "_MEIPASS", "")).resolve() == Path(sys.executable).resolve().parent / "_internal")
-        action = "立即更新" if portable else "前往下载"
-        dialog = MessageDialog(
-            main_window, "发现更新",
-            f"发现 RAVEN 新版本 {info.version}。\n\n{details}",
-            icon="info",
-            buttons=(("忽略此版本", "destructive"), ("稍后提醒", "reject"), (action, "accept")),
-            default="accept",
-        )
-        dialog.exec()
-        choice = dialog.clicked_role
-        dialog.deleteLater()
-        if choice == "accept":
-            started = portable and launch_update(
-                url=info.download_url,
-                sha256=info.sha256,
-                install_dir=Path(sys.executable).resolve().parent,
-                parent_pid=os.getpid(),
-            )
-            if started:
-                QApplication.instance().quit()
-            else:
-                QDesktopServices.openUrl(QUrl(info.release_page))
-        elif choice == "destructive":
-            preferences.options["update_skipped_version"] = info.version
-            preferences.save()
-            main_window.settings.set_update_status(f"已忽略版本 {info.version}")
-
-    def show_up_to_date(version: str) -> None:
-        update_check_finished()
-        main_window.settings.set_update_status("当前已是最新版本")
-        if not manual_update_check:
-            return
-        MessageDialog.information(main_window, "检查更新", f"当前已是最新版本（{version}）。")
-
-    def show_update_error(message: str) -> None:
-        update_check_finished()
-        main_window.settings.set_update_status("检查更新失败")
-        if not manual_update_check:
-            return
-        MessageDialog.warning(main_window, "检查更新失败", message)
-
-    def request_manual_update_check() -> None:
-        nonlocal manual_update_check
-        manual_update_check = True
-        check_updates(manual=True)
-
-    def request_background_update_check() -> None:
-        nonlocal manual_update_check
-        manual_update_check = False
-        check_updates(manual=False)
-
-    main_window.settings.check_updates_requested.connect(request_manual_update_check)
-    update_checker.update_available.connect(show_update)
-    update_checker.up_to_date.connect(show_up_to_date)
-    update_checker.failed.connect(show_update_error)
+    updates = UpdateController(main_window, preferences)
 
     # ------------------------------------------------------------ 雷达悬浮层
     if shell is not None:
@@ -512,11 +421,11 @@ def main(*, hunt_only: bool = True, update_marker: str | None = None) -> int:
         def confirm_started_update() -> None:
             confirm_update(Path(update_marker))
         QTimer.singleShot(1500, confirm_started_update)
-    QTimer.singleShot(AUTO_CHECK_DELAY_MS, request_background_update_check)
     if preferences.options["auto_cache"]:
         cache.start(section for section in cache.groups if section not in cache.saved)
     try:
         result = app.exec()
+        updates.shutdown(allow_install=result == 0 and cleanup is None)
         if cleanup is not None:
             from .uninstall import finish_cleanup
             return finish_cleanup(*cleanup, integrated=True)

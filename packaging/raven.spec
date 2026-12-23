@@ -14,6 +14,7 @@ HUNT_ONLY = not options.dual_game
 ROOT = Path(SPECPATH).parent
 sys.path.insert(0, str(ROOT / "scripts"))
 from windows_runtime import microsoft_runtime
+from prepare_licenses import HUNT_DATA_FILES
 sys.path.pop(0)
 
 EXCLUDES = [
@@ -57,14 +58,17 @@ EXCLUDES = [
 
 entry = ROOT / "launcher.py"
 game_data = []
+data_dir = ROOT / "raven" / "data"
 if HUNT_ONLY:
     entry = ROOT / "packaging" / "launch_hunt.py"
+    game_data.extend((str(data_dir / name), "raven/data") for name in HUNT_DATA_FILES)
     EXCLUDES.extend([
         "raven.tarkov_shell", "raven.tarkov_map_view", "raven.radar_model",
         "raven.radar_overlay", "raven.radar_paint", "raven.basemap",
         "raven.calibration", "raven.watcher", "raven.screenshot_name",
     ])
 else:
+    game_data.append((str(data_dir / "*.json"), "raven/data"))
     game_data.append((str(ROOT / "assets" / "tarkov"), "assets/tarkov"))
 
 a = Analysis(
@@ -72,7 +76,6 @@ a = Analysis(
     pathex=[str(ROOT)],
     binaries=[],
     datas=[
-        (str(ROOT / "raven" / "data" / "*.json"), "raven/data"),
         (str(ROOT / "licenses" / "*.txt"), "licenses"),
         *((str(ROOT / name), ".") for name in ("LICENSE", "ATTRIBUTION.md", "THIRD_PARTY_NOTICES.md")),
         (str(ROOT / "raven" / "assets"), "raven/assets"),

@@ -734,9 +734,11 @@ class ReferenceWindow(QWidget):
         self.refresh()
 
     def order_matches(self):
-        weapons = bool(self.matches) and all(c.weapon_stats for c in self.matches)
-        for key in ("price", "Damage", "Velocity"):
-            self.sort_choices[key].setVisible(weapons)
+        weapons = bool(self.matches) and all(c.weapon_type_en for c in self.matches)
+        self.sort_choices["price"].setVisible(weapons and any(c.price is not None for c in self.matches))
+        stats = weapons and all(c.weapon_stats for c in self.matches)
+        for key in ("Damage", "Velocity"):
+            self.sort_choices[key].setVisible(stats)
         if self.matches and not self.sort_choices[self.sort_key].isVisible():
             self.sort_key = "default"
         for key, action in self.sort_choices.items():
@@ -1126,7 +1128,7 @@ class ReferenceWindow(QWidget):
             column = column[:-1]
         matches = []
         for weapon in self.cards:
-            if not weapon.weapon_stats:
+            if not weapon.ammo_type_en:
                 continue
             standard = weapon.ammo_type_en.casefold() == ammo.casefold()
             if ammo == "Shells":
@@ -1205,6 +1207,12 @@ class ReferenceWindow(QWidget):
             f'<a style="color:{colors.muted}" href="https://creativecommons.org/licenses/by-sa/4.0/">'
             'CC BY-SA 4.0</a>'
         )
+        if weapon_card:
+            data_source = ("Weapon data compiled by the RAVEN maintainer from gameplay and community guides"
+                           if english else "武器数据由 RAVEN 维护者根据实际游玩与社区攻略整理")
+            reference = "Cross-check reference" if english else "交叉核对参考"
+            sources += (f'<br>{data_source} · <a style="color:{colors.muted}" '
+                        f'href="https://beforethehunt.com/en/weapons">{reference} · Before The Hunt ↗</a>')
         if self.sources.text() != sources:
             self.sources.setText(sources)
         detail = card.encounter_details.get("en" if english else "zh")

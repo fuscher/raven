@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_MAP_ID = "stillwater"
 LEGACY_MAP_ID = "ashwater"
 MAP_LABEL_LANGUAGES = {"zh": "中文", "bilingual": "中英双语", "en": "英文"}
+UPDATE_MODES = {"auto": "退出时更新", "notify": "仅提醒", "manual": "手动检查"}
 THEMES = {"copper": "暮铜渡鸦", "atlas": "雾白图志", "signal": "深海信号"}
 
 
@@ -364,7 +365,7 @@ class Preferences(QObject):
                             cache_dir="", map_layers=["Compounds"], map_label_language="zh",
                             marker_opacity=1.0, quick_mark_size=MARK_SIZE_DEFAULT,
                             update_last_check_at=0.0, update_etag="", update_manifest_cache="",
-                            update_skipped_version="",
+                            update_skipped_version="", update_mode="auto", update_expected="",
                             **HUNT_SHORTCUTS)
         self.modules = default_modules()
         self.favorites: set[str] = set()
@@ -390,6 +391,8 @@ class Preferences(QObject):
                     if key == "map_label_language" and value not in MAP_LABEL_LANGUAGES:
                         continue
                     if key == "overlay_key_mode" and value not in ("hold", "toggle"):
+                        continue
+                    if key == "update_mode" and value not in UPDATE_MODES:
                         continue
                     if key == "theme" and value not in THEMES:
                         continue

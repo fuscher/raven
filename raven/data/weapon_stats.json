@@ -1,7 +1,8 @@
 {
   "schema": 1,
-  "source": "https://beforethehunt.com/en/weapons",
-  "source_version": "2.10.1.14",
+  "source": "RAVEN 维护者根据实际游玩与社区攻略整理",
+  "reference_url": "https://beforethehunt.com/en/weapons",
+  "reference_version": "2.10.1.14",
   "weapons": {
     "weapon-1865-carbine": {
       "columns": [

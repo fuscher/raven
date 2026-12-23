@@ -32,7 +32,10 @@ Compress-Archive -Path "dist/Hunt/RAVEN" -DestinationPath $zip -CompressionLevel
 if ($LASTEXITCODE -ne 0) { throw 'Release verification failed' }
 & $python scripts/hunt_release.py --manifest $zip
 if ($LASTEXITCODE -ne 0) { throw "Release manifest failed" }
-Get-FileHash -LiteralPath $zip, "dist/RAVEN-Qt-6.12.1-sources.zip" -Algorithm SHA256 |
+$sourceZip = "dist/RAVEN-$version-Hunt-source.zip"
+& $python scripts/hunt_release.py --source $sourceZip
+if ($LASTEXITCODE -ne 0) { throw "Source archive failed" }
+Get-FileHash -LiteralPath $zip, $sourceZip, "dist/RAVEN-Qt-6.12.1-sources.zip" -Algorithm SHA256 |
     ForEach-Object { "$($_.Hash)  $(Split-Path -Leaf $_.Path)" } |
     Set-Content -LiteralPath "dist/Hunt-SHA256SUMS.txt" -Encoding ascii
-Write-Host "构建完成: $zip + dist/RAVEN-Qt-6.12.1-sources.zip"
+Write-Host "构建完成: $zip + $sourceZip + dist/RAVEN-Qt-6.12.1-sources.zip"

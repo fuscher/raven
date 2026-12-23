@@ -6,7 +6,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication, QComboBox, QPlainTextEdit, QWidget
 from raven.dialogs import RavenDialog
 from raven.settings import SettingsPage
-from scripts.prepare_licenses import ROOT, wiki_sources, verify_package
+from scripts.prepare_licenses import HUNT_DATA_FILES, ROOT, wiki_sources, verify_package
 from scripts.windows_runtime import microsoft_runtime
 
 
@@ -18,20 +18,25 @@ class LicenseTests(unittest.TestCase):
         for name in ("RAVEN.exe", "Qt6Core.dll", "python312.dll", "libcrypto-3.dll"):
             self.assertFalse(microsoft_runtime(name), name)
 
-    def test_reject_runtime_in_release(self):
+    def test_reject_unapproved_files_in_release(self):
         import io
         import zipfile
 
-        package = io.BytesIO()
-        with zipfile.ZipFile(package, "w") as archive:
-            for item in ("ATTRIBUTION.md", "LICENSE", "THIRD_PARTY_NOTICES.md"):
-                archive.write(ROOT / item, "RAVEN/_internal/" + item)
-            for file in (ROOT / "licenses").glob("*.txt"):
-                archive.write(file, "RAVEN/_internal/licenses/" + file.name)
-            archive.write(ROOT / "packaging/启动帮助.txt", "RAVEN/启动帮助.txt")
-            archive.writestr("RAVEN/_internal/PySide6/msvcp140.dll", b"")
-        with self.assertRaisesRegex(ValueError, "msvcp140"):
-            verify_package(package)
+        for extra in ("PySide6/msvcp140.dll", "raven/data/unreviewed_weapon_stats.json",
+                      "raven/data/unreviewed_points.json"):
+            with self.subTest(extra=extra):
+                package = io.BytesIO()
+                with zipfile.ZipFile(package, "w") as archive:
+                    for item in ("ATTRIBUTION.md", "LICENSE", "THIRD_PARTY_NOTICES.md"):
+                        archive.write(ROOT / item, "RAVEN/_internal/" + item)
+                    for file in (ROOT / "licenses").glob("*.txt"):
+                        archive.write(file, "RAVEN/_internal/licenses/" + file.name)
+                    for name in HUNT_DATA_FILES:
+                        archive.write(ROOT / "raven/data" / name, "RAVEN/_internal/raven/data/" + name)
+                    archive.write(ROOT / "packaging/启动帮助.txt", "RAVEN/启动帮助.txt")
+                    archive.writestr("RAVEN/_internal/" + extra, b"")
+                with self.assertRaisesRegex(ValueError, Path(extra).name):
+                    verify_package(package)
 
     def test_credits_current(self):
         self.assertEqual((ROOT / "licenses/Wiki-Sources.txt").read_text(encoding="utf8"), wiki_sources())
@@ -50,7 +55,7 @@ class LicenseTests(unittest.TestCase):
             choices.setCurrentIndex(i)
             self.assertGreater(len(body.toPlainText()), 500)
         for name in ("LGPL-3.0-only", "GPL-3.0-only", "Python", "OpenSSL", "CC-BY-SA-4.0",
-                     "Qt-ThirdParty", "PyInstaller", "Wiki-Sources"):
+                     "Qt-ThirdParty", "PyInstaller", "Wiki-Sources", "mpdecimal"):
             self.assertGreaterEqual(choices.findText(name), 0)
         dialog.close()
         app.processEvents()

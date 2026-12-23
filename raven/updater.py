@@ -39,7 +39,8 @@ def _safe_member_path(root: Path, name: str) -> Path:
     return destination
 
 
-def download_and_verify(url: str, destination: Path, expected_sha256: str) -> Path:
+def download_and_verify(url: str, destination: Path, expected_sha256: str, *,
+                        expected_size=None, progress=None, checkpoint=None) -> Path:
     """Download one package and verify its complete SHA-256 digest."""
     if not isinstance(expected_sha256, str) or len(expected_sha256) != 64:
         raise UpdateError("更新清单缺少有效 SHA-256")
@@ -54,24 +55,34 @@ def download_and_verify(url: str, destination: Path, expected_sha256: str) -> Pa
     try:
         with urllib.request.urlopen(request, timeout=30) as response, destination.open("wb") as output:
             while True:
-                chunk = response.read(CHUNK_SIZE)
+                if checkpoint:
+                    checkpoint()
+                chunk = response.read(128 * 1024)
                 if not chunk:
                     break
                 total += len(chunk)
-                if total > MAX_PACKAGE_BYTES:
+                if total > MAX_PACKAGE_BYTES or (expected_size and total > expected_size):
                     raise UpdateError("更新包超过大小限制")
                 digest.update(chunk)
                 output.write(chunk)
+                if progress:
+                    progress(total)
+    except UpdateError:
+        destination.unlink(missing_ok=True)
+        raise
     except (OSError, urllib.error.URLError) as error:
         destination.unlink(missing_ok=True)
         raise UpdateError(f"下载更新包失败：{error}") from error
+    if expected_size is not None and total != expected_size:
+        destination.unlink(missing_ok=True)
+        raise UpdateError("更新包大小与清单不一致")
     if digest.hexdigest().lower() != expected_sha256.lower():
         destination.unlink(missing_ok=True)
         raise UpdateError("更新包 SHA-256 校验失败")
     return destination
 
 
-def extract_package(package: Path, staging: Path) -> Path:
+def extract_package(package: Path, staging: Path, *, checkpoint=None) -> Path:
     """Safely extract a ZIP and return the directory containing the app files."""
     staging.mkdir(parents=True, exist_ok=True)
     root = staging.resolve()
@@ -89,7 +100,10 @@ def extract_package(package: Path, staging: Path) -> Path:
                     continue
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 with archive.open(member) as source, destination.open("xb") as output:
-                    shutil.copyfileobj(source, output, CHUNK_SIZE)
+                    while chunk := source.read(CHUNK_SIZE):
+                        if checkpoint:
+                            checkpoint()
+                        output.write(chunk)
     except (OSError, zipfile.BadZipFile) as error:
         raise UpdateError(f"更新包解压失败：{error}") from error
     children = list(root.iterdir())
@@ -109,7 +123,7 @@ def validate_executable(path: Path) -> None:
         raise UpdateError("更新包的启动程序不是有效 Windows EXE")
 
 
-def replace_installation(staged_app: Path, install_dir: Path, backup_dir: Path) -> Path:
+def replace_installation(staged_app: Path, install_dir: Path, backup_dir: Path, *, worker_pid=0) -> Path:
     """Move only verified application files. Never swap or remove the install directory."""
     install_dir = install_dir.resolve()
     backup_dir = backup_dir.resolve()
@@ -127,7 +141,7 @@ def replace_installation(staged_app: Path, install_dir: Path, backup_dir: Path) 
     backup_dir.mkdir()
     try:
         with marker.open("x", encoding="utf8") as f:
-            json.dump({"backup": backup_dir.name, "old": old, "new": new}, f)
+            json.dump({"backup": backup_dir.name, "old": old, "new": new, "worker_pid": worker_pid}, f)
         # Keep the old executable in place until the remaining files are ready.
         for name in sorted(old.keys() | new.keys(), key=lambda n: n == EXE):
             if old.get(name) == new.get(name):
@@ -265,6 +279,24 @@ def finalize_update(marker_path: Path) -> bool:
     return True
 
 
+def wait_for_update(install_dir: Path) -> bool:
+    """A quick relaunch must never recover a transaction still owned by a live worker."""
+    marker = Path(install_dir).resolve() / UPDATE_MARKER_NAME
+    deadline = time.monotonic() + STARTUP_CONFIRM_TIMEOUT + 5
+    while marker.is_file():
+        try:
+            data = json.loads(marker.read_text(encoding="utf8"))
+            pid = data.get("worker_pid", 0) if isinstance(data, dict) else 0
+            if type(pid) is not int or not _process_exists(pid):
+                return True
+        except (ValueError, OSError):
+            pass  # The worker may still be writing the initial marker.
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.2)
+    return True
+
+
 def recover_pending_update(install_dir: Path) -> bool:
     marker = Path(install_dir).resolve() / UPDATE_MARKER_NAME
     if not marker.is_file():
@@ -306,22 +338,33 @@ def run_worker(job_path: Path) -> int:
     helper_root = job_path.parent
     marker = None
     staging = None
+    job = {}
     try:
         job = json.loads(job_path.read_text(encoding="utf-8"))
         install_dir = Path(job["install_dir"]).resolve()
         parent_pid = int(job.get("parent_pid", 0))
-        url = str(job["url"])
-        sha256 = str(job["sha256"])
         read_inventory(install_dir)
-        package = download_and_verify(url, job_path.parent / "package.zip", sha256)
+        if "prepared" not in job:
+            package = download_and_verify(job["url"], helper_root / "package.zip", job["sha256"])
         deadline = time.monotonic() + 60
         while _process_exists(parent_pid) and time.monotonic() < deadline:
             time.sleep(0.25)
         if _process_exists(parent_pid):
             raise UpdateError("RAVEN 主进程未能退出")
-        # Keep renames on the installation volume even when TEMP is on C:.
-        staging = Path(tempfile.mkdtemp(dir=install_dir.parent, prefix=".raven-stage-"))
-        staged_app = extract_package(package, staging)
+        if (install_dir / UPDATE_MARKER_NAME).exists():
+            raise UpdateError("已有更新正在处理")
+        if package is None:
+            staged_app = helper_root / "prepared" / "RAVEN"
+            if staged_app.resolve() != staged_app or digest(staged_app / INVENTORY) != job["prepared"]:
+                raise UpdateError("待安装文件的清单已改变")
+            # Renames must stay on one volume, even when TEMP is on C:.
+            if staged_app.stat().st_dev != install_dir.stat().st_dev:
+                read_inventory(staged_app, exact=True)
+                staging = Path(tempfile.mkdtemp(dir=install_dir.parent, prefix=".raven-stage-"))
+                staged_app = shutil.copytree(staged_app, staging / "RAVEN")
+        else:
+            staging = Path(tempfile.mkdtemp(dir=install_dir.parent, prefix=".raven-stage-"))
+            staged_app = extract_package(package, staging)
         executable = str(job.get("executable", Path(sys.executable).name))
         if executable != EXE:
             raise UpdateError("更新程序名不符")
@@ -330,10 +373,23 @@ def run_worker(job_path: Path) -> int:
             raise UpdateError("更新包缺少启动程序")
         validate_executable(staged_executable)
         backup = install_dir.parent / f".{install_dir.name}.backup-{uuid.uuid4().hex}"
-        marker = replace_installation(staged_app, install_dir, backup)
+        marker = replace_installation(staged_app, install_dir, backup, worker_pid=os.getpid())
         new_executable = install_dir / executable
         if not new_executable.is_file():
             raise UpdateError("更新包缺少启动程序")
+        if job.get("quiet"):
+            # A normal exit must never reopen the window, register shortcuts or fetch data.
+            probe = subprocess.run(
+                [str(new_executable), "--update-probe", job["version"]],
+                cwd=str(install_dir), env=dict(os.environ, QT_QPA_PLATFORM="offscreen"),
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                timeout=STARTUP_CONFIRM_TIMEOUT, close_fds=True,
+            )
+            if probe.returncode:
+                raise UpdateError("更新自检失败")
+            confirm_update(marker)
+            finalize_update(marker)
+            return 0
         process = subprocess.Popen([str(new_executable), "--update-confirm", str(marker)],
                                    cwd=str(install_dir), close_fds=True)
         deadline = time.monotonic() + STARTUP_CONFIRM_TIMEOUT
@@ -364,7 +420,7 @@ def run_worker(job_path: Path) -> int:
             try:
                 rollback_pending_update(Path(marker))
             except (UpdateError, OSError):
-                pass
+                pass  # Leave the marker and backup for startup recovery.
         return 1
     finally:
         if package is not None:
@@ -374,40 +430,78 @@ def run_worker(job_path: Path) -> int:
         _schedule_helper_cleanup(helper_root)
 
 
-def launch_update(*, url: str, sha256: str, install_dir: Path, parent_pid: int) -> bool:
-    """Launch the worker from a temporary copy of the frozen app."""
-    if not getattr(sys, "frozen", False) or not re.fullmatch(r"[0-9a-fA-F]{64}", sha256):
-        return False
-    source_dir = Path(sys.executable).resolve().parent
-    install_dir = Path(install_dir).resolve()
-    bundle = getattr(sys, "_MEIPASS", "")
-    if (source_dir != install_dir or Path(sys.executable).name != EXE
-            or not bundle or Path(bundle).resolve() != install_dir / "_internal"
-            or (install_dir / UPDATE_MARKER_NAME).exists()):
-        return False
+def portable_install():
+    if not getattr(sys, "frozen", False):
+        return None
+    exe = Path(sys.executable).resolve()
+    root = exe.parent
+    if (exe.name == EXE and Path(getattr(sys, "_MEIPASS", "")).resolve() == root / "_internal"
+            and (root / INVENTORY).is_file() and not (root / UPDATE_MARKER_NAME).exists()):
+        return root
+    return None
+
+
+def prepare_update(info, install_dir, progress, checkpoint):
+    """Stage and verify while the application remains usable. No installed file is changed."""
+    checkpoint()
+    files = read_inventory(install_dir, checkpoint=checkpoint)
+    helper = Path(tempfile.mkdtemp(prefix="raven-update-")).resolve()
     try:
-        helper_root = Path(tempfile.mkdtemp(prefix="raven-update-"))
-    except OSError:
-        return False
-    helper_app = helper_root / "app"
-    try:
-        for name in read_inventory(install_dir):
-            target = helper_app / name
+        package = download_and_verify(info.download_url, helper / "package.zip", info.sha256,
+                                      expected_size=info.download_size, progress=progress, checkpoint=checkpoint)
+        checkpoint()
+        staged = extract_package(package, helper / "prepared", checkpoint=checkpoint)
+        if staged != helper / "prepared" / "RAVEN":
+            raise UpdateError("更新包目录不符")
+        package.unlink()
+        validate_executable(staged / EXE)
+        read_inventory(staged, exact=True, checkpoint=checkpoint)
+        if json.loads((staged / INVENTORY).read_text(encoding="utf8"))["version"] != info.version:
+            raise UpdateError("更新包版本与清单不一致")
+        for name in files:
+            checkpoint()
+            target = helper / "app" / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(install_dir / name, target)
-        helper_exe = helper_app / Path(sys.executable).name
-        job_path = helper_root / "job.json"
-        job_path.write_text(json.dumps({
-            "url": url,
-            "sha256": sha256,
-            "install_dir": str(install_dir),
-            "parent_pid": parent_pid,
-            "executable": Path(sys.executable).name,
-        }, ensure_ascii=False), encoding="utf-8")
-        flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
-        subprocess.Popen([str(helper_exe), "--update-worker", str(job_path)],
-                         cwd=str(helper_app), close_fds=True, creationflags=flags)
+        read_inventory(helper / "app", exact=True, checkpoint=checkpoint)
+        job = {"install_dir": str(install_dir), "parent_pid": os.getpid(), "executable": EXE,
+               "prepared": digest(staged / INVENTORY), "version": info.version, "quiet": True}
+        path = helper / "job.json"
+        path.write_text(json.dumps(job), encoding="utf8")
+        return path
+    except Exception:
+        shutil.rmtree(helper, ignore_errors=True)
+        raise
+
+
+def launch_prepared(job_path, restart=False):
+    """Hand off an already verified local payload without network or bulk I/O."""
+    helper = job_path.parent
+    app = helper / "app"
+    try:
+        if restart:
+            job = json.loads(job_path.read_text(encoding="utf8"))
+            job["quiet"] = False
+            job_path.write_text(json.dumps(job), encoding="utf8")
+        subprocess.Popen([str(app / EXE), "--update-worker", str(job_path)], cwd=str(app),
+                         close_fds=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         return True
-    except (OSError, shutil.Error, UpdateError):
-        shutil.rmtree(helper_root, ignore_errors=True)
+    except (OSError, ValueError):
         return False
+
+
+def probe_install(version):
+    """Exercise the packaged Qt and library without a user session or a visible window."""
+    from . import __version__
+    if version != __version__:
+        return 1
+    from PySide6.QtWidgets import QApplication
+    from .library import Preferences, load_cards
+    from .windows import ReferenceWindow
+    app = QApplication([EXE])
+    with tempfile.TemporaryDirectory() as tmp:
+        window = ReferenceWindow(load_cards(), Preferences(Path(tmp) / "preferences.json"), hunt_only=True)
+        window.ensurePolished()
+        app.processEvents()
+        window.deleteLater()
+    return 0

@@ -43,7 +43,7 @@ def check_entries(root, entries):
         seen.add(name.casefold())
 
 
-def read_inventory(root, *, exact=False):
+def read_inventory(root, *, exact=False, checkpoint=None):
     path = managed_path(root, INVENTORY)
     try:
         data = json.loads(path.read_text(encoding="utf8"))
@@ -57,6 +57,8 @@ def read_inventory(root, *, exact=False):
         raise UpdateError("程序清单不可引用自身")
     entries[INVENTORY] = digest(path)
     for name, expected in entries.items():
+        if checkpoint:
+            checkpoint()
         file = root / name
         if not file.is_file() or digest(file) != expected:
             raise UpdateError(f"程序文件已改变，请手动更新：{name}")

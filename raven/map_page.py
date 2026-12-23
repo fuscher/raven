@@ -1919,6 +1919,8 @@ class MapPage(QWidget):
             action, tooltip = "正在缓存", "正在从 Hunt: Showdown Wiki 下载当前地图。"
         elif loaded:
             action, tooltip = "更新地图", "从 Hunt: Showdown Wiki 更新当前地图。"
+            if not self.maps.has_wiki_markers:
+                tooltip = "当前只有底图缓存。点击重新请求 Wiki 点位和底图。"
         else:
             action, tooltip = "缓存地图", "从 Hunt: Showdown Wiki 缓存当前地图，供离线查看。"
         self.cache_button.setEnabled(not pending)
@@ -1928,26 +1930,36 @@ class MapPage(QWidget):
         self.cache_button.setToolTip(tooltip)
         self.cache_status.show()
         accent = self.view.colors.accent
-        state = "正在缓存" if pending else "已缓存" if loaded else "未缓存"
+        state = "未缓存"
+        if pending:
+            state = "正在缓存"
+        elif loaded:
+            state = "已缓存" if self.maps.has_wiki_markers else "底图已缓存"
         self.cache_status.setText(
             f'<table width="100%" cellspacing="0" cellpadding="0"><tr><td>● {state}</td>'
             f'<td align="right"><a href="details" style="color:{accent}">来源与许可 ›</a></td></tr></table>')
         self.source_link.setText(self.wiki_map_link())
         self.source_reference.setVisible(bool(self.maps.primary_groups and reference_map_url(self.map_id)))
         self.source_reference.setText(
-            f'<a style="color:{accent}" href="{reference_map_url(self.map_id)}">Before The Hunt ↗</a>')
+            f'<a style="color:{accent}" href="{reference_map_url(self.map_id)}">交叉核对参考 ↗</a>')
         if loaded:
             fetched = str((self.maps.data or {}).get("fetched") or "")[:10]
             revision = f"Wiki 修订 {self.maps.revision}"
             if fetched:
                 revision += f" · {fetched}"
             details = [revision, "底图版权归 Crytek 所有。"]
-            if self.maps.markers:
+            if self.maps.has_wiki_markers:
                 details.append("Wiki 点位来自 Hunt: Showdown Wiki（CC BY-SA 4.0）。")
+            else:
+                details.append("当前缓存无 Wiki 点位，可点击「更新地图」重新获取。")
         else:
             details = ["底图来自 Hunt: Showdown Wiki，版权归 Crytek 所有。"]
         if self.maps.primary_groups:
-            details.append(f"点位来自 Before The Hunt（{self.maps.reference_version}）。")
+            details.append("内置标准点位由 RAVEN 维护者根据实际游玩与社区攻略整理。")
+            version = self.maps.reference_version
+            reference = f"Before The Hunt（{version}）" if version else "Before The Hunt"
+            details.append(f"交叉核对参考 {reference}。")
+        details.append("圣诞货箱点位由维护者按社区线索在实际游玩中核对。")
         self.cache_details.setText("\n".join(details))
 
         feedback = ""
@@ -2125,7 +2137,7 @@ class MapPage(QWidget):
         reference_url = data.get("reference_url")
         if reference_url:
             url = reference_url
-            text = "在 Before The Hunt 查看来源 ↗"
+            text = "查看交叉核对参考 · Before The Hunt ↗"
         elif article:
             url = WIKI_BASE + quote(article.replace(" ", "_"), safe="/")
             text = "查看选中标记的 Wiki 条目 ↗"

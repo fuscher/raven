@@ -17,20 +17,15 @@ Hunt: Showdown 1896 Wiki 社区贡献者编写了原文。RAVEN 对部分内容�
 
 图片和底图不因出现在 Wiki 上就适用文字许可。请查阅原文件页的权利说明，并遵守来源网站及游戏方条款。本项目不授予转载、打包、宣传或商业使用这些图片的权利。
 
-## 其他数据
+## 自行整理的地图与武器数据
 
-武器参数、伤害曲线和地图点位反映游戏内的数值和位置。RAVEN 整理这些资料时使用了 Before The Hunt 的武器及地图数据（2.10.1.14），并参考其怪物图鉴（2.10.0.65）核对目标数值。RAVEN 整理数据并绘制图表和标记。具体地图链接见各地图来源面板和随包数据的 source 字段。
+0.1.0b2 随包提供的四张地图点位、武器参数及伤害衰减数据，由 RAVEN 维护者根据实际游玩和社区攻略自行整理。四张地图的 20 个圣诞货箱点位根据玩家论坛提供的线索，在实际游玩中核对后记录。感谢分享攻略和线索的玩家。
 
-- https://beforethehunt.com/en/weapons
-- https://beforethehunt.com/en/bestiary
-- https://beforethehunt.com/en/map/stillwater-bayou
-- https://beforethehunt.com/en/map/lawson-delta
-- https://beforethehunt.com/en/map/desalle
-- https://beforethehunt.com/en/map/mammons-gulch
+整理时以 Before The Hunt 的武器目录与地图作为交叉核对参考。数据文件中的 `reference_url` 和 `reference_version` 记录核对时使用的页面和版本。额外的 Wiki 标记与底图按需缓存。 [武器目录](https://beforethehunt.com/en/weapons) · [静水河口](https://beforethehunt.com/en/map/stillwater-bayou) · [劳森三角洲](https://beforethehunt.com/en/map/lawson-delta) · [德萨莱](https://beforethehunt.com/en/map/desalle) · [玛门峡谷](https://beforethehunt.com/en/map/mammons-gulch)
 
-四张地图的 20 个圣诞货箱点位由项目维护者根据玩家论坛分享的线索，在实际游玩中核对后整理。感谢提供线索的玩家。
+武器和目标目录保留 Wiki 条目来源与修订链接。目标数值曾用 Before The Hunt 怪物图鉴 2.10.0.65 版交叉核对。 [怪物图鉴](https://beforethehunt.com/en/bestiary)
 
-上述第三方数据和季节性货箱点位不在本项目的代码许可或对 Wiki 文字的许可声明内。署名不代表来源方已授权再分发。
+自行整理的数据独立于项目的代码许可。Wiki 内容按适用的 Wiki 许可共享。
 
 ## 软件与联系
 

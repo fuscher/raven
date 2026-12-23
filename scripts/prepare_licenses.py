@@ -6,6 +6,7 @@ import ssl
 import sys
 import urllib.request
 import zipfile
+from decimal import __libmpdec_version__
 from importlib.metadata import version
 from pathlib import Path
 from urllib.parse import quote
@@ -17,6 +18,10 @@ else:
 
 ROOT = Path(__file__).resolve().parents[1]
 QT = "6.12.1"
+HUNT_DATA_FILES = (
+    "arsenal.json", "catalog.json", "christmas_crates.json", "desalle_points.json",
+    "lawson_points.json", "mammon_points.json", "stillwater_points.json", "weapon_stats.json",
+)
 HASHES = {
     "qtbase": "cd837bb9fd631e20439a04eaa0c2f252f19ad92fdf5adf10229d0fbc2fab2d53",
     "qtimageformats": "20a40732228cf0734c5b2335d4a816c1cab97dcdcc6d13073c0b1065e1c6c608",
@@ -43,6 +48,7 @@ def wiki_sources():
 def package_sources():
     from PySide6.QtCore import qVersion
     if (sys.version_info[:3] != (3, 12, 10) or not ssl.OPENSSL_VERSION.startswith("OpenSSL 3.0.16 ")
+            or __libmpdec_version__ != "2.5.1"
             or version("pyinstaller") != "6.22.3" or qVersion() != QT
             or any(version(p) != QT for p in ("PySide6-Essentials", "shiboken6"))):
         raise RuntimeError("构建环境与第三方声明不符，请核实版本、更新许可和源码附件")
@@ -78,6 +84,12 @@ def verify_package(path):
             if archive.read(prefix + file.relative_to(ROOT).as_posix()) != file.read_bytes():
                 raise ValueError(f"许可文件不一致 {file}")
         names = archive.namelist()
+        data_prefix = prefix + "raven/data/"
+        bundled_data = {name.removeprefix(data_prefix) for name in names
+                        if name.startswith(data_prefix) and not name.endswith("/")}
+        expected_data = set(HUNT_DATA_FILES)
+        if bundled_data != expected_data:
+            raise ValueError(f"猎杀发行包数据不符：{sorted(bundled_data ^ expected_data)}")
         if archive.read("RAVEN/启动帮助.txt") != (ROOT / "packaging/启动帮助.txt").read_bytes():
             raise ValueError("启动帮助文件不一致")
         for name in names:

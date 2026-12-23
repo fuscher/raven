@@ -1,7 +1,8 @@
 import json
 import unittest
 
-from PySide6.QtCore import QCoreApplication, QObject, Signal
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtWidgets import QApplication
 from PySide6.QtNetwork import QNetworkReply, QNetworkRequest
 
 from raven.update_checker import CHECK_INTERVAL_SECONDS, UpdateChecker, UpdateInfo, VersionError, compare_versions, parse_version, should_suppress_update
@@ -49,7 +50,7 @@ class FakeNetwork:
 class UpdateCheckerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = QCoreApplication.instance() or QCoreApplication([])
+        cls.app = QApplication.instance() or QApplication([])
 
     def test_prerelease_order(self):
         self.assertLess(compare_versions("0.1.0a1", "0.1.0b1"), 0)

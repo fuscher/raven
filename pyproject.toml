@@ -30,4 +30,8 @@ packages = ["raven"]
 include-package-data = true
 
 [tool.setuptools.package-data]
-raven = ["assets/*", "data/*.json"]
+raven = [
+    "assets/*", "data/arsenal.json", "data/catalog.json", "data/christmas_crates.json",
+    "data/desalle_points.json", "data/lawson_points.json", "data/mammon_points.json",
+    "data/stillwater_points.json", "data/weapon_stats.json",
+]

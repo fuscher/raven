@@ -17,7 +17,7 @@ from .cache_panel import CachePanel, SettingsCheckBox
 from .catalog_view import EntryBanner, font
 from .dialogs import MessageDialog, RavenDialog
 from .hotkey import HUNT_SHORTCUTS, auto_map_active, shortcut_codes, shortcut_conflicts
-from .library import MAP_LABEL_LANGUAGES, THEMES
+from .library import MAP_LABEL_LANGUAGES, THEMES, UPDATE_MODES
 from .quick_mark_ui import BadgeStyle
 from .quick_marks import MARK_SIZE_DEFAULT, MARK_SIZES, MARK_SIZE_STEP
 from .status_mark import system_animations_enabled
@@ -341,6 +341,17 @@ class SettingsPage(QWidget):
         self.check_updates_button.clicked.connect(self.check_updates_requested.emit)
         about_layout.addWidget(self.check_updates_button)
         general.addLayout(about_layout)
+        mode_row = QHBoxLayout()
+        mode_row.addWidget(QLabel("软件更新"))
+        mode_row.addStretch()
+        self.update_mode = QComboBox()
+        for key, label in UPDATE_MODES.items():
+            self.update_mode.addItem(label, key)
+        self.update_mode.setCurrentIndex(self.update_mode.findData(preferences.options["update_mode"]))
+        self.update_mode.setToolTip("退出时更新：后台下载并校验，正常退出后安装。游戏在前台时暂停下载。")
+        self.update_mode.currentIndexChanged.connect(self.save_update_mode)
+        mode_row.addWidget(self.update_mode)
+        general.addLayout(mode_row)
         self.update_status = InlineNotice()
         general.addWidget(self.update_status)
         footer = QHBoxLayout()
@@ -481,6 +492,12 @@ class SettingsPage(QWidget):
         self.fit_nav()
         preferences.option_changed.connect(self.sync_theme)
         preferences.option_changed.connect(self.sync_shortcut)
+
+    def save_update_mode(self):
+        if not self.preferences.set_option("update_mode", self.update_mode.currentData()):
+            with QSignalBlocker(self.update_mode):
+                self.update_mode.setCurrentIndex(self.update_mode.findData(self.preferences.options["update_mode"]))
+            self.set_update_status("无法保存更新设置")
 
     def set_update_status(self, text: str) -> None:
         self.update_status.setText(text)

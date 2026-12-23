@@ -52,10 +52,9 @@ REFERENCE_LAYERS = {
     "Beetle_Spawns": "beetle",
 }
 LOCAL_GROUPS = frozenset({"Christmas_Crates"})
-# Wiki splits towers into Watch_Tower/Hunting_Tower and marks Christmas trees as
-# CC_Spawns.  Before The Hunt's Towers and the local Christmas_Crates already
-# cover the same points, so keep the wiki copies out of the merged marker set.
-WIKI_DUPLICATE_GROUPS = frozenset({"Watch_Tower", "Hunting_Tower", "CC_Spawns"})
+# Local Christmas crates replace the Wiki's seasonal tree layer. Wiki tower
+# markers remain available when no local tower layer is supplied.
+WIKI_TOWER_GROUPS = ("Watch_Tower", "Hunting_Tower")
 # Wiki DataMaps still carries event-only locations from events that have ended
 # (Desolation's Wake through Road to Hell).  Those markers are not present in
 # live matches and events do not rerun, so do not surface them in the legend.
@@ -185,11 +184,13 @@ def parse_markers(data: object) -> tuple[int, dict[str, list[list]]]:
 @cache
 def load_reference_points(map_id: str = CACHE_NAME) -> tuple[str, dict[str, list[list]]]:
     path = DATA_DIR / f"{map_id}_points.json"
+    if not path.is_file():
+        return "", {}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         if data["map_id"] != map_id:
             raise ValueError("Unexpected reference map")
-        version = data.get("source_version", "")
+        version = data.get("reference_version", data.get("source_version", ""))
         if not isinstance(version, str):
             raise ValueError("Invalid reference version")
         _, markers = parse_markers({"query": {"revisionId": 0, "markers": data["markers"]}})
@@ -306,6 +307,10 @@ class WikiMapCache(QObject):
         return markers if isinstance(markers, dict) else {}
 
     @property
+    def has_wiki_markers(self) -> bool:
+        return any(self.markers.values())
+
+    @property
     def primary_groups(self) -> set[str]:
         return {group for group, entries in load_reference_points(self.map_id)[1].items() if entries}
 
@@ -317,8 +322,12 @@ class WikiMapCache(QObject):
         reference = {group: entries for group, entries in load_reference_points(self.map_id)[1].items()
                      if entries}
         wiki = {group: entries for group, entries in self.markers.items()
-                if entries and group not in reference and group not in WIKI_DUPLICATE_GROUPS
-                and group not in WIKI_RETIRED_GROUPS}
+                if entries and group not in reference and group not in WIKI_TOWER_GROUPS
+                and group != "CC_Spawns" and group not in WIKI_RETIRED_GROUPS}
+        if "Towers" not in reference and "Towers" not in wiki:
+            towers = [marker for group in WIKI_TOWER_GROUPS for marker in self.markers.get(group, [])]
+            if towers:
+                wiki["Towers"] = towers
         reference.update(wiki)
         reference.update(load_local_points(self.map_id))
         return reference
@@ -461,6 +470,8 @@ class WikiMapCache(QObject):
     def _markers_finished(self, reply) -> None:
         try:
             revision, markers = parse_markers(self._read_json(reply))
+            if self.has_wiki_markers and not any(markers.values()):
+                raise ValueError("Wiki 本次未返回点位，已保留原地图和点位缓存。")
             self._read_background(revision, markers)
         except (OSError, ValueError, TypeError) as error:
             self._fail(str(error))

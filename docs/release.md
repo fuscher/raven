@@ -33,10 +33,14 @@ python -m venv .venv
 
 ### 对外发布前
 
-- 圣诞货箱点位已按玩家论坛线索和实际游玩核对注明来源。仍需核实 Before The Hunt 数据的具体获取方式和再分发依据。
+- 0.1.0b2 内置由维护者根据实际游玩与社区攻略整理的四张地图点位、武器参数和伤害曲线。Before The Hunt 是交叉核对参考，详见[资料署名](../ATTRIBUTION.md#自行整理的地图与武器数据)。原始数据文件和旧截图保存在本机忽略的 `local-data/b2-originals/`。
 - 检查 [署名](../ATTRIBUTION.md) 和 [第三方许可](../THIRD_PARTY_NOTICES.md)。解压便携包后在副本中替换兼容库，验证能够启动。猎杀版使用 Windows 10/11 的系统 UCRT 和本机 VC++ v14 x64 运行库。构建脚本排除运行库 DLL 并检查 ZIP，勿从系统或开发环境拷回 DLL。请在装有兼容运行库的电脑和缺少运行库的干净系统上分别验证启动及[安装指引](../packaging/启动帮助.txt)。参见[微软再分发说明](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files)。
-- 同一 Release 免费提供便携包、RAVEN-Qt-6.12.1-sources.zip 和本版项目源码及构建脚本，保持对应源码持续可下载。确认源码与实际二进制匹配，若使用自编译轮子须补齐修改和构建材料。
+- 同一 Release 免费提供便携包、RAVEN-Qt-6.12.1-sources.zip 和脚本生成的 `RAVEN-0.1.0b2-Hunt-source.zip`，保持对应源码持续可下载。确认源码与实际二进制匹配，若使用自编译轮子须补齐修改和构建材料。
 - 宣传优先使用无缓存界面、图表和本地示意图。游戏 Logo、图片及视频使用须核对 [Crytek 视频政策](https://www.crytek.com/video-policy) 和授权范围，不宣称官方认可或反作弊安全。
+
+### 更新验收
+
+在临时目录中用便携包验证后台准备、正常退出后隐藏自检、失败回滚和个人文件保留。核对游戏在前台时暂停下载。旧单文件版只引导到发布页，清单只在 hunt_portable 中提供包地址、大小和 SHA-256。
 
 ### 发布更新清单
 

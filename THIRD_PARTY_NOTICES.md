@@ -24,6 +24,7 @@ https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.12.1-src/
 ## 其他运行组件
 
 - CPython 3.12.10，Python Software Foundation 及贡献者。PSF 许可、历史许可及所附 libffi 等声明见 licenses/Python.txt。https://www.python.org/downloads/release/python-31210/
+- mpdecimal 2.5.1，Copyright (c) 2008–2020 Stefan Krah。随 CPython 的 `_decimal.pyd` 分发，适用 BSD-2-Clause，完整版权与许可声明见 licenses/mpdecimal.txt。https://github.com/python/cpython/blob/v3.12.10/Modules/_decimal/libmpdec/mpdecimal.c
 - OpenSSL 3.0.16，Copyright 1998–2025 The OpenSSL Project Authors。Apache-2.0，见 licenses/OpenSSL.txt。https://github.com/openssl/openssl/tree/openssl-3.0.16
 - PyInstaller 6.22.3，PyInstaller Development Team 及贡献者。引导程序适用 GPL 及 Bootloader Exception，完整声明见 licenses/PyInstaller.txt。https://pyinstaller.org/
 - Windows 猎杀便携版使用系统提供的 Universal CRT 和本机安装的 Microsoft Visual C++ v14 x64 运行库。发行包不附带这些组件或微软安装程序。相关权利归 Microsoft 及各自权利人，适用微软许可条款。如缺少依赖，见随包《启动帮助.txt》或 https://learn.microsoft.com/zh-cn/cpp/windows/latest-supported-vc-redist

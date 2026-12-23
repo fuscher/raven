@@ -279,9 +279,48 @@ class LibraryTests(unittest.TestCase):
         self.assertIn("1865 卡宾枪", window.reader.toPlainText())
         self.assertFalse(window.sort_choices["Damage"].isVisible())
 
+    def cards_with_sample_weapon_stats(self):
+        # Synthetic weapon data keeps renderer coverage independent of the release data.
+        samples = {
+            "weapon-1865-carbine": {
+                "columns": ["Standard", "FMJ"],
+                "groups": [{"name": "Firing", "rows": [
+                    {"label": "Damage", "values": ["100", "100"]},
+                    {"label": "Rate of fire", "values": ["10 rpm", "12 rpm"]},
+                    {"label": "Velocity", "values": ["200 m/s", "210 m/s"]},
+                    {"label": "Drop range", "values": ["70 m", "75 m"]},
+                    {"label": "Loaded", "values": ["3", "3"]},
+                    {"label": "Reserve", "values": ["10", "10"]},
+                    {"label": "Cycle time", "values": ["2 s", "2 s"]},
+                    {"label": "Reload", "values": ["4 s", "4 s"]},
+                    {"label": "Recoil", "values": ["10°", "10°"]},
+                    {"label": "Spread", "values": ["30", "30"]},
+                    {"label": "Sway", "values": ["50", "50"]},
+                    {"label": "Light melee", "values": ["20", "20"]},
+                    {"label": "Heavy melee", "values": ["40", "40"]},
+                ]}],
+                "damage_by_distance": {
+                    "distances": [0, 10, 25, 50, 75, 100],
+                    "rows": [
+                        {"ammo": "Standard", "values": [100, 90, 80, 70, 60, 50]},
+                        {"ammo": "FMJ", "values": [100, 95, 90, 85, 80, 75]},
+                    ],
+                },
+            },
+            "weapon-baseball-bat": {
+                "columns": ["Standard"],
+                "groups": [{"name": "Melee", "rows": [
+                    {"label": "Light melee", "values": ["20"]},
+                    {"label": "Heavy melee stamina", "values": ["30"]},
+                ]}],
+            },
+        }
+        return [replace(card, weapon_stats=samples[card.id]) if card.id in samples else card
+                for card in self.cards]
+
     def test_weapon_chart_uses_offline_samples_and_scrolls_with_table(self):
         prefs = Preferences(self.folder / "library-chart.json")
-        window = ReferenceWindow(self.cards, prefs, hunt_only=True)
+        window = ReferenceWindow(self.cards_with_sample_weapon_stats(), prefs, hunt_only=True)
         self.addCleanup(window.close)
         window.show()
         window.search.setText("1865 卡宾枪")
@@ -297,8 +336,12 @@ class LibraryTests(unittest.TestCase):
             self.assertEqual(chart.distances, [0, 10, 25, 50, 75, 100])
             chart.ammo.setCurrentIndex(1)
             self.assertEqual(chart.ammo.currentText(), "全金属被甲弹")
-            self.assertEqual(chart.ammo.currentData()[3], 135)
-            QTest.mouseMove(chart, QPoint(round(chart.sample_x(3)), round(chart.plot().center().y())))
+            self.assertEqual(chart.ammo.currentData()[3], 85)
+            point = QPointF(chart.sample_x(3), chart.plot().center().y())
+            self.app.sendEvent(chart, QMouseEvent(
+                QEvent.Type.MouseMove, point, chart.mapToGlobal(point),
+                Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+            ))
             self.assertEqual(chart.sample, 3)
             self.assertFalse(chart.grab().isNull())
             self.assertEqual(window.reader.horizontalScrollBar().maximum(), 0)
@@ -311,7 +354,7 @@ class LibraryTests(unittest.TestCase):
 
     def test_weapon_stats_render_as_tables(self):
         prefs = Preferences(self.folder / "weapon-table-preferences.json")
-        window = ReferenceWindow(self.cards, prefs, cache=self.cache)
+        window = ReferenceWindow(self.cards_with_sample_weapon_stats(), prefs, cache=self.cache)
         window.show()
         window.section.set_category("中型弹")
         window.search.setText("1865 卡宾枪")
@@ -320,10 +363,10 @@ class LibraryTests(unittest.TestCase):
         text = window.reader.toPlainText()
         self.assertIn("基础参数", text)
         self.assertIn("伤害", text)
-        self.assertIn("145", text)
+        self.assertIn("100", text)
         self.assertIn("伤害衰减（躯干，距离：米）", text)
         self.assertIn("全金属被甲弹", text)
-        self.assertIn("135", text)
+        self.assertIn("85", text)
         html = window.weapon_stats_html(window.active_card)
         self.assertGreaterEqual(html.count("<table"), 2)
         self.assertIn("bgcolor=", html)
@@ -1951,6 +1994,17 @@ Additional information.
         self.assertEqual((reloaded.pixmap.width(), reloaded.pixmap.height()), (2, 2))
         self.assertEqual(reloaded.revision, 16537)
 
+        reloaded.pending = True
+        with patch.object(reloaded, "_get") as get, self.assertLogs(level="WARNING"):
+            reloaded._markers_finished(json_reply({
+                "query": {"revisionId": 16538, "markers": {"Compounds": []}},
+            }))
+        get.assert_not_called()
+        self.assertFalse(reloaded.pending)
+        self.assertIn("已保留", reloaded.error)
+        self.assertEqual(reloaded.markers, stored["markers"])
+        self.assertEqual(json.loads(reloaded.data_path().read_text(encoding="utf-8")), stored)
+
         failed_cache = WikiMapCache(self.folder / "bad-maps")
         failed = []
         failed_cache.failed.connect(failed.append)
@@ -2125,7 +2179,8 @@ Additional information.
                 self.assertEqual(len(cache.reference_markers.get("Rotjaw_Spawns", [])), rotjaw)
                 self.assertEqual(len(cache.reference_markers["Hellborn_Spawns"]), hellborn)
                 self.assertEqual(sum(marker.isVisible() for marker, _ in page.markers.values()), 16)
-                self.assertIn("Before The Hunt", page.cache_details.text())
+                self.assertIn("实际游玩与社区攻略整理", page.cache_details.text())
+                self.assertIn("交叉核对参考 Before The Hunt", page.cache_details.text())
                 self.assertIn("2.10.1.14", page.cache_details.text())
 
         self.assertFalse(maps.loaded)
@@ -2285,7 +2340,8 @@ Additional information.
         self.assertIn("Wiki 修订 16537 · 2026-12-12", page.cache_details.text())
         self.assertIn("CC BY-SA", page.cache_details.text())
         self.assertIn("Crytek", page.cache_details.text())
-        self.assertIn("Before The Hunt", page.cache_details.text())
+        self.assertIn("实际游玩与社区攻略整理", page.cache_details.text())
+        self.assertIn("交叉核对参考 Before The Hunt", page.cache_details.text())
         self.assertIn("2.10.1.14", page.cache_details.text())
         page.cache_status.linkActivated.emit("details")
         self.assertTrue(page.source_dialog.isHidden())
@@ -2394,6 +2450,7 @@ Additional information.
         self.assertIsNone(plain.cache_button)
 
     def test_christmas_crate_layer_is_local_and_optional(self):
+        self.enterContext(patch("raven.wiki_map.load_reference_points", return_value=("", {})))
         map_ids = ("stillwater", "lawson", "desalle", "mammon")
         expected = {}
         for map_id in map_ids:
@@ -2428,6 +2485,10 @@ Additional information.
             with self.subTest(map=map_id):
                 self.assertTrue(page.select_map(map_id))
                 self.assertTrue(page.wiki)
+                self.assertEqual(set(page.legend_rows), {"Christmas_Crates"})
+                self.assertFalse(page.maps.primary_groups)
+                self.assertIn("底图已缓存", page.cache_status.text())
+                self.assertIn("无 Wiki 点位", page.cache_details.text())
                 row = page.legend_rows["Christmas_Crates"]
                 self.assertEqual((row.text(0), row.text(1)), ("圣诞货箱", "5"))
                 self.assertEqual(row.checkState(0), Qt.CheckState.Unchecked)
@@ -2446,6 +2507,7 @@ Additional information.
                 self.assertEqual(prefs.options["map_layers"], ["Compounds"])
 
     def test_all_maps_share_unified_legend_layers(self):
+        self.enterContext(patch("raven.wiki_map.load_reference_points", return_value=("", {})))
         prefs = Preferences(self.folder / "unified-legend-preferences.json")
         folder = self.folder / "unified-map-cache"
         folder.mkdir(parents=True)
@@ -2474,24 +2536,14 @@ Additional information.
         maps = WikiMapCache(folder)
         page = MapPage(prefs, maps=maps)
         self.addCleanup(page.close)
-        expected_towers = {"stillwater": 17, "lawson": 21, "desalle": 18, "mammon": 10}
-        expected_spawns = {"stillwater": 26, "lawson": 26, "desalle": 35, "mammon": 42}
-        expected_boss = {"stillwater": 25, "lawson": 19, "desalle": 16, "mammon": 16}
-        core = {
-            "Compounds", "Boss_Lairs", "Spawn_Points", "Extraction_Points",
-            "Supply_Points", "Towers", "Beetle_Spawns", "Cash_Registers",
-            "Workbenches", "Christmas_Crates",
-        }
         for map_id in ("stillwater", "lawson", "desalle", "mammon"):
             with self.subTest(map=map_id):
                 self.assertTrue(page.select_map(map_id))
                 rows = page.legend_rows
                 self.assertTrue(page.wiki)
-                self.assertTrue(core <= set(rows))
-                self.assertEqual((rows["Compounds"].text(0), rows["Compounds"].text(1)), ("据点", "16"))
-                self.assertEqual((rows["Boss_Lairs"].text(0), rows["Boss_Lairs"].text(1)), ("首领巢穴", f"{expected_boss[map_id]}"))
-                self.assertEqual((rows["Spawn_Points"].text(0), rows["Spawn_Points"].text(1)), ("出生点", f"{expected_spawns[map_id]}"))
-                self.assertEqual((rows["Towers"].text(0), rows["Towers"].text(1)), ("塔楼", f"{expected_towers[map_id]}"))
+                self.assertEqual((rows["Compounds"].text(0), rows["Compounds"].text(1)), ("据点", "1"))
+                self.assertEqual((rows["Spawn_Points"].text(0), rows["Spawn_Points"].text(1)), ("出生点", "2"))
+                self.assertEqual((rows["Towers"].text(0), rows["Towers"].text(1)), ("塔楼", "2"))
                 self.assertEqual((rows["Christmas_Crates"].text(0), rows["Christmas_Crates"].text(1)), ("圣诞货箱", "5"))
                 self.assertEqual((rows["Arsenals"].text(0), rows["Arsenals"].text(1)), ("军械库", "1"))
                 self.assertEqual((rows["Brute_Spawns"].text(0), rows["Brute_Spawns"].text(1)), ("蛮兽刷新点", "1"))
@@ -2811,7 +2863,8 @@ Additional information.
         folder.mkdir()
         (folder / "stillwater-map.png").write_bytes(make_png())
         (folder / "stillwater.json").write_text(json.dumps({
-            "schema": 1, "map_id": "stillwater", "revision": 1, "markers": {},
+            "schema": 1, "map_id": "stillwater", "revision": 1,
+            "markers": {"Compounds": [[450, 350, {"label": "Alice Farm"}]]},
         }), encoding="utf-8")
         prefs = Preferences(folder / "prefs.json")
         for index in range(8):

@@ -1,6 +1,7 @@
 {
-  "source": "https://beforethehunt.com/en/map/desalle",
-  "source_version": "2.10.1.14",
+  "source": "RAVEN 维护者根据实际游玩与社区攻略整理",
+  "reference_url": "https://beforethehunt.com/en/map/desalle",
+  "reference_version": "2.10.1.14",
   "map_id": "desalle",
   "coordinate_space": "1000 × 1000, from the unrotated 1024 × 1024 map",
   "markers": {

@@ -1,6 +1,8 @@
 import hashlib
 import json
 import os
+import shutil
+from types import SimpleNamespace
 import sys
 import tempfile
 import unittest
@@ -11,8 +13,8 @@ from unittest.mock import patch
 from raven.portable import make_inventory, read_inventory
 from raven.updater import (
     UpdateError, _process_exists, confirm_update, download_and_verify, extract_package,
-    finalize_update, launch_update, recover_pending_update, replace_installation,
-    run_worker, validate_executable,
+    finalize_update, portable_install, prepare_update, recover_pending_update, replace_installation,
+    run_worker, validate_executable, wait_for_update,
 )
 
 
@@ -80,12 +82,16 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual(self.notes.read_text(), "user")
         self.assertEqual(self.custom.read_bytes(), b"custom")
 
-    def run_job(self, process):
+    def make_release(self):
         release = self.root / "release.zip"
         with zipfile.ZipFile(release, "w") as archive:
             for file in self.stage.rglob("*"):
                 if file.is_file():
                     archive.write(file, "RAVEN/" + file.relative_to(self.stage).as_posix())
+        return release
+
+    def run_job(self, process):
+        release = self.make_release()
         job = self.root / "job.json"
         job.write_text(json.dumps({
             "url": release.as_uri(), "sha256": hashlib.sha256(release.read_bytes()).hexdigest(),
@@ -93,6 +99,69 @@ class UpdaterTests(unittest.TestCase):
         }), encoding="utf8")
         with patch("raven.updater.subprocess.Popen", side_effect=process), patch("raven.updater.STARTUP_STABILITY_SECONDS", .01):
             return run_worker(job)
+
+    def prepared_job(self):
+        release = self.make_release()
+        info = SimpleNamespace(version="new", download_url=release.as_uri(),
+                               download_size=release.stat().st_size,
+                               sha256=hashlib.sha256(release.read_bytes()).hexdigest())
+        progress = []
+        job = prepare_update(info, self.install, progress.append, lambda: None)
+        self.addCleanup(shutil.rmtree, job.parent, True)
+        self.assertEqual(progress[-1], info.download_size)
+        self.assertEqual((self.install / "RAVEN.exe").read_bytes(), b"MZold")
+        self.assertFalse((job.parent / "app/my-notes.txt").exists())
+        data = json.loads(job.read_text())
+        data["parent_pid"] = 0
+        job.write_text(json.dumps(data))
+        return job
+
+    def test_relaunch_waits_for_live_updater(self):
+        marker = replace_installation(self.stage, self.install, self.backup, worker_pid=os.getpid())
+
+        def rollback_marker(_):
+            self.assertTrue(marker.exists())
+            recover_pending_update(self.install)
+
+        with patch("raven.updater.time.sleep", side_effect=rollback_marker) as wait:
+            self.assertTrue(wait_for_update(self.install))
+            wait.assert_called_once()
+        self.assert_personal_files()
+
+    def test_exit_installs_without_reopening(self):
+        job = self.prepared_job()
+        with patch("raven.updater.subprocess.run") as probe:
+            probe.return_value.returncode = 0
+            self.assertEqual(run_worker(job), 0)
+            self.assertEqual(probe.call_args.args[0][1:], ["--update-probe", "new"])
+            self.assertEqual(probe.call_args.kwargs["env"]["QT_QPA_PLATFORM"], "offscreen")
+        self.assertFalse((self.install / "_internal/old.txt").exists())
+        self.assertEqual((self.install / "RAVEN.exe").read_bytes(), b"MZnew")
+        self.assert_personal_files()
+
+    def test_failed_hidden_probe_restores_old_files(self):
+        job = self.prepared_job()
+        with patch("raven.updater.subprocess.run") as probe:
+            probe.return_value.returncode = 1
+            self.assertEqual(run_worker(job), 1)
+        self.assertEqual((self.install / "RAVEN.exe").read_bytes(), b"MZold")
+        read_inventory(self.install)
+        self.assert_personal_files()
+
+    def test_staged_tampering_prevents_install(self):
+        job = self.prepared_job()
+        (job.parent / "prepared/RAVEN/RAVEN.exe").write_bytes(b"MZchanged")
+        self.assertEqual(run_worker(job), 1)
+        read_inventory(self.install)
+        self.assert_personal_files()
+
+    def test_wrong_size_removes_partial(self):
+        release = self.make_release()
+        target = self.root / "copy.zip"
+        with self.assertRaises(UpdateError):
+            download_and_verify(release.as_uri(), target, hashlib.sha256(release.read_bytes()).hexdigest(),
+                                expected_size=release.stat().st_size + 1)
+        self.assertFalse(target.exists())
 
     def test_worker_swaps_verified_package(self):
         class Started:
@@ -166,8 +235,7 @@ class UpdaterTests(unittest.TestCase):
                 patch("raven.updater.subprocess.Popen") as spawn:
             for bundle in (self.root / "_MEI123", self.install / "_internal"):
                 with patch.object(sys, "_MEIPASS", str(bundle), create=True):
-                    self.assertFalse(launch_update(url="unused", sha256="0"*64,
-                                                   install_dir=self.install, parent_pid=0))
+                    self.assertIsNone(portable_install())
                 (self.install / "_internal/raven-files.json").unlink(missing_ok=True)
             spawn.assert_not_called()
 
