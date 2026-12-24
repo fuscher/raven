@@ -68,9 +68,8 @@ class UpdateInfo:
         notes = data.get("notes", [])
         if not isinstance(notes, list) or not all(isinstance(item, str) for item in notes):
             raise ValueError("invalid release notes")
-        # b1 reads only "download" and would replace the entire EXE directory.
-        # Never offer it a binary. Only managed Hunt builds use this field.
-        download = data.get("hunt_portable", {})
+        # Older clients use download or hunt_portable. Neither accepts version packages.
+        download = data.get("hunt_package", {})
         if not isinstance(download, dict):
             raise ValueError("invalid download information")
         download_url = download.get("url", "")

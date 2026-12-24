@@ -13,3 +13,4 @@ dist/
 !/docs/screenshots/
 /docs/screenshots/*
 !/docs/screenshots/*.png
+/native-launcher/target/

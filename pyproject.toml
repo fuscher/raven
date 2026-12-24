@@ -1,6 +1,6 @@
 [project]
 name = "raven"
-version = "0.1.0b2"
+version = "0.2.0b1"
 description = "RAVEN 渡鸦 — Hunt: Showdown 1896 非官方桌面速查助手"
 readme = "README.md"
 requires-python = ">=3.12"

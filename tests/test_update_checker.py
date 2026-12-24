@@ -71,7 +71,7 @@ class UpdateCheckerTests(unittest.TestCase):
         data = json.loads(
             '{"schema":1,"version":"0.1.0b2",'
             '"release_page":"https://github.com/fuscher/raven/releases/tag/v0.1.0b2",'
-            '"hunt_portable":{"url":"https://github.com/fuscher/raven/releases/download/v0.1.0b2/RAVEN.zip",'
+            '"hunt_package":{"url":"https://github.com/fuscher/raven/releases/download/v0.1.0b2/RAVEN.zip",'
             '"size":12,"sha256":"' + 'a' * 64 + '"},"notes":["修复"]}'
         )
         info = UpdateInfo.from_manifest(data)
@@ -86,6 +86,7 @@ class UpdateCheckerTests(unittest.TestCase):
         info = UpdateInfo.from_manifest({
             "schema": 1, "version": "0.1.0b3",
             "release_page": "https://github.com/fuscher/raven/releases/tag/v0.1.0b3-hunt",
+            "hunt_portable": {"url": "https://github.com/fuscher/raven/old.zip", "sha256": "a" * 64},
             "download": {"url": "https://github.com/fuscher/raven/legacy.zip", "sha256": "a" * 64},
         })
         self.assertFalse(info.download_url)

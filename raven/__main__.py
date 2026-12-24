@@ -417,6 +417,8 @@ def main(*, hunt_only: bool = True, update_marker: str | None = None) -> int:
     intro = StartupIntro(main_window, PALETTES[preferences.options["theme"]])
     main_window.show()
     intro.play()
+    from .version_package import confirm_launch
+    QTimer.singleShot(1500, confirm_launch)
     if update_marker:
         def confirm_started_update() -> None:
             confirm_update(Path(update_marker))

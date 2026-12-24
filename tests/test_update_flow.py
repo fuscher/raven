@@ -32,7 +32,7 @@ class UpdateFlowTests(unittest.TestCase):
             self.flow = UpdateController(self.window, self.prefs)
         self.flow.background.stop()
         self.info = UpdateInfo("0.1.0b3", "", (), download_url=(
-            "https://github.com/fuscher/raven/releases/download/v0.1.0b3-hunt/RAVEN-0.1.0b3-win64-Hunt.zip"),
+            "https://github.com/fuscher/raven/releases/download/v0.1.0b3-hunt/RAVEN-0.1.0b3-Package.zip"),
             download_size=1024, sha256="a"*64)
 
     def test_automatic_preparation_and_exit(self):

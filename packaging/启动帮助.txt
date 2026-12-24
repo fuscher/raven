@@ -1,6 +1,6 @@
 ﻿RAVEN 渡鸦 · Windows 10 / 11 x64
 
-请将 ZIP 完整解压到新文件夹，保留 _internal 文件夹，双击 RAVEN.exe。
+安装版请从开始菜单启动。便携版请完整解压到新文件夹，双击根目录 RAVEN.exe。请保留 versions 文件夹。
 如果能正常启动，无需安装任何组件。
 
 如果提示缺少 VCRUNTIME140、MSVCP140 或其带后缀的 DLL，

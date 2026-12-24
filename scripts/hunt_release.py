@@ -3,6 +3,9 @@ import argparse
 import hashlib
 import json
 import sys
+import shutil
+import tempfile
+import subprocess
 import tomllib
 import zipfile
 from pathlib import Path
@@ -19,7 +22,7 @@ def write_source_archive(output):
              "launcher.py", "pyproject.toml", "requirements.txt", "update.json",
              "docs/guide.md", "docs/release.md", "docs/themes/README.md"]
     patterns = ("raven/*.py", "raven/assets/*", "scripts/*.py", "scripts/*.ps1",
-                "packaging/*", "licenses/*.txt", "tests/test_*.py",
+                "packaging/*", "native-launcher/Cargo.*", "native-launcher/src/*.rs", "licenses/*.txt", "tests/test_*.py",
                 "docs/themes/*.png", "assets/tarkov/maps/interchange/*.svg")
     files = {ROOT / name for name in paths}
     for pattern in patterns:
@@ -33,7 +36,7 @@ def write_source_archive(output):
 
 
 def write_manifest(package):
-    name = f"RAVEN-{__version__}-win64-Hunt.zip"
+    name = f"RAVEN-{__version__}-Package.zip"
     if package.name != name:
         raise ValueError("版本号与 ZIP 文件名不一致")
     with zipfile.ZipFile(package) as archive:
@@ -53,18 +56,57 @@ def write_manifest(package):
     manifest = {
         "schema": 1, "project": "raven", "channel": "beta", "version": __version__,
         "release_page": f"{base}/tag/{tag}",
-        "hunt_portable": {"url": f"{base}/download/{tag}/{name}",
+        "hunt_package": {"url": f"{base}/download/{tag}/{name}",
                           "size": package.stat().st_size,
                           "sha256": hashlib.sha256(package.read_bytes()).hexdigest()},
         "notes": [
-            "内置四张地图的标记、武器参数及伤害曲线，由 RAVEN 维护者根据实际游玩与社区攻略整理。",
-            "旧单文件版请点「立即更新」打开发布页，下载 Hunt 便携 ZIP，解压到新的独立文件夹。",
-            "退出旧版后运行新文件夹中的 RAVEN.exe，原有设置和缓存继续使用。无需覆盖或删除旧目录。",
-            "目录版默认后台下载，退出时更新。仅替换清单内的程序文件。"
+            "新增独立启动器，提供 Setup 安装版和 Portable 便携版。",
+            "旧版请退出后运行安装包，或将 Portable.zip 解压到新文件夹。保留原有设置和缓存。",
+            "请从根目录 RAVEN.exe 启动。Package.zip 仅供启动器更新。"
         ],
     }
     # Keep the release metadata local until the matching assets are available.
-    (ROOT / "update.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
+    (package.parent / "update.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
+
+
+def launcher_notices():
+    metadata = json.loads(subprocess.check_output([
+        "cargo", "metadata", "--locked", "--format-version", "1",
+        "--manifest-path", str(ROOT / "native-launcher/Cargo.toml")]))
+    notices = []
+    for package in metadata["packages"]:
+        if not package["source"]:
+            continue
+        directory = Path(package["manifest_path"]).parent
+        texts = [path.read_text(encoding="utf8") for path in sorted(directory.glob("LICENSE*")) if path.is_file()]
+        if not texts:
+            raise ValueError(f"Missing Rust license: {directory.name}")
+        notices.extend([directory.name, package["license"], *texts])
+    return "\n".join(notices)
+
+
+def distribute(app, compiler):
+    from PyInstaller.utils.win32.icon import CopyIcons_FromIco
+    from scripts.prepare_licenses import verify_package
+    dist = ROOT / "dist"
+    package = dist / f"RAVEN-{__version__}-Package.zip"
+    portable = dist / f"RAVEN-{__version__}-Portable.zip"
+    shutil.make_archive(str(package.with_suffix("")), "zip", app.parent, app.name)
+    verify_package(package)
+    with tempfile.TemporaryDirectory(dir=ROOT / "build") as tmp:
+        root = Path(tmp) / "RAVEN"
+        shutil.copytree(app, root / "versions" / __version__)
+        shutil.copy2(ROOT / "native-launcher/target/release/raven-launcher.exe", root / "RAVEN.exe")
+        CopyIcons_FromIco(str(root / "RAVEN.exe"), [str(ROOT / "raven/assets/raven-relief.ico")])
+        shutil.copy2(app / "启动帮助.txt", root)
+        (root / "Rust-LICENSES.txt").write_text(launcher_notices(), encoding="utf8")
+        (root / "current.json").write_text(json.dumps(dict(current=__version__, previous=None, pending=False)), encoding="utf8")
+        subprocess.run([str(root / "RAVEN.exe"), "--check"], check=True, timeout=60)
+        (root / ".launcher.lock").unlink(missing_ok=True)
+        shutil.make_archive(str(portable.with_suffix("")), "zip", tmp, "RAVEN")
+        subprocess.run([compiler, "/Q", f"/DVersion={__version__}", f"/DSourceRoot={root}",
+                        str(ROOT / "packaging/raven.iss")], check=True)
+    write_manifest(package)
 
 
 if __name__ == "__main__":
@@ -73,11 +115,14 @@ if __name__ == "__main__":
     group.add_argument("--inventory", type=Path)
     group.add_argument("--manifest", type=Path)
     group.add_argument("--source", type=Path)
+    group.add_argument("--distribute", nargs=2, metavar=("APP", "ISCC"))
     args = parser.parse_args()
     if tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf8"))["project"]["version"] != __version__:
         parser.error("pyproject.toml 版本与程序不一致")
     if args.inventory:
         make_inventory(args.inventory, __version__)
+    elif args.distribute:
+        distribute(Path(args.distribute[0]).resolve(), args.distribute[1])
     elif args.manifest:
         write_manifest(args.manifest)
     else:

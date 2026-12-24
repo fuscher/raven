@@ -3,7 +3,7 @@
 import sys
 from pathlib import Path
 
-__version__ = "0.1.0b2"
+__version__ = "0.2.0b1"
 
 if getattr(sys, "frozen", False):
     _ROOT = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent)) / "raven"

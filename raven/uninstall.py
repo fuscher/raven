@@ -119,7 +119,7 @@ class CleanupDialog(RavenDialog):
         portable = is_single_file()
         self.program.setChecked(portable)
         if not portable:
-            self.program.setText("当前为目录版或源码运行，仅清理数据。程序目录请自行管理。")
+            self.program.setText("此处仅清理数据。安装版请从 Windows 设置卸载，便携版请退出后移除目录。")
             self.program.setEnabled(False)
         self.program.setToolTip(sys.executable)
         layout.addWidget(self.program)

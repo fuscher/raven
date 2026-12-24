@@ -1,4 +1,5 @@
-﻿# 构建 Windows 发行包：运行测试 -> PyInstaller 打包 -> 压缩为 zip
+﻿param([string]$Iscc = $env:ISCC)
+# 构建 Windows 发行包：运行测试 -> PyInstaller 打包 -> 压缩为 zip
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -10,6 +11,21 @@ if ($init -notmatch '__version__\s*=\s*"([^"]+)"') {
 $version = $Matches[1]
 $python = Join-Path $root ".venv/Scripts/python.exe"
 
+if (!$Iscc) {
+    $Iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, "$env:LOCALAPPDATA\Programs")) {
+        foreach ($major in 7,6) {
+            $candidate = Join-Path $base "Inno Setup $major\ISCC.exe"
+            if (!$Iscc -and (Test-Path -LiteralPath $candidate)) { $Iscc = $candidate }
+        }
+    }
+}
+if (!$Iscc) { throw "请通过 -Iscc 指定 Inno Setup 编译器路径" }
+cargo test --locked --manifest-path native-launcher/Cargo.toml
+if ($LASTEXITCODE -ne 0) { throw "Rust tests failed" }
+cargo build --release --locked --manifest-path native-launcher/Cargo.toml
+if ($LASTEXITCODE -ne 0) { throw "Launcher build failed" }
+$env:QT_QPA_PLATFORM = "offscreen"
 & $python scripts/prepare_licenses.py
 if ($LASTEXITCODE -ne 0) { throw 'License preparation failed' }
 
@@ -26,16 +42,15 @@ if ($unexpected) { throw "发现未核对的 Microsoft DLL：$($unexpected.FullN
 
 & $python scripts/hunt_release.py --inventory dist/Hunt/RAVEN
 if ($LASTEXITCODE -ne 0) { throw "Inventory failed" }
-$zip = "dist/RAVEN-$version-win64-Hunt.zip"
-Compress-Archive -Path "dist/Hunt/RAVEN" -DestinationPath $zip -CompressionLevel Optimal -Force
-& $python scripts/prepare_licenses.py --verify $zip
-if ($LASTEXITCODE -ne 0) { throw 'Release verification failed' }
-& $python scripts/hunt_release.py --manifest $zip
-if ($LASTEXITCODE -ne 0) { throw "Release manifest failed" }
+& $python scripts/hunt_release.py --distribute dist/Hunt/RAVEN $Iscc
+if ($LASTEXITCODE -ne 0) { throw "Distribution failed" }
+$zip = "dist/RAVEN-$version-Package.zip"
+$portable = "dist/RAVEN-$version-Portable.zip"
+$setup = "dist/RAVEN-$version-Setup.exe"
 $sourceZip = "dist/RAVEN-$version-Hunt-source.zip"
 & $python scripts/hunt_release.py --source $sourceZip
 if ($LASTEXITCODE -ne 0) { throw "Source archive failed" }
-Get-FileHash -LiteralPath $zip, $sourceZip, "dist/RAVEN-Qt-6.12.1-sources.zip" -Algorithm SHA256 |
+Get-FileHash -LiteralPath $zip, $portable, $setup, $sourceZip, "dist/RAVEN-Qt-6.12.1-sources.zip" -Algorithm SHA256 |
     ForEach-Object { "$($_.Hash)  $(Split-Path -Leaf $_.Path)" } |
     Set-Content -LiteralPath "dist/Hunt-SHA256SUMS.txt" -Encoding ascii
-Write-Host "构建完成: $zip + $sourceZip + dist/RAVEN-Qt-6.12.1-sources.zip"
+Write-Host "构建完成: $zip + $portable + $setup + $sourceZip + dist/RAVEN-Qt-6.12.1-sources.zip"

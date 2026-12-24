@@ -1,4 +1,4 @@
-"""Non-modal background updates for the portable Hunt edition."""
+"""Non-modal background updates for the launcher-managed Hunt editions."""
 import logging
 import shutil
 from queue import Empty, SimpleQueue
@@ -12,7 +12,8 @@ from . import __version__
 from .dialogs import MessageDialog
 from .foreground import foreground_process_name
 from .update_checker import AUTO_CHECK_DELAY_MS, UpdateChecker, should_suppress_update
-from .updater import MAX_PACKAGE_BYTES, UpdateError, launch_prepared, portable_install, prepare_update
+from .updater import MAX_PACKAGE_BYTES, UpdateError
+from .version_package import launch_prepared, portable_install, prepare_update
 
 
 def playing():
@@ -22,7 +23,7 @@ def playing():
 def supported(info):
     # Automatic installation is limited to this repository's versioned Hunt assets.
     base = f"https://github.com/fuscher/raven/releases/download/v{info.version}-hunt/"
-    return (info.download_url == base + f"RAVEN-{info.version}-win64-Hunt.zip"
+    return (info.download_url == base + f"RAVEN-{info.version}-Package.zip"
             and bool(info.sha256) and 0 < (info.download_size or 0) <= MAX_PACKAGE_BYTES)
 
 
