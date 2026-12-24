@@ -11,11 +11,17 @@
 
 <p align="center">
   《猎杀：对决 1896》非官方桌面助手，支持离线查资料、对比弹药伤害、标记地图与叠加游戏图注。<br>
-  Windows 10 / 11 · 64 位 · 0.2.0b1
+  Windows 10 / 11 · 64 位 · 0.2.0 Beta 1
 </p>
 
 <p align="center">
-  <a href="https://github.com/fuscher/raven/releases"><strong>下载发行版</strong></a> ·
+  <a href="https://github.com/fuscher/raven/releases/download/v0.2.0b1-hunt/RAVEN-0.2.0b1-Setup.exe"><strong>下载安装版 · Setup.exe</strong></a>
+  &nbsp; · &nbsp;
+  <a href="https://github.com/fuscher/raven/releases/download/v0.2.0b1-hunt/RAVEN-0.2.0b1-Portable.zip"><strong>下载便携版 · Portable.zip</strong></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/fuscher/raven/releases/tag/v0.2.0b1-hunt">发行说明</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="docs/guide.md">使用指南</a> ·
   <a href="docs/release.md">构建与发布</a> ·
@@ -31,9 +37,16 @@
 
 ## 快速开始
 
-1. **选择发行版。** 在 [Releases](https://github.com/fuscher/raven/releases) 选择 Windows x64 安装版（`-Setup.exe`）或便携版（`-Portable.zip`）。`-Package.zip` 仅供自动更新。
-2. **核验并运行。** 发行包未签名，Windows 可能提示未知发布者。用 `Get-FileHash .\RAVEN-* -Algorithm SHA256` 核对发布页中的校验值。安装版运行安装程序后从开始菜单启动。便携版请完整解压到新的可写文件夹，运行根目录的 `RAVEN.exe`。两种方式均无需安装 Python。若提示缺少 VCRUNTIME140 或 MSVCP140，请参阅[启动帮助](packaging/启动帮助.txt)。
-3. **启用游戏内悬浮图注。** 打开「设置 → 快捷键 → 地图悬浮层」，把「显示 / 隐藏」改为游戏实际使用的地图快捷键（默认 `Tab`，常见如 `M`）；该键需为单键，并确认「地图识别 → 后台自动识别游戏地图」已勾选。缓存目标地图后，在游戏内按此键即可显示对应图注。
+**两个版本任选一个即可**，均无需安装 Python。首次使用推荐安装版。
+
+| 下载 | 使用方式 |
+| --- | --- |
+| **[安装版 · Setup.exe](https://github.com/fuscher/raven/releases/download/v0.2.0b1-hunt/RAVEN-0.2.0b1-Setup.exe)** · 31.2 MiB | 按向导安装，从开始菜单启动，可在 Windows 设置中卸载。 |
+| **[便携版 · Portable.zip](https://github.com/fuscher/raven/releases/download/v0.2.0b1-hunt/RAVEN-0.2.0b1-Portable.zip)** · 33.1 MiB | 完整解压到新的可写文件夹，双击根目录的 `RAVEN.exe`。 |
+
+**下载校验**　发行文件未签名，Windows 可能提示未知发布者。运行前，在下载目录打开 PowerShell，执行 `Get-FileHash .\RAVEN-* -Algorithm SHA256`，与 [SHA-256 校验清单](https://github.com/fuscher/raven/releases/download/v0.2.0b1-hunt/Hunt-SHA256SUMS.txt) 对照。若提示缺少 VCRUNTIME140 或 MSVCP140，请参阅[启动帮助](packaging/启动帮助.txt)。
+
+**启用游戏内悬浮图注**　打开「设置 → 快捷键 → 地图悬浮层」，把「显示 / 隐藏」设为游戏实际使用的单键地图快捷键（默认 `Tab`，也可用 `M`），并确认已勾选「地图识别 → 后台自动识别游戏地图」。缓存目标地图后，在游戏内按此键即可显示对应图注。
 
 中文资料随程序提供，首次启动即可离线查询。默认会在后台补齐 Wiki 英文简介（只请求固定页面名，不上传查询、收藏或个人标记），可在「设置 → 离线资料」关闭。牌面、图标、目标与武器图像以及 Wiki 地图底图不随包分发，需在界面中手动点击缓存。
 
