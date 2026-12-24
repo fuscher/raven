@@ -19,18 +19,26 @@ jobs:
     if: github.repository == 'fuscher/raven'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          ref: main
+      - name: Read release files from the same main commit
+        run: |
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          mkdir scripts
+          for file in README.md update.json pyproject.toml scripts/sync_release_readme.py; do
+            gh api "repos/$GITHUB_REPOSITORY/contents/$file?ref=$commit" --jq .content | base64 --decode > "$file"
+          done
+          cp README.md original.md
+          gh api "repos/$GITHUB_REPOSITORY/contents/README.md?ref=$commit" --jq .sha > original.sha
       - name: Verify published files and sync README
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: python3 scripts/sync_release_readme.py --tag "$RELEASE_TAG"
       - name: Commit only changed download information
         run: |
-          if git diff --quiet -- README.md; then exit 0; fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "docs: sync published RAVEN downloads" -- README.md
-          git push origin HEAD:main
+          if cmp -s original.md README.md; then exit 0; fi
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/README.md" \
+            -f branch=main -f sha="$(cat original.sha)" \
+            -f message="docs: sync published RAVEN downloads" \
+            -f content="$(base64 -w0 README.md)" --jq .commit.html_url
