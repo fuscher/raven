@@ -6,11 +6,11 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QDialog
 
 from raven.library import Preferences, load_cards
 from raven.images import image_stem, target_filename, TARGET_WIDTHS
-from raven.uninstall import CleanupDialog, check_directory, remove_files
+from raven.uninstall import CleanupDialog, check_directory, confirm_cleanup, finish_cleanup, remove_files
 
 
 class CleanupTests(unittest.TestCase):
@@ -87,3 +87,13 @@ class CleanupTests(unittest.TestCase):
         self.assertEqual(removed, 0)
         self.assertTrue(errors)
         self.assertTrue(self.extra.exists())
+
+    def test_confirmed_cleanup_removes_only_selected_data(self):
+        with patch.object(CleanupDialog, "exec", return_value=QDialog.Accepted), \
+                patch("raven.uninstall.MessageDialog.confirm", return_value=True), \
+                patch("raven.uninstall.MessageDialog.information"):
+            files = confirm_cleanup(self.config)
+            self.assertEqual({root / path for root, path in files}, set(self.downloads))
+            self.assertEqual(finish_cleanup(files), 0)
+        self.assertTrue(all(path.exists() for path in self.personal + [self.extra, self.preferences]))
+        self.assertFalse(any(path.exists() for path in self.downloads))

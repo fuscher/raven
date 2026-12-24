@@ -16,7 +16,7 @@ python -m venv .venv
 
 ## 构建发行包
 
-发布《猎杀：对决》Windows x64 安装版与便携版，保留 _internal 中可替换的 Qt 动态库。默认源码入口和打包入口均为猎杀版。单文件构建仅供本地验证，未验证其替换库流程。
+发布《猎杀：对决》Windows x64 安装版与便携版，保留 _internal 中可替换的 Qt 动态库。默认源码入口和打包入口均为猎杀版。
 
 使用 CPython 3.12.10、requirements.txt 中的依赖、Rust stable MSVC x64 工具链（含链接器和 Windows SDK）及 Inno Setup 7。可通过环境变量 `ISCC` 或参数 `-Iscc` 指定 ISCC.exe。首次编译需获取 Cargo.lock 锁定的依赖。在仓库根目录执行以下命令。
 

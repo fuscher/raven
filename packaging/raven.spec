@@ -7,7 +7,6 @@ parser = argparse.ArgumentParser()
 edition = parser.add_mutually_exclusive_group()
 edition.add_argument("--hunt-only", action="store_true")
 edition.add_argument("--dual-game", action="store_true", help="legacy development build")
-parser.add_argument("--single-file", action="store_true")
 options = parser.parse_args()
 HUNT_ONLY = not options.dual_game
 
@@ -115,7 +114,6 @@ DROP_SUFFIXES = (
 def _keep(entry):
     dest = entry[0].replace("\\", "/")
     return (not (HUNT_ONLY and microsoft_runtime(dest))
-            and dest != "raven/assets/raven-a-refined.ico"
             and dest not in DROP_FILES
             and not dest.startswith(DROP_PREFIXES)
             and not dest.endswith(DROP_SUFFIXES))
@@ -126,8 +124,7 @@ a.datas = [e for e in a.datas if _keep(e)]
 exe = EXE(
     pyz,
     a.scripts,
-    *([a.binaries, a.datas] if options.single_file else []),
-    exclude_binaries=not options.single_file,
+    exclude_binaries=True,
     name="RAVEN",
     debug=False,
     bootloader_ignore_signals=False,
@@ -142,13 +139,12 @@ exe = EXE(
     icon=str(ROOT / "raven" / "assets" / "raven-relief.ico"),
 )
 
-if not options.single_file:
-    coll = COLLECT(
-        exe,
-        a.binaries,
-        a.datas,
-        strip=False,
-        upx=False,
-        upx_exclude=[],
-        name="RAVEN",
-    )
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=False,
+    upx_exclude=[],
+    name="RAVEN",
+)

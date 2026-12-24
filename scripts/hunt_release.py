@@ -20,11 +20,12 @@ from scripts.prepare_licenses import HUNT_DATA_FILES
 def write_source_archive(output):
     paths = [".gitignore", "README.md", "LICENSE", "ATTRIBUTION.md", "THIRD_PARTY_NOTICES.md",
              "launcher.py", "pyproject.toml", "requirements.txt", "update.json",
-             "docs/guide.md", "docs/release.md", "docs/themes/README.md",
-             ".github/workflows/release-readme.yml"]
+             "docs/guide.md", "docs/release.md", "docs/官方中文名称对照.md",
+             ".github/workflows/release-readme.yml", "packaging/raven.spec",
+             "packaging/raven.iss", "packaging/launch_hunt.py", "packaging/启动帮助.txt"]
     patterns = ("raven/*.py", "raven/assets/*", "scripts/*.py", "scripts/*.ps1",
-                "packaging/*", "native-launcher/Cargo.*", "native-launcher/src/*.rs", "licenses/*.txt", "tests/test_*.py",
-                "docs/themes/*.png", "assets/tarkov/maps/interchange/*.svg")
+                "native-launcher/Cargo.*", "native-launcher/src/*.rs", "licenses/*.txt", "tests/test_*.py",
+                "assets/tarkov/maps/interchange/*.svg")
     files = {ROOT / name for name in paths}
     for pattern in patterns:
         files.update(path for path in ROOT.glob(pattern) if path.is_file())

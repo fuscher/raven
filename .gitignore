@@ -1,6 +1,8 @@
 .venv/
 __pycache__/
 *.pyc
+.pytest_cache/
+*.egg-info/
 build/
 dist/
 /local-data/
@@ -10,6 +12,7 @@ dist/
 /docs/*
 !/docs/guide.md
 !/docs/release.md
+!/docs/官方中文名称对照.md
 !/docs/screenshots/
 /docs/screenshots/*
 !/docs/screenshots/*.png

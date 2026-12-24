@@ -430,7 +430,7 @@ def main(*, hunt_only: bool = True, update_marker: str | None = None) -> int:
         updates.shutdown(allow_install=result == 0 and cleanup is None)
         if cleanup is not None:
             from .uninstall import finish_cleanup
-            return finish_cleanup(*cleanup, integrated=True)
+            return finish_cleanup(cleanup)
         return result
     finally:
         app.session_guard.close()

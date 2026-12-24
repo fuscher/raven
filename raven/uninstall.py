@@ -1,15 +1,12 @@
 """Interactive cleanup for the portable Hunt edition. Never remove whole directory trees."""
-import hashlib
-import os
 import stat
-import subprocess
 import sys
 from pathlib import Path
 
 from PySide6.QtCore import QStandardPaths, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QDialog, QDialogButtonBox, QLabel,
+    QApplication, QDialog, QDialogButtonBox, QLabel,
     QTreeWidget, QTreeWidgetItem,
 )
 
@@ -20,9 +17,6 @@ from .instance import MAIN_TITLE, SessionGuard, windows_with_title
 from .library import Preferences, load_cards
 from .theme import stylesheet
 from .wiki_map import WikiMapCache
-
-REMOVE_PROGRAM = 42  # The launcher script waits for the one-file process to exit.
-
 
 def check_directory(folder):
     if not folder.is_absolute() or folder == Path(folder.anchor) or ".." in folder.parts:
@@ -115,14 +109,9 @@ class CleanupDialog(RavenDialog):
             warning.setTextFormat(Qt.PlainText)
             warning.setWordWrap(True)
             layout.addWidget(warning)
-        self.program = QCheckBox("退出后删除当前单文件程序" if parent else "同时删除脚本旁的 RAVEN.exe")
-        portable = is_single_file()
-        self.program.setChecked(portable)
-        if not portable:
-            self.program.setText("此处仅清理数据。安装版请从 Windows 设置卸载，便携版请退出后移除目录。")
-            self.program.setEnabled(False)
-        self.program.setToolTip(sys.executable)
-        layout.addWidget(self.program)
+        note = QLabel("此处仅清理数据。安装版请从 Windows 设置卸载，便携版请退出后移除目录。")
+        note.setWordWrap(True)
+        layout.addWidget(note)
         buttons = QDialogButtonBox()
         apply = buttons.addButton("确认删除所选内容", QDialogButtonBox.DestructiveRole)
         apply.setAutoDefault(False)
@@ -136,96 +125,33 @@ class CleanupDialog(RavenDialog):
         return [(root, rel) for item, root, rel in self.items if item.checkState(0) == Qt.Checked]
 
 
-def is_single_file():
-    bundle = getattr(sys, "_MEIPASS", None)
-    return bool(getattr(sys, "frozen", False) and bundle
-                and Path(bundle).name.startswith("_MEI") and sys.platform == "win32")
-
-
 def confirm_cleanup(config, parent=None):
     dialog = CleanupDialog(config, parent)
     try:
         if dialog.exec() != QDialog.Accepted:
             return None
         files = dialog.selected_files()
-        program = dialog.program.isChecked() and is_single_file()
-        if not files and not program:
+        if not files:
             return None
         question = "渡鸦将退出。\n" if parent else ""
-        if files:
-            question += f"永久删除所选的 {len(files)} 个数据文件。\n"
-        if program:
-            question += f"删除程序文件：\n{sys.executable}\n"
+        question += f"永久删除所选的 {len(files)} 个数据文件。\n"
         question += "确定继续吗？"
         if not MessageDialog.confirm(parent, "最终确认", question, accept="确定", reject="取消",
                                      destructive=True):
             return None
-        return files, program
+        return files
     finally:
         dialog.deleteLater()
 
 
-# Windows locks the executable until both PyInstaller processes have stopped.
-# Pass paths as data, and refuse to remove a replacement or a link.
-_REMOVE_EXE = r"""
-$ErrorActionPreference = 'Stop'
-try {
-    $file = $env:RAVEN_REMOVE_FILE
-    $process = Get-Process -Id ([int]$env:RAVEN_EXIT_PID) -ErrorAction SilentlyContinue
-    if ($process -and !$process.WaitForExit(30000)) { throw 'RAVEN is still running.' }
-    for ($i = 0; $i -lt 50; $i++) {
-        if (!(Test-Path -LiteralPath $file -PathType Leaf)) { exit 0 }
-        if ((Get-Item -LiteralPath $file).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Link detected.' }
-        if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $env:RAVEN_REMOVE_HASH) { throw 'File changed.' }
-        try {
-            Remove-Item -LiteralPath $file -ErrorAction Stop
-            exit 0
-        } catch [System.IO.IOException], [System.UnauthorizedAccessException] {
-            Start-Sleep -Milliseconds 200
-        }
-    }
-    throw 'File still locked.'
-} catch {
-    Add-Type -AssemblyName System.Windows.Forms
-    [Windows.Forms.MessageBox]::Show("Please remove the application manually: " + $file, "RAVEN")
-    exit 1
-}
-"""
-
-
-def schedule_program_removal():
-    if not is_single_file():
-        raise OSError("仅支持删除当前单文件版程序。")
-    exe = Path(sys.executable)
-    if exe.suffix.lower() != ".exe" or not cache_entry_exists(exe, stat.S_ISREG):
-        raise OSError("无法确认当前程序文件。")
-    with exe.open("rb") as stream:
-        digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
-    env = dict(os.environ, RAVEN_REMOVE_FILE=str(exe), RAVEN_REMOVE_HASH=digest,
-               RAVEN_EXIT_PID=str(os.getpid()))
-    subprocess.Popen([str(shell), "-NoProfile", "-NonInteractive", "-Command", _REMOVE_EXE],
-                     env=env, cwd=shell.parent, creationflags=subprocess.CREATE_NO_WINDOW)
-
-
-def finish_cleanup(files, program, *, integrated=False):
+def finish_cleanup(files):
     count, errors = remove_files(files)
     if errors:
         MessageDialog.warning(None, "清理未完成", f"已清理 {count} 个文件，程序保留供重试。\n" +
                               "\n".join(errors[:5]))
         return 1
-    message = f"已清理 {count} 个数据文件。"
-    if program:
-        message += "关闭此提示后将删除程序本体。"
-    MessageDialog.information(None, "RAVEN", message)
-    if program and integrated:
-        try:
-            schedule_program_removal()
-        except OSError as error:
-            MessageDialog.warning(None, "程序未删除", f"请在退出后手动删除程序。\n{error}")
-            return 1
-        return 0
-    return REMOVE_PROGRAM if program else 0
+    MessageDialog.information(None, "RAVEN", f"已清理 {count} 个数据文件。")
+    return 0
 
 
 def uninstall():
@@ -239,12 +165,12 @@ def uninstall():
     guard = SessionGuard()
     try:
         if not guard.acquire() or next(windows_with_title(MAIN_TITLE), None):
-            MessageDialog.warning(None, "RAVEN", "请先退出所有版本的渡鸦，再运行卸载脚本。")
+            MessageDialog.warning(None, "RAVEN", "请先退出所有版本的渡鸦，再清理个人数据。")
             return 1
         if not location:
             raise OSError("无法确定渡鸦配置目录。")
         plan = confirm_cleanup(Path(location))
-        return finish_cleanup(*plan) if plan else 0
+        return finish_cleanup(plan) if plan else 0
     except OSError as error:
         MessageDialog.warning(None, "无法清理", str(error))
         return 1
