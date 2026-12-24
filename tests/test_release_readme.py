@@ -60,3 +60,17 @@ class ReleaseReadmeTests(unittest.TestCase):
         with patch("sys.argv", ["sync", "--tag", "v0.0.1-hunt"]), patch.object(sync, "fetch") as fetch:
             sync.main()
             fetch.assert_not_called()
+
+    def test_fetch_authenticates_only_github_api(self):
+        api = f"https://api.github.com/repos/{sync.REPO}/releases/tags/{self.tag}"
+        download = f"{sync.BASE}/download/{self.tag}/{sync.SUMS}"
+        with patch.dict("os.environ", {"GH_TOKEN": "test-token"}), patch.object(sync, "urlopen") as open_url:
+            sync.fetch(api)
+            request = open_url.call_args.args[0]
+            self.assertEqual(request.get_header("Authorization"), "Bearer test-token")
+            self.assertNotIn("Authorization", request.headers)
+            sync.fetch(download)
+            self.assertIsNone(open_url.call_args.args[0].get_header("Authorization"))
+        with patch.dict("os.environ", {}, clear=True), patch.object(sync, "urlopen") as open_url:
+            sync.fetch(api)
+            self.assertIsNone(open_url.call_args.args[0].get_header("Authorization"))

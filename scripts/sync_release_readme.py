@@ -2,10 +2,11 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 import tomllib
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "fuscher/raven"
@@ -77,7 +78,11 @@ def render(text, version, assets):
 
 
 def fetch(url):
-    with urlopen(url, timeout=30) as response:
+    request = Request(url)
+    token = os.environ.get("GH_TOKEN")
+    if token and url.startswith(f"https://api.github.com/repos/{REPO}/"):
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+    with urlopen(request, timeout=30) as response:
         return response.read()
 
 
