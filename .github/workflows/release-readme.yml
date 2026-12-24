@@ -1,0 +1,36 @@
+name: Sync release downloads
+on:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths: [update.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-readme
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'fuscher/raven'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: main
+      - name: Verify published files and sync README
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: python3 scripts/sync_release_readme.py --tag "$RELEASE_TAG"
+      - name: Commit only changed download information
+        run: |
+          if git diff --quiet -- README.md; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "docs: sync published RAVEN downloads" -- README.md
+          git push origin HEAD:main

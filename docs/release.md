@@ -58,3 +58,11 @@ python -m venv .venv
 2. 检查 `dist/Hunt-SHA256SUMS.txt`、三个程序附件和两个源码包。修改或重新压缩版本包后重新生成清单和校验文件。
 3. 获准发布后先创建 `v<版本>-hunt` 标签和对应 Release，上传全部附件、校验值和迁移说明。公开核验 URL 和哈希后，最后再将 `dist/update.json` 同步到 main 根目录。构建不会覆盖在线清单或推送仓库。
 4. 保持 schema 1 和 beta 渠道。启动器版只读取 `hunt_package`。请省略 `download` 和 `hunt_portable`，让 0.1.x 客户端仅引导用户访问发布页。
+
+### README 下载入口自动同步
+
+先将新版源码推到 main，再把全部附件上传到 Release 草稿并发布。发布正式版或预发行版时，GitHub Actions 的 [Sync release downloads](../.github/workflows/release-readme.yml) 会核对标签与 main 上的项目版本，从 GitHub 读取实际附件大小和下载链接，校验安装版、便携版、版本包与 SHA-256 清单。校验通过后，只将 README 的版本、下载链接、文件大小、发行说明与校验入口提交到 main。无需手动改 README。
+
+推送根目录 `update.json` 时会再次核验版本包与在线清单。内容一致时不产生提交。发布后若已生成 README 提交，请先运行 `git pull --ff-only origin main`，再提交更新清单。工作流不会修改 `update.json`。
+
+若附件不全、校验失败或 README 结构变化，原下载入口会保留。修复后可在 Actions 中重新运行失败的任务。在线清单与项目版本一致时，也可在 main 上手动运行此工作流，或执行 `python scripts/sync_release_readme.py --check` 只读检查，去掉 `--check` 则在本地同步。工作流需要有向 main 写入 README 的权限。

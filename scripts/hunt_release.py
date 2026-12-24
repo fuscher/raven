@@ -20,7 +20,8 @@ from scripts.prepare_licenses import HUNT_DATA_FILES
 def write_source_archive(output):
     paths = [".gitignore", "README.md", "LICENSE", "ATTRIBUTION.md", "THIRD_PARTY_NOTICES.md",
              "launcher.py", "pyproject.toml", "requirements.txt", "update.json",
-             "docs/guide.md", "docs/release.md", "docs/themes/README.md"]
+             "docs/guide.md", "docs/release.md", "docs/themes/README.md",
+             ".github/workflows/release-readme.yml"]
     patterns = ("raven/*.py", "raven/assets/*", "scripts/*.py", "scripts/*.ps1",
                 "packaging/*", "native-launcher/Cargo.*", "native-launcher/src/*.rs", "licenses/*.txt", "tests/test_*.py",
                 "docs/themes/*.png", "assets/tarkov/maps/interchange/*.svg")
