@@ -40,5 +40,5 @@ jobs:
           if cmp -s original.md README.md; then exit 0; fi
           gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/README.md" \
             -f branch=main -f sha="$(cat original.sha)" \
-            -f message="docs: sync published RAVEN downloads" \
+            -f message="docs: 同步 README 中的版本号、下载链接和文件大小" \
             -f content="$(base64 -w0 README.md)" --jq .commit.html_url
