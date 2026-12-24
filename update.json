@@ -2,17 +2,17 @@
   "schema": 1,
   "project": "raven",
   "channel": "beta",
-  "version": "0.1.0b2",
-  "release_page": "https://github.com/fuscher/raven/releases/tag/v0.1.0b2-hunt",
-  "hunt_portable": {
-    "url": "https://github.com/fuscher/raven/releases/download/v0.1.0b2-hunt/RAVEN-0.1.0b2-win64-Hunt.zip",
-    "size": 35210430,
-    "sha256": "f1521ba93d317a917b4ebeb0af0a0111ebeb2443fa1422c9cc40c12ef30ee853"
+  "version": "0.2.0b1",
+  "release_page": "https://github.com/fuscher/raven/releases/tag/v0.2.0b1-hunt",
+  "hunt_package": {
+    "url": "https://github.com/fuscher/raven/releases/download/v0.2.0b1-hunt/RAVEN-0.2.0b1-Package.zip",
+    "size": 34317318,
+    "sha256": "bc9a1d396d9202923d295481029080c2dc2560730d4fa1ed23fa8212d10f18c1"
   },
   "notes": [
-    "内置四张地图的标记、武器参数及伤害曲线，由 RAVEN 维护者根据实际游玩与社区攻略整理。",
-    "旧单文件版请点「立即更新」打开发布页，下载 Hunt 便携 ZIP，解压到新的独立文件夹。",
-    "退出旧版后运行新文件夹中的 RAVEN.exe，原有设置和缓存继续使用。无需覆盖或删除旧目录。",
-    "目录版默认后台下载，退出时更新。仅替换清单内的程序文件。"
-  ]
+    "新增独立启动器，提供 Setup 安装版和 Portable 便携版。",
+    "旧版请退出后运行安装包，或将 Portable.zip 解压到新文件夹。保留原有设置和缓存。",
+    "请从根目录 RAVEN.exe 启动。Package.zip 仅供启动器更新。"
+  ],
+  "published_at": "2026-12-24T04:39:57Z"
 }
